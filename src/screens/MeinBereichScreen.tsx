@@ -368,9 +368,9 @@ export function MeinBereichScreen() {
       </div>
 
       <p className="me-footnote">
-        <span className="status-dot" aria-hidden="true" /> Deine Zeiterfassung bleibt lokal in diesem Browser. Dein
-        Konto, das Team und deine privaten Nachrichten werden verschlüsselt übertragen und nur für die jeweils
-        Beteiligten gespeichert.
+        <span className="status-dot" aria-hidden="true" /> Deine Zeiterfassung bleibt lokal in diesem Browser. Konto,
+        Team und Nachrichten werden auf Vercel gespeichert und verschlüsselt übertragen; auf Chats haben nur die
+        jeweils Beteiligten Zugriff.
       </p>
 
       <Modal

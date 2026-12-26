@@ -2,7 +2,7 @@
 
 **Live:** [stempelapp-two.vercel.app](https://stempelapp-two.vercel.app) · **Quellcode:** [github.com/Celina-ai-art/stempelapp](https://github.com/Celina-ai-art/stempelapp)
 
-**Stempel Studio** ist die Zeiterfassungs-App für Designagenturen, Kreativstudios und Freelancer: ein- und ausstempeln, Pausen erfassen, eigene Kundenprojekte anlegen, Berichte auswerten, Urlaub einreichen und genehmigen lassen. Die App läuft live auf **Vercel**, der Quellcode liegt auf **GitHub**. Zeiten und Projekte bleiben in deinem Browser; Urlaubsanträge werden für die Genehmigung serverseitig gespeichert.
+**Stempel Studio** ist die Team-App für Designagenturen, Kreativstudios und Freelancer: ein- und ausstempeln, Pausen erfassen, eigene Kundenprojekte anlegen, Berichte auswerten, Urlaub einreichen und genehmigen lassen – und sich mit Kolleg:innen und der Studioleitung **wie in einem privaten Messenger** unterhalten. Die App läuft live auf **Vercel**, der Quellcode liegt auf **GitHub**. Zeiten und Projekte bleiben in deinem Browser; Teamkonten, Urlaubsanträge und private Nachrichten werden serverseitig gespeichert.
 
 Das Erscheinungsbild ist wie ein Studio-Produkt gestaltet: Graphit-Papier mit feinem Raster, Kobaltblau als Leitfarbe, Limette für Aktionen und Koralle für Akzente, große editoriale Typografie (Bricolage Grotesque plus Instrument Serif Italic), gebogene Bento-Kacheln mit kräftigen Farben und ein dunkles Tinten-Seitenmenü. Der Dark Mode ist kein Anhängsel, sondern eigenständig durchgestaltet – inklusive PWA-Icons und Genehmigungsseite.
 
@@ -19,8 +19,12 @@ Das Erscheinungsbild ist wie ein Studio-Produkt gestaltet: Graphit-Papier mit fe
 | **Projekte** | `/projekte` | Eigene Projekte mit Farbe, Kunde, Stundensatz und Stundenbudget; Budgetfortschritt, Monatsumsatz, Archivierung und Löschschutz für Projekte mit Zeiten |
 | **Berichte** | `/berichte` | Auswertung nach Woche, Monat, Quartal oder Jahr; Pastell-Kennzahlen, interaktives Balkendiagramm, Projektaufteilung inkl. Umsatz, Abwesenheiten, Tagesübersicht (Stundenzettel), CSV-Export und Druck-/PDF-Ansicht |
 | **Abwesenheiten** | `/abwesenheiten` | Urlaubsanträge mit Eingangsbestätigung, Genehmigungsseite und E-Mail-Benachrichtigungen; zusätzlich Krankheit, Feiertag, unbezahlt und Sonstiges; Jahresübersicht mit Urlaubsanspruch |
+| **Mein Bereich** | `/mein-bereich` | Persönliche Seite für jede:n Mitarbeiter:in und die Studioleitung: Profilkarte, eigene Zeit- und Urlaubskennzahlen, ungelesene Nachrichten, letzte Chats, Kolleg:innenliste, Passwort ändern, Abmelden |
+| **Nachrichten** | `/nachrichten` | Privater 1:1-Messenger mit Chatliste, Suche, Blasen, Tages-Trennern, Ungelesen-Zählern, Lesebestätigungen („Gesendet“ / „Gelesen“), Live-Aktualisierung und mobiler Listen-/Chat-Ansicht |
+| **Team** | `/team` | Nur für die Studioleitung: Mitarbeiter:innen anlegen, Startpasswörter generieren, Rollen und Kontostatus verwalten, Passwörter zurücksetzen |
+| **Login** | `/login` | Erster Start richtet die Studioleitung ein; danach Anmeldung für alle Teammitglieder. Zeiterfassung bleibt auch ohne Anmeldung nutzbar |
 | **Einstellungen** | `/einstellungen` | Profil, E-Mail-Adressen für Urlaubsbenachrichtigungen, individueller Wochenplan (Mo–So), Urlaubsanspruch, Rundung, Hell/Dunkel/System, Backup exportieren/importieren, alle Daten löschen, PWA-Installation |
-| **Mehr** | `/mehr` | Mobile Schaltzentrale zu Abwesenheiten, Berichten, Einstellungen, Design und Backup |
+| **Mehr** | `/mehr` | Mobile Schaltzentrale zu Mein Bereich, Nachrichten, Team, Abwesenheiten, Berichten, Einstellungen, Design und Backup |
 
 Weitere Eigenschaften:
 
@@ -33,6 +37,52 @@ Weitere Eigenschaften:
 - **PWA:** Manifest, Icons, Service Worker und Offline-Cache werden beim Build erzeugt.
 
 ![Stempel – Abwesenheiten & Urlaubsanträge](docs/preview-absences.webp)
+
+## Team, Mein Bereich & privater Messenger
+
+Die App kennt zwei Rollen: **Studioleitung (Chef:in)** und **Mitarbeiter:in**. Jede Person hat einen eigenen Zugang, eine eigene Seite („Mein Bereich“) und ein eigenes Postfach.
+
+![Stempel – Privater Messenger](docs/preview-messages.webp)
+
+### Erster Start & Anmeldung
+
+- Beim ersten Öffnen von `/login` erscheint **„Richte dein Studio ein“**: Name, E-Mail und Passwort der Studioleitung werden angelegt (Chef-Konto).
+- Danach legt die Studioleitung unter **Team** die Zugänge für die Mitarbeiter:innen an. Startpasswörter können per Klick generiert und kopiert werden; nach dem Anlegen werden die Zugangsdaten noch einmal angezeigt.
+- Mitarbeiter:innen melden sich unter `/login` mit E-Mail und Passwort an und landen direkt in **Mein Bereich**. Ohne Anmeldung bleibt die lokale Zeiterfassung weiterhin nutzbar; Team- und Nachrichtenfunktionen führen zur Anmeldung.
+- **Sicherheit:** Passwörter werden mit `scrypt` und individuellem Salt gehasht und nie im Klartext gespeichert. Die Sitzung liegt in einem signierten, `HttpOnly`-Cookie (`SameSite=Lax`, `Secure` auf Vercel, 30 Tage). Passwortänderung, Passwort-Reset oder Deaktivierung erhöhen die Session-Version und melden andere Sitzungen ab. Fehlgeschlagene Login-Versuche werden pro Adresse/IP begrenzt.
+
+### Mein Bereich – die eigene Seite
+
+Jede angemeldete Person – egal ob Mitarbeiter:in oder Studioleitung – hat unter `/mein-bereich` ihre persönliche Seite:
+
+- Profilkarte mit Avatar, Name, Rolle, E-Mail, „Dabei seit“ und Abmelden.
+- Bento-Kacheln: **Heute** und **Diese Woche** (aus der lokalen Zeiterfassung), **Offene Anträge** (Urlaubsanträge) und **Nachrichten** (ungelesen).
+- **Letzte Nachrichten** mit Direktlink in den Chat sowie **Deine Kolleg:innen** mit Ein-Klick-Kontaktaufnahme.
+- **Passwort ändern** (aktuelle Prüfung, mindestens 8 Zeichen) und Abmelden.
+- Die Studioleitung sieht zusätzlich den Link zur Teamverwaltung. Mitarbeiter:innen haben keinen Zugriff auf `/team`.
+
+### Privater Messenger
+
+Der Nachrichtenbereich ist wie ein privater Messenger aufgebaut:
+
+- **Chatliste links:** alle aktiven Kolleg:innen und die Studioleitung, sortiert nach letzten Nachrichten, mit Avatar, Rollen-Label, Vorschau, Zeit und Ungelesen-Zähler; Suchfeld inklusive.
+- **Chat rechts:** Kopf mit Gegenüber, Rolle und **Privat**-Kennzeichnung, Nachrichtenblasen (eigene in Kobalt, Gegenüber in Hell), Tages-Trenner („Heute“, „Gestern“, Datum), Uhrzeit und Lesestatus **Gesendet** (ein Haken) bzw. **Gelesen** (zwei Haken in Limette).
+- **Schreiben:** Enter sendet, Shift + Enter erzeugt eine neue Zeile. Nach dem Senden erscheint die Nachricht sofort; der Chat wird alle 4 Sekunden und beim Fokuswechsel aktualisiert.
+- **Ungelesen:** Sidebar, mobile Navigation und „Mein Bereich“ zeigen die Zahl ungelesener Nachrichten; sobald ein Chat geöffnet wird, markiert der Server eingehende Nachrichten als gelesen.
+- **Mobil:** Die Chatliste und der Verlauf wechseln einspaltig; ein Zurück-Pfeil führt aus dem Chat zurück zur Liste.
+- **Privat heißt privat:** Jede Unterhaltung ist strikt 1:1 zwischen Absender:in und Empfänger:in. Die API liefert nur Konversationen, an denen die angemeldete Person beteiligt ist – **auch die Studioleitung kann Chats zwischen anderen Personen weder in der App noch über die API lesen**. Ein Admin-Sonderzugriff existiert nicht.
+- **Grenzen:** Es gibt keine Gruppenchats, keine Dateianhänge und keine Ende-zu-Ende-Verschlüsselung. Nachrichten werden über HTTPS übertragen und im privaten Vercel-Blob-Store (`conversations/…`) gespeichert; der Zugriff ist durch die API auf die Beteiligten beschränkt.
+
+![Stempel – Mein Bereich](docs/preview-mein-bereich.webp)
+
+### Teamverwaltung (nur Studioleitung)
+
+![Stempel – Teamverwaltung](docs/preview-team.webp)
+
+- Konten anlegen (Name, E-Mail, Rolle, Startpasswort), bearbeiten, deaktivieren/reaktivieren, Passwörter zurücksetzen und E-Mail-Adressen ändern.
+- Schutzregeln: Die letzte aktive Studioleitung kann weder herabgestuft noch deaktiviert werden; die eigene Rolle und der eigene Kontostatus lassen sich nicht selbst ändern; das eigene Passwort wird über „Mein Bereich“ geändert.
+- Deaktivierte Konten können sich nicht anmelden und keine Nachrichten mehr senden; bestehende Chats bleiben lesbar.
+- Mitarbeiter:innen sehen die Team-Seite nicht („Nur für die Studioleitung“) und erhalten vom Server bei Verwaltungsaktionen `403`.
 
 ## Urlaubsanträge & E-Mail-Benachrichtigungen
 
@@ -56,7 +106,8 @@ Der Versand ist über [Resend](https://resend.com) implementiert. Dafür werden 
 | `MAIL_FROM` | empfohlen | Absender, z. B. `Stempel <urlaub@deine-domain.de>`; Standard: `Stempel <onboarding@resend.dev>` |
 | `APP_URL` | nein | Basis-URL für Links in E-Mails; Standard wird aus der Anfrage abgeleitet (z. B. `https://stempelapp-two.vercel.app`) |
 | `VACATION_TOKEN_SECRET` | ja | Secret zum Signieren der Genehmigungslinks (im Projekt bereits gesetzt) |
-| `BLOB_STORE_ID` | ja | Wird beim Verbinden des Vercel-Blob-Stores automatisch gesetzt |
+| `AUTH_SECRET` | ja | Secret zum Signieren der Login-Cookies (im Projekt bereits gesetzt; Fallback ist `VACATION_TOKEN_SECRET`) |
+| `BLOB_STORE_ID` | ja | Wird beim Verbinden des Vercel-Blob-Stores automatisch gesetzt; speichert Urlaubsanträge, Teamkonten und Chats |
 
 **Aktueller Stand:** `VACATION_TOKEN_SECRET` und der private Blob-Store sind eingerichtet, ein Resend-API-Schlüssel ist noch nicht hinterlegt (`emailConfigured: false` unter `/api/health`). Ohne Schlüssel werden Urlaubsanträge trotzdem gespeichert und können über den in der Antragsliste angezeigten **Genehmigungslink** manuell genehmigt werden; der Versand wird in der App transparent als „nicht eingerichtet“ ausgewiesen. Sobald `RESEND_API_KEY` (und ggf. `MAIL_FROM`) in Vercel gesetzt und neu deployt wurde, werden alle Bestätigungs- und Genehmigungsmails automatisch versendet.
 
@@ -73,6 +124,9 @@ Hinweise zu Resend:
 | `/api/vacations` | `POST`, `GET` | Antrag anlegen; Status per `?ids=…` abrufen (ohne interne Tokens) |
 | `/api/vacation-decision` | `GET`, `POST` | Antragsdaten zum signierten Token laden; genehmigen/ablehnen |
 | `/api/vacation-withdraw` | `POST` | Offenen Antrag mit lokalem Management-Token zurückziehen |
+| `/api/auth` | `GET`, `POST` | Sitzung prüfen; Aktionen `setup`, `login`, `logout`, `change-password` |
+| `/api/team` | `GET`, `POST`, `PATCH` | Teamverzeichnis (alle), Konten verwalten (nur Studioleitung) |
+| `/api/messages` | `GET`, `POST` | Chatübersicht & Kontakte, Verlauf mit einer Person (markiert als gelesen), Nachricht senden |
 | `/api/health` | `GET` | Status inkl. `emailConfigured` und `storageConfigured` |
 
 Die Anträge liegen als JSON-Dateien unter `vacation-requests/<id>.json` in einem **privaten** Vercel-Blob-Store. Interne Tokens (`manageToken`) werden nie an andere Clients zurückgegeben. Die Genehmigungslinks sind HMAC-signiert und laufen nach 30 Tagen ab.
@@ -98,11 +152,12 @@ vercel link
 vercel storage create stempel-vacations --type blob --access private --region fra1
 vercel storage connect stempel-vacations
 vercel env add VACATION_TOKEN_SECRET production,preview,development
+vercel env add AUTH_SECRET production,preview,development
 vercel env add RESEND_API_KEY production,preview,development
 vercel --prod
 ```
 
-Oder das Repository in der Vercel-Oberfläche importieren – die Einstellungen aus `vercel.json` werden automatisch erkannt. Zusätzlich muss ein privater Blob-Store verbunden und `VACATION_TOKEN_SECRET` (sowie für E-Mails `RESEND_API_KEY`) gesetzt werden.
+Oder das Repository in der Vercel-Oberfläche importieren – die Einstellungen aus `vercel.json` werden automatisch erkannt. Zusätzlich muss ein privater Blob-Store verbunden und `VACATION_TOKEN_SECRET`, `AUTH_SECRET` (sowie für E-Mails `RESEND_API_KEY`) gesetzt werden.
 
 ## Lokal entwickeln
 
@@ -115,7 +170,7 @@ npm run dev
 ```
 
 - App im Entwicklungsmodus: <http://localhost:5190> (fester Port)
-- Der Vite-Dev-Server liefert nur das Frontend. Die Urlaubs-API (Vercel Functions + Blob) läuft dort nicht. Für die komplette Funktion inklusive Urlaubsanträgen lokal `npx vercel dev` (mit verknüpftem Projekt und Umgebungsvariablen) oder die Live-URL verwenden.
+- Der Vite-Dev-Server liefert nur das Frontend. Die APIs für Urlaub, Anmeldung, Team und Nachrichten (Vercel Functions + Blob) laufen dort nicht. Für die komplette Funktion inklusive Login, Messenger und Urlaubsanträgen lokal `npx vercel dev` (mit verknüpftem Projekt und Umgebungsvariablen; `vercel env pull .env.local`) oder die Live-URL verwenden.
 - Für einen lokalen Produktionslauf der Oberfläche: `npm run build && npm start` → <http://localhost:8790> (Express liefert `dist/` und `/api/health`, aber nicht die Urlaubs-API).
 
 ### PWA auf dem Handy installieren
@@ -158,12 +213,15 @@ npm run dev
 
 ## Datenhaltung & Datenschutz
 
-- **Lokal im Browser:** Zeiten, Projekte, Abwesenheiten, Einstellungen und die lokale Antragsliste liegen im **`localStorage`** unter `stempelapp.state.v2`. Es gibt kein Nutzerkonto und keine Serverdatenbank für Zeiten.
-- **Serverseitig für Urlaub:** Beim Einreichen eines Urlaubsantrags werden Name, E-Mail-Adressen, Zeitraum, Arbeitstage und Notiz an `/api/vacations` gesendet und im privaten Vercel-Blob-Store gespeichert, damit die Genehmigung über den E-Mail-Link funktioniert. Die Antrags-ID und das Management-Token werden zusätzlich lokal gespeichert.
+- **Lokal im Browser:** Zeiten, Projekte, Abwesenheiten, Einstellungen und die lokale Antragsliste liegen im **`localStorage`** unter `stempelapp.state.v2`. Die Zeiterfassung benötigt kein Konto; Konten werden nur für Team, Urlaub und Nachrichten verwendet.
+- **Teamkonten (Server):** Name, E-Mail, Rolle, Farbe, Passwort-Hash/Salt und Session-Version liegen im privaten Vercel-Blob-Store unter `users/<id>.json`. Klartextpasswörter werden nie gespeichert.
+- **Nachrichten (Server):** Jede 1:1-Unterhaltung liegt als `conversations/<idA>__<idB>.json` im privaten Blob-Store. Die API gibt einem Nutzer nur Unterhaltungen zurück, in denen seine ID vorkommt; ein Zugriff auf fremde Chats – auch durch die Studioleitung – ist nicht implementiert. Die Studioleitung kann Konten verwalten, aber keine fremden Nachrichten lesen.
+- **Sitzungen:** Signiertes `HttpOnly`-Cookie `stempel_session` (30 Tage, `SameSite=Lax`, `Secure` auf Vercel). Das Secret liegt in `AUTH_SECRET` (Fallback `VACATION_TOKEN_SECRET`). Abmelden löscht das Cookie; Passwortänderung/-reset und Deaktivierung invalidieren bestehende Sitzungen über die Session-Version.
+- **Urlaubsanträge:** Name, E-Mail-Adressen, Zeitraum, Arbeitstage und Notiz werden an `/api/vacations` gesendet und unter `vacation-requests/<id>.json` gespeichert. Die Antrags-ID und das Management-Token liegen zusätzlich lokal.
 - **E-Mail:** Bei eingerichtetem Resend-Schlüssel werden die Antragsdaten für die Bestätigungs- und Genehmigungs-E-Mails an Resend übermittelt. Ohne Schlüssel verlassen sie den Server nicht.
-- **Hosting:** Vercel liefert die statischen Dateien und betreibt die API-Funktionen; wie bei jedem Webhosting fallen technische Zugriffsdaten in Server-Logs an. Die App setzt keine Cookies und kein Analytics.
-- **Keine Synchronisation der Zeiten:** Zeiten werden nicht zwischen Geräten oder Browsern abgeglichen. Für Umzüge oder Backups dient der JSON-Export. Urlaubsanträge werden dagegen über die Antrags-ID mit dem Server synchronisiert.
-- **Löschen:** „Alle Daten löschen“ entfernt die lokalen Daten. Offene Anträge werden vorher zurückgezogen; bereits entschiedene Anträge und deren Einträge im Blob-Store bleiben serverseitig bestehen.
+- **Hosting:** Vercel liefert die statischen Dateien und betreibt die API-Funktionen; wie bei jedem Webhosting fallen technische Zugriffsdaten in Server-Logs an. Die App setzt keine Analyse-Cookies und kein Analytics; das Session-Cookie ist technisch notwendig.
+- **Keine Synchronisation der Zeiten:** Zeiten werden nicht zwischen Geräten oder Browsern abgeglichen. Für Umzüge oder Backups dient der JSON-Export. Urlaubsanträge werden über die Antrags-ID, Chats und Teamkonten über die Anmeldung mit dem Server synchronisiert.
+- **Löschen:** „Alle Daten löschen“ entfernt die lokalen Daten. Offene Urlaubsanträge werden vorher zurückgezogen; Teamkonten, Chats und bereits entschiedene Anträge bleiben serverseitig bestehen. Teamkonten werden über die Teamverwaltung deaktiviert (nicht gelöscht), damit Chatverläufe und Zuordnungen erhalten bleiben.
 
 ## Technik & Projektstruktur
 
@@ -182,8 +240,11 @@ npm run dev
 ```
 stempelapp/
 ├── api/
-│   ├── _lib/                  # Konfiguration, HTTP-Helfer, Tokens, Blob-Store, E-Mails, Fachlogik
+│   ├── _lib/                  # Konfiguration, HTTP-Helfer, Tokens, Blob-Store, E-Mails, Users, Messaging, Fachlogik
 │   ├── health.js              # /api/health (Version, E-Mail-/Storage-Status)
+│   ├── auth.js                # /api/auth (Setup, Login, Logout, Passwort ändern, Session prüfen)
+│   ├── team.js                # /api/team (Teamverzeichnis, Konten anlegen/bearbeiten – nur Chef)
+│   ├── messages.js            # /api/messages (Chatübersicht, Verlauf, Senden, Lesestatus)
 │   ├── vacations.js           # /api/vacations (POST anlegen, GET Status)
 │   ├── vacation-decision.js   # /api/vacation-decision (Vorschau, Genehmigen/Ablehnen)
 │   └── vacation-withdraw.js   # /api/vacation-withdraw (Zurückziehen)
@@ -195,6 +256,7 @@ stempelapp/
 │   ├── generate-icons.mjs     # erzeugt die PWA-Icons aus dem Marken-SVG
 │   ├── qa.mjs                 # Desktop-Screenshots
 │   ├── qa-mobile.mjs          # Mobile-Screenshots
+│   ├── qa-team.mjs            # E2E: Studio einrichten, Team, Login, Messenger, Lesebestätigungen
 │   ├── make-previews.mjs      # README-Vorschaubilder mit Beispielbefüllung
 │   └── qa-flows.mjs           # Ende-zu-Ende-Prüfung gegen die Live-URL
 ├── server/
@@ -203,6 +265,7 @@ stempelapp/
 │   ├── components/            # AppShell, Sidebar, Mobile-Navigation, Dialoge, Charts, Banner …
 │   ├── context/
 │   │   ├── AppContext.tsx     # Zustand, Validierung, Persistenz, Stempel-/Projekt-/Urlaubsaktionen
+│   │   ├── AuthContext.tsx    # Anmeldung, Session, Ungelesen-Zähler, Passwortwechsel
 │   │   └── ToastContext.tsx   # Hinweise
 │   ├── hooks/                 # useNow, useInstallPrompt
 │   ├── lib/
@@ -215,8 +278,8 @@ stempelapp/
 │   │   ├── palette.ts         # Projektfarben
 │   │   ├── catalog.ts         # Abwesenheitsarten & Regeln
 │   │   └── theme.ts           # Design-Auflösung
-│   ├── screens/               # Home, Times, Projects, Reports, Absences, Approval, Settings, More, NotFound
-│   ├── styles/                # tokens.css, base.css, layout.css, components.css, pages.css, redesign.css
+│   ├── screens/               # Home, Times, Projects, Reports, Absences, Approval, Settings, More, Login, MeinBereich, Messages, Team, NotFound
+│   ├── styles/                # tokens.css, base.css, layout.css, components.css, pages.css, redesign.css, team.css
 │   ├── test/                  # Unit-Tests (Zeitlogik, Validierung, CSV, Backup, Startzustand)
 │   ├── App.tsx
 │   ├── main.tsx
@@ -319,9 +382,21 @@ Geprüft werden: leerer Start ohne Minusstunden, eigenes Projekt anlegen, Stempe
 
 `npm run qa:shots` und `npm run qa:mobile` erzeugen Screenshots aller Seiten (Desktop bzw. Mobilansicht) gegen `BASE_URL` (Standard: `http://localhost:8790`). `npm run previews` erzeugt die README-Vorschaubilder mit einer injizierten Beispielbefüllung (die App selbst bleibt leer).
 
+### Team- & Messenger-Flows
+
+```bash
+npm run qa:team
+```
+
+Prüft gegen die Live-Umgebung: Studio über `/login` einrichten, Mitarbeiter:innen über die Team-Seite anlegen (inkl. generierter Startpasswörter und Zugangsdaten-Dialog), Anmeldung als Mitarbeiterin, persönliche Seite „Mein Bereich“, 1:1-Nachrichten an Chef und Kollegen, Lesebestätigungen („Gesendet“ → „Gelesen“), Ungelesen-Zähler, Sichtschutz (Chef sieht keine fremden Chats), Passwortwechsel mit neuer Anmeldung sowie Deaktivierung eines Kontos.
+
+> **Hinweis:** Der Test erwartet einen frischen Blob-Store (`setupRequired: true`) und legt echte Testkonten an. Danach den Store wieder leeren (`vercel blob empty-store --confirm-name <STORE_ID>`), damit die eigene Studio-Einrichtung wieder über `/login` möglich ist. Die Screenshots landen in `screenshots/` und wurden für die Vorschaubilder in `docs/` verwendet.
+
 ## Bewusste Entscheidungen & Grenzen
 
-- **Local-first für Zeiten, Server für Urlaub:** Zeiten und Projekte bleiben im Browser; nur Urlaubsanträge werden für Genehmigung und Benachrichtigungen serverseitig gespeichert. Mehrgeräte-Synchronisation der Zeiten, Teamverwaltung oder Login sind nicht enthalten.
+- **Local-first für Zeiten, Server für Team & Urlaub:** Zeiten und Projekte bleiben im Browser; Teamkonten, Chats und Urlaubsanträge werden für Anmeldung, Genehmigung und Benachrichtigungen serverseitig gespeichert. Eine Synchronisation der Zeiten zwischen Geräten ist nicht enthalten.
+- **Rollen & Privatsphäre:** Es gibt zwei Rollen (Studioleitung und Mitarbeiter:in). Die Studioleitung verwaltet Konten, hat aber keinen Sonderzugriff auf private Chats anderer Personen. Nachrichten sind 1:1, nicht Ende-zu-Ende-verschlüsselt und ohne Gruppenchats oder Anhänge.
+- **Anmeldung optional für Zeiterfassung:** Wer nur stempeln möchte, kann die Zeiterfassung ohne Konto nutzen. Mein Bereich, Team und Nachrichten benötigen eine Anmeldung. Die Studioleitung wird beim ersten Aufruf von `/login` eingerichtet; Mitarbeiter:innen erhalten ihren Zugang über die Teamverwaltung.
 - **Urlaubsgenehmigung per E-Mail-Link:** Es gibt keine separaten Manager-Konten. Die Genehmigung erfolgt über den signierten Link in der Genehmigungsanfrage; solange kein E-Mail-Versand eingerichtet ist, wird der Link in der Antragsliste angezeigt.
 - **E-Mail-Dienst:** Für den echten Versand wird ein Resend-API-Schlüssel benötigt. Ohne ihn bleiben Anträge funktionsfähig, aber der Versandstatus ist „nicht eingerichtet“.
 - **Feiertage:** Gesetzliche Feiertage werden nicht automatisch nach Bundesland erkannt; du trägst sie bei Bedarf als Abwesenheit vom Typ „Feiertag“ ein.

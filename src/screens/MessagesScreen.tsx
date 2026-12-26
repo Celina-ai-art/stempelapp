@@ -180,7 +180,9 @@ export function MessagesScreen() {
         setPeer(result.data.peer);
         setMessages(result.data.messages ?? []);
         setThreadError(null);
+        // Der Server hat eingehende Nachrichten als gelesen markiert – Zähler und Liste direkt nachziehen.
         void refreshUnread();
+        void loadOverview();
         if (!silent) notifyMessagesChanged();
       } else if (!silent) {
         setThreadError(result.error || 'Der Chat konnte nicht geladen werden.');
@@ -194,7 +196,7 @@ export function MessagesScreen() {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [activePeerId, refreshAuth, refreshUnread, notifyMessagesChanged]);
+  }, [activePeerId, loadOverview, refreshAuth, refreshUnread, notifyMessagesChanged]);
 
   // Automatisch ans Ende scrollen, wenn neue Nachrichten hinzukommen oder der Chat gewechselt wird
   useEffect(() => {

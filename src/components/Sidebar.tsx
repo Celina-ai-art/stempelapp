@@ -172,7 +172,7 @@ export function Sidebar() {
               </span>
               <span className="sidebar__profile-text">
                 <strong>{user.name}</strong>
-                <small>{user.role === 'chef' ? 'Studioleitung' : 'Mitarbeiter:in'} · Angemeldet</small>
+                <small>{user.role === 'chef' ? 'Studioleitung' : 'Mitarbeiter:in'}</small>
               </span>
             </>
           ) : (

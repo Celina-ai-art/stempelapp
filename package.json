@@ -18,6 +18,7 @@
     "qa:flows": "node scripts/qa-flows.mjs",
     "qa:shots": "node scripts/qa.mjs",
     "qa:mobile": "node scripts/qa-mobile.mjs",
+    "qa:team": "node scripts/qa-team.mjs",
     "previews": "node scripts/make-previews.mjs",
     "icons": "node scripts/generate-icons.mjs"
   },

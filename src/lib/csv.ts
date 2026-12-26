@@ -41,11 +41,8 @@ export function buildEntriesCsv(
     'Beginn',
     'Ende',
     'Dauer (Std.)',
-    'Projekt',
-    'Kunde',
+    'Kategorie',
     'Notiz',
-    'Stundensatz (EUR)',
-    'Betrag (EUR)',
   ]);
 
   const rows = entries.map((entry: TimeEntry) => {
@@ -56,8 +53,6 @@ export function buildEntriesCsv(
         ? workEntrySeconds(entry, state.entries, nowMs, rounding)
         : rawEntrySeconds(entry, nowMs);
     const project = entry.type === 'work' && entry.projectId ? projectMap.get(entry.projectId) : undefined;
-    const rate = project?.hourlyRate ?? null;
-    const amount = rate && rate > 0 ? (seconds / 3600) * rate : null;
 
     return csvRow([
       formatDateNumeric(toDateKey(start)),
@@ -66,10 +61,7 @@ export function buildEntriesCsv(
       end ? format(end, 'HH:mm') : 'läuft',
       formatDecimalHours(seconds),
       project?.name ?? '',
-      project?.client ?? '',
       entry.note,
-      rate !== null ? formatDecimalHours(rate * 3600) : '',
-      amount !== null ? amount.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '',
     ]);
   });
 

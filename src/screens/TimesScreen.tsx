@@ -128,7 +128,7 @@ export function TimesScreen() {
         const haystack = [
           entry.note,
           project?.name ?? '',
-          project?.client ?? '',
+          project?.note ?? '',
           entry.type === 'break' ? 'pause' : 'arbeit',
         ]
           .join(' ')
@@ -232,7 +232,7 @@ export function TimesScreen() {
                 id="times-search"
                 type="search"
                 className="input input--with-icon"
-                placeholder="Projekt, Kunde oder Notiz …"
+                placeholder="Kategorie oder Notiz …"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
@@ -434,7 +434,7 @@ export function TimesScreen() {
                             )}
                           </div>
                           <p className="entry-row__note">
-                            {entry.note || (isBreak ? 'Unterbrechung' : project?.client ? `Für ${project.client}` : 'Arbeitszeit')}
+                            {entry.note || (isBreak ? 'Unterbrechung' : project?.name || 'Arbeitszeit')}
                           </p>
                         </div>
 

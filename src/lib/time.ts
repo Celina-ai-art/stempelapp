@@ -492,8 +492,6 @@ export interface ProjectTotals {
   totalSeconds: number;
   monthSeconds: number;
   weekSeconds: number;
-  totalRevenue: number;
-  monthRevenue: number;
   entryCount: number;
 }
 
@@ -503,30 +501,24 @@ export function getProjectTotals(state: Pick<AppState, 'entries' | 'projects' | 
   const monthStart = toDateKey(startOfMonth(now));
   const weekStart = toDateKey(startOfWeek(now, { weekStartsOn: 1 }));
   const rounding = state.settings.roundingMinutes;
-  const rates = new Map(state.projects.map((project) => [project.id, project.hourlyRate]));
+  const projectIds = new Set(state.projects.map((project) => project.id));
   const totals: Record<string, ProjectTotals> = {};
 
   for (const entry of state.entries) {
     if (entry.type !== 'work' || !entry.projectId) continue;
-    if (!rates.has(entry.projectId)) continue;
+    if (!projectIds.has(entry.projectId)) continue;
     const seconds = workEntrySeconds(entry, state.entries, nowMs, rounding);
     const key = toDateKey(new Date(entry.start));
-    const rate = rates.get(entry.projectId) ?? null;
-    const revenue = rate && rate > 0 ? (seconds / 3600) * rate : 0;
     const current = (totals[entry.projectId] ??= {
       totalSeconds: 0,
       monthSeconds: 0,
       weekSeconds: 0,
-      totalRevenue: 0,
-      monthRevenue: 0,
       entryCount: 0,
     });
     current.totalSeconds += seconds;
-    current.totalRevenue += revenue;
     current.entryCount += 1;
     if (key >= monthStart && key <= today) {
       current.monthSeconds += seconds;
-      current.monthRevenue += revenue;
     }
     if (key >= weekStart && key <= today) {
       current.weekSeconds += seconds;
@@ -538,18 +530,15 @@ export function getProjectTotals(state: Pick<AppState, 'entries' | 'projects' | 
 export interface ProjectBreakdownRow {
   projectId: string | null;
   name: string;
-  client: string;
+  note: string;
   color: ProjectColor;
-  hourlyRate: number | null;
   seconds: number;
   share: number;
-  amount: number;
 }
 
 export interface ProjectBreakdown {
   rows: ProjectBreakdownRow[];
   totalSeconds: number;
-  totalAmount: number;
 }
 
 export function getProjectBreakdown(
@@ -573,43 +562,25 @@ export function getProjectBreakdown(
 
   for (const [key, seconds] of secondsByProject) {
     if (seconds <= 0) continue;
-    if (key === '__none__') {
-      rows.push({
-        projectId: null,
-        name: 'Ohne Projekt',
-        client: '',
-        color: getProjectColor('slate'),
-        hourlyRate: null,
-        seconds,
-        share: totalSeconds > 0 ? seconds / totalSeconds : 0,
-        amount: 0,
-      });
-      continue;
-    }
-    const project = projectMap.get(key);
+    const project = key === '__none__' ? undefined : projectMap.get(key);
     if (!project) {
       rows.push({
         projectId: null,
         name: 'Ohne Projekt',
-        client: '',
+        note: '',
         color: getProjectColor('slate'),
-        hourlyRate: null,
         seconds,
         share: totalSeconds > 0 ? seconds / totalSeconds : 0,
-        amount: 0,
       });
       continue;
     }
-    const rate = project.hourlyRate;
     rows.push({
       projectId: project.id,
       name: project.name,
-      client: project.client,
+      note: project.note,
       color: getProjectColor(project.color),
-      hourlyRate: rate,
       seconds,
       share: totalSeconds > 0 ? seconds / totalSeconds : 0,
-      amount: rate && rate > 0 ? (seconds / 3600) * rate : 0,
     });
   }
 
@@ -617,7 +588,6 @@ export function getProjectBreakdown(
   return {
     rows,
     totalSeconds,
-    totalAmount: rows.reduce((sum, row) => sum + row.amount, 0),
   };
 }
 

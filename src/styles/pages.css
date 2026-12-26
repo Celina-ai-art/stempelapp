@@ -462,6 +462,7 @@
 .projects-card {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   padding: 22px 22px 16px;
 }
 
@@ -471,12 +472,14 @@
   flex-direction: column;
   justify-content: center;
   gap: 2px;
+  min-width: 0;
 }
 
 .project-mini {
   display: flex;
   align-items: center;
   gap: 11px;
+  min-width: 0;
   padding: 9px 8px;
   margin: 0 -8px;
   border-radius: 15px;
@@ -998,6 +1001,10 @@
   margin-bottom: 18px;
 }
 
+.mini-stats--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .mini-stat {
   display: flex;
   align-items: center;
@@ -1130,6 +1137,24 @@
   line-height: 1.14;
   letter-spacing: -0.028em;
   color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.project-card__note {
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.project-card__note.is-empty {
+  color: var(--ink-3);
+  font-style: italic;
 }
 
 .project-card__metrics {
@@ -1168,80 +1193,6 @@
   color: var(--ink);
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.budget {
-  margin-top: 14px;
-}
-
-.budget__row {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 11.5px;
-  font-weight: 650;
-  color: var(--ink-2);
-}
-
-.budget__row strong {
-  flex: none;
-  font-weight: 800;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.budget__track {
-  height: 7px;
-  margin-top: 7px;
-  overflow: hidden;
-  background: var(--surface-3);
-  border-radius: 999px;
-}
-
-.budget__fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  transition: width 0.6s var(--ease);
-}
-
-.budget__hint {
-  margin-top: 6px;
-  font-size: 11.5px;
-  color: var(--ink-3);
-}
-
-.budget.is-over .budget__hint {
-  font-weight: 650;
-  color: var(--danger);
-}
-
-.project-card__rate-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 10px;
-  margin-top: 14px;
-  font-size: 11.5px;
-  flex-wrap: wrap;
-}
-
-.project-card__rate {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-weight: 650;
-  color: var(--ink-2);
-}
-
-.project-card__rate--muted {
-  color: var(--ink-3);
-}
-
-.project-card__total-revenue {
-  font-weight: 750;
-  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1499,6 +1450,7 @@
 
 .report-projects,
 .report-absences {
+  min-width: 0;
   padding: 21px 24px 18px;
 }
 
@@ -1672,12 +1624,15 @@
 }
 
 .report-days__hint {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   padding-top: 6px;
   font-size: 11.5px;
   font-weight: 700;
+  line-height: 1.35;
   color: var(--ink-3);
-  white-space: nowrap;
+  text-align: right;
+  white-space: normal;
 }
 
 .report-note {
@@ -2713,7 +2668,7 @@
 
 @media (max-width: 1180px) {
   .home-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .projects-card {
@@ -2725,7 +2680,7 @@
   }
 
   .report-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

@@ -107,19 +107,13 @@ export function validateProjectInput(
   ignoreId?: string,
 ): string | null {
   const name = input.name.trim();
-  if (name.length < 2) return 'Der Projektname braucht mindestens 2 Zeichen.';
-  if (name.length > 60) return 'Der Projektname darf höchstens 60 Zeichen lang sein.';
-  if (input.client.trim().length > 60) return 'Der Kundenname darf höchstens 60 Zeichen lang sein.';
-  if (input.hourlyRate !== null && (!Number.isFinite(input.hourlyRate) || input.hourlyRate < 0 || input.hourlyRate > 5000)) {
-    return 'Der Stundensatz muss zwischen 0 und 5.000 € liegen.';
-  }
-  if (input.budgetHours !== null && (!Number.isFinite(input.budgetHours) || input.budgetHours <= 0 || input.budgetHours > 10000)) {
-    return 'Das Budget muss zwischen 0 und 10.000 Stunden liegen.';
-  }
+  if (name.length < 2) return 'Die Kategorie braucht mindestens 2 Zeichen.';
+  if (name.length > 60) return 'Die Kategorie darf höchstens 60 Zeichen lang sein.';
+  if (input.note.trim().length > 300) return 'Die Notiz darf höchstens 300 Zeichen lang sein.';
   const duplicate = state.projects.find(
     (project) => project.id !== ignoreId && project.name.trim().toLowerCase() === name.toLowerCase(),
   );
-  if (duplicate) return 'Ein Projekt mit diesem Namen gibt es bereits.';
+  if (duplicate) return 'Eine Kategorie mit diesem Namen gibt es bereits.';
   return null;
 }
 

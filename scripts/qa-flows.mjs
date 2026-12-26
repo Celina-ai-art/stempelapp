@@ -85,10 +85,10 @@ await flow('1 · Leerer Start ohne Minusstunden, eigenes Projekt anlegen, Stempe
   await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
   await modal().waitFor();
   assert.match(await modal().locator('.modal__title').innerText(), /Neues Projekt/);
-  await modal().getByLabel('Projektname').fill('Website Relaunch');
-  await modal().getByLabel(/Kunde/).fill('Nordlicht Studio');
-  await modal().getByLabel(/Stundensatz/).fill('95');
-  await modal().getByLabel(/Stundenbudget/).fill('40');
+  // Nur Kategorie und Notiz – keine Stunden, Preise, Budgets oder Kundennamen.
+  await modal().locator('.modal__body').getByLabel('Kategorie').fill('Website Relaunch');
+  await modal().locator('.modal__body').getByLabel(/Notiz/).fill('Konzept, Design & Relaunch');
+  assert.equal(await modal().getByLabel(/Stundensatz|Stundenbudget|Kunde|Budget/).count(), 0, 'Keine Preis- oder Stundenfelder');
   await modal().getByRole('button', { name: 'Projekt anlegen' }).click();
   await toast('Projekt angelegt');
   await modal().waitFor({ state: 'detached' });
@@ -96,6 +96,10 @@ await flow('1 · Leerer Start ohne Minusstunden, eigenes Projekt anlegen, Stempe
   let state = await readState();
   assert.equal(state.projects.length, 1);
   assert.equal(state.projects[0].name, 'Website Relaunch');
+  assert.equal(state.projects[0].note, 'Konzept, Design & Relaunch');
+  assert.equal('hourlyRate' in state.projects[0], false);
+  assert.equal('budgetHours' in state.projects[0], false);
+  assert.equal('client' in state.projects[0], false);
   assert.equal(state.entries.length, 0);
   assert.equal(state.trackingStartDate, null);
   assert.equal(await page.locator('.clock-select').inputValue(), state.projects[0].id);
@@ -166,7 +170,7 @@ await flow('2 · Zeiten: nachtragen, Überschneidung, bearbeiten, löschen, Paus
   await modal().getByLabel('Ende', { exact: true }).fill('12:30');
   await modal().getByLabel('Projekt', { exact: true }).selectOption({ label: 'Website Relaunch' });
   await modal().getByLabel(/Notiz/).fill('Konzept & Abstimmung');
-  await modal().getByRole('button', { name: 'Eintrag speichern' }).click();
+  await modal().getByRole('button', { name: 'Arbeitszeit speichern' }).click();
   await toast('Arbeitszeit nachgetragen');
   await modal().waitFor({ state: 'detached' });
   let state = await readState();
@@ -182,7 +186,7 @@ await flow('2 · Zeiten: nachtragen, Überschneidung, bearbeiten, löschen, Paus
   await modal().getByLabel('Datum', { exact: true }).fill(yesterday);
   await modal().getByLabel('Beginn', { exact: true }).fill('12:00');
   await modal().getByLabel('Ende', { exact: true }).fill('13:00');
-  await modal().getByRole('button', { name: 'Eintrag speichern' }).click();
+  await modal().getByRole('button', { name: 'Arbeitszeit speichern' }).click();
   assert.match(await modal().locator('.form-error').innerText(), /überschneidet/);
   await modal().getByRole('button', { name: 'Abbrechen' }).click();
   await modal().waitFor({ state: 'detached' });
@@ -190,7 +194,7 @@ await flow('2 · Zeiten: nachtragen, Überschneidung, bearbeiten, löschen, Paus
   // Bearbeiten
   await row.getByRole('button', { name: 'Eintrag bearbeiten' }).click();
   await modal().waitFor();
-  assert.match(await modal().locator('.modal__title').innerText(), /Eintrag bearbeiten/);
+  assert.match(await modal().locator('.modal__title').innerText(), /Arbeitszeit & Pause bearbeiten/);
   await modal().getByLabel('Ende', { exact: true }).fill('13:15');
   await modal().getByRole('button', { name: 'Änderungen speichern' }).click();
   await toast('Eintrag aktualisiert');
@@ -223,6 +227,43 @@ await flow('2 · Zeiten: nachtragen, Überschneidung, bearbeiten, löschen, Paus
   await confirmDialog('Eintrag löschen');
   await pauseRow.waitFor({ state: 'detached' });
 
+  // Arbeitszeit & Pause in einer Maske: verknüpfte Pause wird vom Arbeitsblock abgezogen
+  await page.locator('.page-head__actions').getByRole('button', { name: 'Zeit nachtragen' }).click();
+  await modal().waitFor();
+  await modal().getByLabel('Datum', { exact: true }).fill(yesterday);
+  await modal().getByLabel('Beginn', { exact: true }).fill('09:00');
+  await modal().getByLabel('Ende', { exact: true }).fill('17:00');
+  await modal().locator('label.switch', { hasText: 'Pause abziehen' }).click();
+  assert.equal(await modal().getByLabel('Pause abziehen').isChecked(), true, 'Pause abziehen aktiviert');
+  await modal().getByRole('button', { name: '60 Min.' }).click();
+  await modal().getByLabel('Projekt', { exact: true }).selectOption({ label: 'Website Relaunch' });
+  await modal().getByLabel(/Notiz/).fill('Konzeption mit Pause');
+  await modal().getByRole('button', { name: 'Arbeitszeit speichern' }).click();
+  await toast('Arbeitszeit und Pause nachgetragen');
+  await modal().waitFor({ state: 'detached' });
+  const combinedRow = page.locator('.entry-row', { hasText: 'Konzeption mit Pause' });
+  await combinedRow.waitFor();
+  assert.match(await combinedRow.innerText(), /7:00 Std\./);
+  const combinedState = await readState();
+  const linkedWork = combinedState.entries.find((entry) => entry.note === 'Konzeption mit Pause');
+  const linkedPause = linkedWork
+    ? combinedState.entries.find((entry) => entry.linkedWorkId === linkedWork.id)
+    : null;
+  assert.ok(linkedWork && linkedPause, 'Verknüpfte Pause wurde angelegt');
+  assert.equal((Date.parse(linkedWork.end) - Date.parse(linkedWork.start)) / 3600000, 8, 'Arbeitsblock 09:00–17:00');
+  assert.equal((Date.parse(linkedPause.end) - Date.parse(linkedPause.start)) / 60000, 60, 'Pause 60 Minuten');
+  // Beim Löschen des Arbeitsblocks verschwindet die verknüpfte Pause mit.
+  await combinedRow.getByRole('button', { name: 'Eintrag löschen' }).click();
+  await confirmDialog('Eintrag löschen');
+  await toast('Eintrag gelöscht');
+  await combinedRow.waitFor({ state: 'detached' });
+  const afterCleanup = await readState();
+  assert.equal(
+    afterCleanup.entries.some((entry) => entry.id === linkedPause.id),
+    false,
+    'Verknüpfte Pause wurde mitgelöscht',
+  );
+
   // Filter
   state = await readState();
   assert.equal(state.projects.length, 1);
@@ -237,23 +278,22 @@ await flow('3 · Projekte: anlegen, validieren, bearbeiten, archivieren, lösche
   await page.goto(`${base}/projekte`, { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Neues Projekt' }).click();
   await modal().waitFor();
-  await modal().getByLabel('Projektname').fill('Testprojekt');
-  await modal().getByLabel(/Kunde/).fill('Testkunde');
+  await modal().locator('.modal__body').getByLabel('Kategorie').fill('Testprojekt');
+  await modal().locator('.modal__body').getByLabel(/Notiz/).fill('Testnotiz: Entwürfe und Abstimmung');
   await modal().getByRole('radio', { name: 'Lagune' }).click();
-  await modal().getByLabel(/Stundensatz/).fill('120');
-  await modal().getByLabel(/Stundenbudget/).fill('10');
+  assert.equal(await modal().getByLabel(/Stundensatz|Stundenbudget|Kunde|Budget/).count(), 0, 'Keine Preis- oder Stundenfelder');
   await modal().getByRole('button', { name: 'Projekt anlegen' }).click();
   await toast('Projekt angelegt');
   await modal().waitFor({ state: 'detached' });
   const card = page.locator('.project-card', { hasText: 'Testprojekt' });
   await card.waitFor();
-  assert.match(await card.innerText(), /TESTKUNDE/i);
-  assert.match(await card.innerText(), /120,00\s€/);
-  assert.match(await card.innerText(), /Budget: 0 Min\. von 10 Std\./);
+  assert.match(await card.innerText(), /KATEGORIE/i);
+  assert.match(await card.innerText(), /Testnotiz: Entwürfe und Abstimmung/);
+  assert.doesNotMatch(await card.innerText(), /€|Budget|Umsatz|Stundensatz/i);
 
   await page.getByRole('button', { name: 'Neues Projekt' }).click();
   await modal().waitFor();
-  await modal().getByLabel('Projektname').fill('A');
+  await modal().locator('.modal__body').getByLabel('Kategorie').fill('A');
   await modal().getByRole('button', { name: 'Projekt anlegen' }).click();
   assert.match(await modal().locator('.form-error').innerText(), /mindestens 2/);
   await modal().getByRole('button', { name: 'Abbrechen' }).click();
@@ -261,12 +301,14 @@ await flow('3 · Projekte: anlegen, validieren, bearbeiten, archivieren, lösche
 
   await card.getByRole('button', { name: 'Projekt Testprojekt bearbeiten' }).click();
   await modal().waitFor();
-  await modal().getByLabel('Projektname').fill('Testprojekt Plus');
+  await modal().locator('.modal__body').getByLabel('Kategorie').fill('Testprojekt Plus');
+  await modal().locator('.modal__body').getByLabel(/Notiz/).fill('Aktualisierte Notiz');
   await modal().getByRole('button', { name: 'Änderungen speichern' }).click();
   await toast('Projekt aktualisiert');
   await modal().waitFor({ state: 'detached' });
   const renamed = page.locator('.project-card', { hasText: 'Testprojekt Plus' });
   await renamed.waitFor();
+  assert.match(await renamed.innerText(), /Aktualisierte Notiz/);
 
   await renamed.getByRole('button', { name: 'Projekt Testprojekt Plus archivieren' }).click();
   await toast('Projekt archiviert');
@@ -660,7 +702,7 @@ await flow('8 · Mobile: leerer Start, Navigation, kein Überlauf, Bottom-Sheet'
   await mobilePage.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
   const projectModal = mobilePage.locator('.modal');
   await projectModal.waitFor();
-  await projectModal.getByLabel('Projektname').fill('Mobiles Projekt');
+  await projectModal.locator('.modal__body').getByLabel('Kategorie').fill('Mobiles Projekt');
   await projectModal.getByRole('button', { name: 'Projekt anlegen' }).click();
   await mobilePage.locator('.toast', { hasText: 'Projekt angelegt' }).first().waitFor();
   await mobilePage.waitForTimeout(450);

@@ -23,20 +23,16 @@ function fixtureState(): AppState {
       {
         id: 'p1',
         name: 'Website; Relaunch',
-        client: 'Nordlicht "Studio"',
+        note: 'Konzept, Design & "Wireframes"',
         color: 'coral',
-        hourlyRate: 95,
-        budgetHours: 80,
         archived: false,
         createdAt: at('2026-12-01', '08:00'),
       },
       {
         id: 'p2',
         name: 'Intern',
-        client: '',
+        note: '',
         color: 'sky',
-        hourlyRate: null,
-        budgetHours: null,
         archived: false,
         createdAt: at('2026-12-01', '08:00'),
       },
@@ -85,14 +81,13 @@ describe('CSV-Export', () => {
     expect(csv.startsWith('\uFEFF')).toBe(true);
     const lines = csv.slice(1).trimEnd().split('\r\n');
     expect(lines).toHaveLength(4);
-    expect(lines[0]).toBe(
-      'Datum;Typ;Beginn;Ende;Dauer (Std.);Projekt;Kunde;Notiz;Stundensatz (EUR);Betrag (EUR)',
+    expect(lines[0]).toBe('Datum;Typ;Beginn;Ende;Dauer (Std.);Kategorie;Notiz');
+    expect(lines[1]).toBe(
+      '21.12.2026;Arbeit;08:00;12:00;4,00;"Website; Relaunch";"Konzept; ""Wireframes""\nund mehr"',
     );
-    expect(lines[1]).toContain('21.12.2026;Arbeit;08:00;12:00;4,00;"Website; Relaunch";"Nordlicht ""Studio""";"Konzept; ""Wireframes""');
-    expect(lines[1]).toContain(';95,00;380,00');
-    expect(lines[2]).toBe('21.12.2026;Pause;12:00;12:30;0,50;;;Mittagspause;;');
-    expect(lines[3]).toContain('22.12.2026;Arbeit;09:00;10:30;1,50;Intern;;;');
-    expect(lines[3].endsWith(';;')).toBe(true);
+    expect(lines[2]).toBe('21.12.2026;Pause;12:00;12:30;0,50;;Mittagspause');
+    expect(lines[3]).toBe('22.12.2026;Arbeit;09:00;10:30;1,50;Intern;');
+    expect(csv).not.toMatch(/Stundensatz|Betrag|EUR/);
   });
 
   it('filtert nach Zeitraum und berücksichtigt Rundung', () => {
@@ -168,6 +163,7 @@ describe('Backup', () => {
     const parsed = parseBackup(raw);
     expect(parsed.version).toBe(2);
     expect(parsed.projects[0].color).toBe('slate');
+    expect(parsed.projects[0].note).toBe('');
     expect(parsed.settings.name).toBe('Kim');
     expect(parsed.settings.roundingMinutes).toBe(5);
     expect(parsed.settings.theme).toBe('dark');
@@ -180,6 +176,36 @@ describe('Backup', () => {
     // Erfassungsbeginn wird aus dem frühesten Eintrag abgeleitet.
     expect(parsed.trackingStartDate).toBe('2026-12-20');
     expect('isDemo' in parsed).toBe(false);
+  });
+
+  it('übernimmt aus alten Backups nur Kategorie, Notiz, Farbe und Status – keine Preise oder Budgets', () => {
+    const raw = JSON.stringify({
+      projects: [
+        {
+          id: 'p-alt',
+          name: 'Website Relaunch',
+          client: 'Nordlicht Studio',
+          hourlyRate: 95,
+          budgetHours: 80,
+          archived: false,
+          createdAt: at('2026-12-01', '08:00'),
+        },
+      ],
+      entries: [],
+      absences: [],
+    });
+    const parsed = parseBackup(raw);
+    expect(parsed.projects[0]).toEqual({
+      id: 'p-alt',
+      name: 'Website Relaunch',
+      note: '',
+      color: 'slate',
+      archived: false,
+      createdAt: at('2026-12-01', '08:00'),
+    });
+    expect(parsed.projects[0]).not.toHaveProperty('hourlyRate');
+    expect(parsed.projects[0]).not.toHaveProperty('budgetHours');
+    expect(parsed.projects[0]).not.toHaveProperty('client');
   });
 
   it('normalisiert Urlaubsanträge inklusive E-Mail-Status und lokaler Tokens', () => {

@@ -10,7 +10,6 @@ import {
   Clock,
   Coffee,
   Download,
-  Euro,
   Minus,
   Printer,
   Target,
@@ -27,7 +26,6 @@ import { useNow } from '../hooks/useNow';
 import { ABSENCE_LABELS } from '../lib/catalog';
 import { downloadEntriesCsv } from '../lib/csv';
 import {
-  formatCurrency,
   formatDateShort,
   formatSignedDuration,
   formatDuration,
@@ -280,19 +278,6 @@ export function ReportsScreen() {
             </span>
           </div>
 
-          <div className="report-stat report-stat--lilac">
-            <div className="report-stat__head">
-              <span className="report-stat__icon" aria-hidden="true">
-                <Euro size={18} />
-              </span>
-              <span className="report-stat__label">Umsatz</span>
-            </div>
-            <strong className="report-stat__value">{formatCurrency(breakdown.totalAmount)}</strong>
-            <span className="report-stat__sub">
-              {breakdown.totalAmount > 0 ? 'aus abrechenbaren Projekten' : 'keine Stundensätze hinterlegt'}
-            </span>
-          </div>
-
           <div className="report-stat report-stat--teal">
             <div className="report-stat__head">
               <span className="report-stat__icon" aria-hidden="true">
@@ -341,16 +326,12 @@ export function ReportsScreen() {
                       <div className="breakdown-row__name">
                         <strong>{row.name}</strong>
                         <small>
-                          {row.client || (row.projectId ? 'Ohne Kunde' : 'Nicht zugeordnet')}
-                          {row.hourlyRate ? ` · ${formatCurrency(row.hourlyRate)}/Std.` : ''}
+                          {row.note || (row.projectId ? 'Ohne Notiz' : 'Nicht zugeordnet')}
                         </small>
                       </div>
                       <div className="breakdown-row__values">
                         <strong>{formatDuration(row.seconds)}</strong>
-                        <small>
-                          {Math.round(row.share * 100)}%
-                          {row.amount > 0 ? ` · ${formatCurrency(row.amount)}` : ''}
-                        </small>
+                        <small>{Math.round(row.share * 100)}%</small>
                       </div>
                     </div>
                     <div className="breakdown-row__track" aria-hidden="true">
@@ -364,12 +345,6 @@ export function ReportsScreen() {
                   </div>
                 ))}
               </div>
-              {breakdown.totalAmount > 0 && (
-                <footer className="breakdown-total">
-                  <span>Gesamtumsatz im Zeitraum</span>
-                  <strong>{formatCurrency(breakdown.totalAmount)}</strong>
-                </footer>
-              )}
             </>
           ) : (
             <EmptyState

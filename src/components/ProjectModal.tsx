@@ -2,7 +2,6 @@ import { useId, useLayoutEffect, useState, type FormEvent } from 'react';
 import { AlertCircle, Check, FolderKanban } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
-import { parseDecimalInput } from '../lib/format';
 import { PROJECT_COLORS } from '../lib/palette';
 import type { Project, ProjectColorId, ProjectInput } from '../types';
 import { Modal } from './Modal';
@@ -16,10 +15,8 @@ interface ProjectModalProps {
 
 interface ProjectFormState {
   name: string;
-  client: string;
+  note: string;
   color: ProjectColorId;
-  hourlyRate: string;
-  budgetHours: string;
 }
 
 export function ProjectModal({ open, onClose, project, onSaved }: ProjectModalProps) {
@@ -28,10 +25,8 @@ export function ProjectModal({ open, onClose, project, onSaved }: ProjectModalPr
   const formId = useId();
   const [form, setForm] = useState<ProjectFormState>({
     name: '',
-    client: '',
+    note: '',
     color: 'coral',
-    hourlyRate: '',
-    budgetHours: '',
   });
   const [error, setError] = useState<string | null>(null);
 
@@ -41,15 +36,13 @@ export function ProjectModal({ open, onClose, project, onSaved }: ProjectModalPr
     if (project) {
       setForm({
         name: project.name,
-        client: project.client,
+        note: project.note ?? '',
         color: project.color,
-        hourlyRate: project.hourlyRate !== null ? String(project.hourlyRate).replace('.', ',') : '',
-        budgetHours: project.budgetHours !== null ? String(project.budgetHours).replace('.', ',') : '',
       });
     } else {
       const used = new Set(state.projects.map((item) => item.color));
       const nextColor = PROJECT_COLORS.find((color) => !used.has(color.id))?.id ?? 'coral';
-      setForm({ name: '', client: '', color: nextColor, hourlyRate: '', budgetHours: '' });
+      setForm({ name: '', note: '', color: nextColor });
     }
   }, [open, project, state.projects]);
 
@@ -60,22 +53,10 @@ export function ProjectModal({ open, onClose, project, onSaved }: ProjectModalPr
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const rate = parseDecimalInput(form.hourlyRate);
-    const budget = parseDecimalInput(form.budgetHours);
-    if (form.hourlyRate.trim() !== '' && (rate === null || rate < 0)) {
-      setError('Bitte gib einen gültigen Stundensatz an – oder lass das Feld leer.');
-      return;
-    }
-    if (form.budgetHours.trim() !== '' && (budget === null || budget <= 0)) {
-      setError('Bitte gib ein gültiges Stundenbudget an – oder lass das Feld leer.');
-      return;
-    }
     const input: ProjectInput = {
       name: form.name,
-      client: form.client,
+      note: form.note,
       color: form.color,
-      hourlyRate: form.hourlyRate.trim() === '' ? null : rate,
-      budgetHours: form.budgetHours.trim() === '' ? null : budget,
       archived: project?.archived ?? false,
     };
     const result = project ? updateProject(project.id, input) : addProject(input);
@@ -95,8 +76,8 @@ export function ProjectModal({ open, onClose, project, onSaved }: ProjectModalPr
       title={project ? 'Projekt bearbeiten' : 'Neues Projekt'}
       subtitle={
         project
-          ? 'Name, Kunde, Farbe und Konditionen anpassen.'
-          : 'Ordne deine Zeiten nach Kunden oder Vorhaben – Farbe inklusive.'
+          ? 'Kategorie, Notiz und Farbe anpassen – mehr braucht es nicht.'
+          : 'Kategorie eintippen, kurz notieren, was du machst – fertig.'
       }
       icon={<FolderKanban size={20} />}
       size="md"
@@ -104,13 +85,13 @@ export function ProjectModal({ open, onClose, project, onSaved }: ProjectModalPr
       <form className="form" onSubmit={handleSubmit} noValidate>
         <div className="form-field">
           <label className="form-label" htmlFor={`${formId}-name`}>
-            Projektname
+            Kategorie
           </label>
           <input
             id={`${formId}-name`}
             type="text"
             className="input"
-            placeholder="z. B. Website Relaunch"
+            placeholder="z. B. Social Media, Branding, Website"
             value={form.name}
             maxLength={60}
             onChange={(event) => update('name', event.target.value)}
@@ -120,22 +101,22 @@ export function ProjectModal({ open, onClose, project, onSaved }: ProjectModalPr
         </div>
 
         <div className="form-field">
-          <label className="form-label" htmlFor={`${formId}-client`}>
-            Kunde <span className="form-optional">optional</span>
+          <label className="form-label" htmlFor={`${formId}-note`}>
+            Notiz <span className="form-optional">was machst du?</span>
           </label>
-          <input
-            id={`${formId}-client`}
-            type="text"
-            className="input"
-            placeholder="z. B. Nordlicht Studio"
-            value={form.client}
-            maxLength={60}
-            onChange={(event) => update('client', event.target.value)}
+          <textarea
+            id={`${formId}-note`}
+            className="input textarea"
+            rows={3}
+            maxLength={300}
+            placeholder="z. B. Instagram-Posts, Reels und Community Management"
+            value={form.note}
+            onChange={(event) => update('note', event.target.value)}
           />
         </div>
 
         <div className="form-field">
-          <span className="form-label">Projektfarbe</span>
+          <span className="form-label">Farbe</span>
           <div className="swatches" role="radiogroup" aria-label="Projektfarbe">
             {PROJECT_COLORS.map((color) => (
               <button
@@ -159,46 +140,8 @@ export function ProjectModal({ open, onClose, project, onSaved }: ProjectModalPr
           </div>
         </div>
 
-        <div className="form-grid form-grid--two">
-          <div className="form-field">
-            <label className="form-label" htmlFor={`${formId}-rate`}>
-              Stundensatz <span className="form-optional">optional</span>
-            </label>
-            <div className="input-affix">
-              <input
-                id={`${formId}-rate`}
-                type="text"
-                inputMode="decimal"
-                className="input"
-                placeholder="z. B. 95"
-                value={form.hourlyRate}
-                onChange={(event) => update('hourlyRate', event.target.value)}
-              />
-              <span className="input-affix__suffix">€ / Std.</span>
-            </div>
-          </div>
-          <div className="form-field">
-            <label className="form-label" htmlFor={`${formId}-budget`}>
-              Stundenbudget <span className="form-optional">optional</span>
-            </label>
-            <div className="input-affix">
-              <input
-                id={`${formId}-budget`}
-                type="text"
-                inputMode="decimal"
-                className="input"
-                placeholder="z. B. 40"
-                value={form.budgetHours}
-                onChange={(event) => update('budgetHours', event.target.value)}
-              />
-              <span className="input-affix__suffix">Std.</span>
-            </div>
-          </div>
-        </div>
-
         <p className="form-hint">
-          Mit Stundensatz und Budget siehst du in Berichten, wie viel Umsatz du bereits erarbeitet hast – und wie
-          viel Budget noch übrig ist.
+          Keine Stundenangabe, keine Kosten: Kategorie und Notiz reichen, um deine Zeit zu ordnen.
         </p>
 
         {error && (

@@ -64,15 +64,14 @@ function normalizeProject(value: unknown, index: number): Project {
   if (!name) throw new Error(`Projekt ${index + 1} hat keinen Namen.`);
   const colorIds = PROJECT_COLORS.map((color) => color.id);
   const color = colorIds.includes(value.color as ProjectColorId) ? (value.color as ProjectColorId) : 'slate';
-  const rate = typeof value.hourlyRate === 'number' && Number.isFinite(value.hourlyRate) && value.hourlyRate >= 0 ? value.hourlyRate : null;
-  const budget = typeof value.budgetHours === 'number' && Number.isFinite(value.budgetHours) && value.budgetHours > 0 ? value.budgetHours : null;
+  // Ältere Backups können noch Kunde, Stundensatz oder Stundenbudget enthalten –
+  // diese Felder werden bewusst ignoriert: Projekte bestehen nur aus Kategorie,
+  // Notiz, Farbe und Status.
   return {
     id: typeof value.id === 'string' && value.id ? value.id : `imported-project-${index}`,
     name,
-    client: typeof value.client === 'string' ? value.client.trim().slice(0, 60) : '',
+    note: typeof value.note === 'string' ? value.note.trim().slice(0, 300) : '',
     color,
-    hourlyRate: rate,
-    budgetHours: budget,
     archived: value.archived === true,
     createdAt: typeof value.createdAt === 'string' ? value.createdAt : new Date().toISOString(),
   };

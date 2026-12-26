@@ -2,7 +2,7 @@
 
 **Live:** [stempelapp-two.vercel.app](https://stempelapp-two.vercel.app) · **Quellcode:** [github.com/Celina-ai-art/stempelapp](https://github.com/Celina-ai-art/stempelapp)
 
-**Stempel Studio** ist die Team-App für Designagenturen, Kreativstudios und Freelancer: ein- und ausstempeln, Pausen erfassen, eigene Kundenprojekte anlegen, Berichte auswerten, Urlaub einreichen und genehmigen lassen – und sich mit Kolleg:innen und der Studioleitung **wie in einem privaten Messenger** unterhalten. Die App läuft live auf **Vercel**, der Quellcode liegt auf **GitHub**. Zeiten und Projekte bleiben in deinem Browser; Teamkonten, Urlaubsanträge und private Nachrichten werden serverseitig gespeichert. Als **PWA** lässt sich Stempel auf dem Smartphone installieren – auf dem **iPhone/iPad über Safari** und auf **Android über Chrome** – und läuft dann im Vollbild mit eigenem Icon wie eine native App.
+**Stempel Studio** ist die Team-App für Designagenturen, Kreativstudios und Freelancer: ein- und ausstempeln, Pausen erfassen, eigene Projekte als Kategorie mit kurzer Notiz anlegen, Berichte auswerten, Urlaub einreichen und genehmigen lassen – und sich mit Kolleg:innen und der Studioleitung **wie in einem privaten Messenger** unterhalten. Die App läuft live auf **Vercel**, der Quellcode liegt auf **GitHub**. Zeiten und Projekte bleiben in deinem Browser; Teamkonten, Urlaubsanträge und private Nachrichten werden serverseitig gespeichert. Als **PWA** lässt sich Stempel auf dem Smartphone installieren – auf dem **iPhone/iPad über Safari** und auf **Android über Chrome** – und läuft dann im Vollbild mit eigenem Icon wie eine native App.
 
 Das Erscheinungsbild ist wie ein Studio-Produkt gestaltet: Graphit-Papier mit feinem Raster, Kobaltblau als Leitfarbe, Limette für Aktionen und Koralle für Akzente, große editoriale Typografie (Bricolage Grotesque plus Instrument Serif Italic), gebogene Bento-Kacheln mit kräftigen Farben und ein dunkles Tinten-Seitenmenü. Der Dark Mode ist kein Anhängsel, sondern eigenständig durchgestaltet – inklusive PWA-Icons und Genehmigungsseite.
 
@@ -16,8 +16,8 @@ Das Erscheinungsbild ist wie ein Studio-Produkt gestaltet: Graphit-Papier mit fe
 | --- | --- | --- |
 | **Heute** | `/` | Stempeluhr mit Live-Timer, Tagesfortschritt, Tageskennzahlen, Wochenbalken mit Soll-Linien, Projektverteilung, letzte Einträge (direkt bearbeitbar) und nächste Abwesenheit |
 | **Zeiten** | `/zeiten` | Alle Einträge nach Tagen gruppiert, Suche, Projekt- und Zeitraumfilter, Kennzahlen, manuelles Nachtragen von **Arbeitszeit & Pause in einer Maske** (mit Schnellwahl und Netto-Vorschau), Bearbeiten, Löschen, laufende Einträge stoppen |
-| **Projekte** | `/projekte` | Eigene Projekte mit Farbe, Kunde, Stundensatz und Stundenbudget; Budgetfortschritt, Monatsumsatz, Archivierung und Löschschutz für Projekte mit Zeiten |
-| **Berichte** | `/berichte` | Auswertung nach Woche, Monat, Quartal oder Jahr; Pastell-Kennzahlen, interaktives Balkendiagramm, Projektaufteilung inkl. Umsatz, Abwesenheiten, Tagesübersicht (Stundenzettel), CSV-Export und Druck-/PDF-Ansicht |
+| **Projekte** | `/projekte` | Eigene Projekte nur mit **Kategorie**, **Notiz (was machst du?)** und Farbe – keine Stundenangabe, keine Preise, kein Budget; Monats-/Gesamtstunden, Einträge, Archivierung und Löschschutz für Projekte mit Zeiten |
+| **Berichte** | `/berichte` | Auswertung nach Woche, Monat, Quartal oder Jahr; Pastell-Kennzahlen, interaktives Balkendiagramm, Projektaufteilung mit Notiz, Abwesenheiten, Tagesübersicht (Stundenzettel), CSV-Export (Kategorie & Notiz) und Druck-/PDF-Ansicht |
 | **Abwesenheiten** | `/abwesenheiten` | Urlaubsanträge mit Eingangsbestätigung, Genehmigungsseite und E-Mail-Benachrichtigungen; zusätzlich Krankheit, Feiertag, unbezahlt und Sonstiges; Jahresübersicht mit Urlaubsanspruch. Schnellaktionen aus „Mein Bereich“ öffnen die Maske direkt passend vorausgewählt (`?neu=urlaub` bzw. `?neu=krank`) |
 | **Mein Bereich** | `/mein-bereich` | Persönliche Seite für jede:n Mitarbeiter:in und die Studioleitung: Profilkarte, **persönliche Urlaubsübersicht** (Gesamt, Genommen, Geplant, Noch offen), Schnellaktionen **Urlaub anfragen** / **Krank melden**, **Kurznotiz** an Kolleg:innen, **Meine Statistik**, **Protokoll** der eigenen Aktionen, letzte Chats, Kolleg:innenliste, Passwort ändern, Abmelden |
 | **Nachrichten** | `/nachrichten` | Privater 1:1-Messenger mit Chatliste, Suche, Blasen, Tages-Trennern, Ungelesen-Zählern, Lesebestätigungen („Gesendet“ / „Gelesen“), Live-Aktualisierung und mobiler Listen-/Chat-Ansicht |
@@ -230,13 +230,12 @@ Stempel ist eine **Progressive Web App (PWA)**. Sie wird direkt aus dem Browser 
 - **Abwesenheitstage** werden als Arbeitstage laut Wochenplan gezählt (Tage mit mehr als 0 Soll-Stunden). Reine Wochenendzeiträume werden abgelehnt.
 - Der **Urlaubsanspruch** gilt pro Kalenderjahr. Die Urlaubsübersicht zeigt genehmigte und verbleibende Tage sowie offene beantragte Tage separat.
 - **Rundung (optional):** Abgeschlossene Arbeitsblöcke werden auf 5, 10 oder 15 Minuten gerundet. Pausen und laufende Einträge bleiben sekundengenau. Standard ist „Keine“.
-- **Projektumsatz** = gerundete Projektstunden × Stundensatz. Nur Projekte mit hinterlegtem Stundensatz fließen in den Umsatz ein.
 
 ### Einträge, Projekte und Daten
 
 - **Manuelles Nachtragen:** Arbeitszeit mit optionaler Pause in einer Maske oder eine eigenständige Pause – mit Datum, Beginn, Ende, Projekt und Notiz. Endet die Uhrzeit vor dem Beginn, wird der Eintrag als „endet am Folgetag“ interpretiert. Einträge in der Zukunft, mit identischem Beginn/Ende, länger als 24 Stunden, Pausen außerhalb der Arbeitszeit oder mit Überschneidung zu anderen Einträgen werden abgelehnt.
 - **Bearbeiten:** Bei abgeschlossenen Arbeitsblöcken lassen sich Datum, Arbeitszeiten, optionale Pause, Projekt und Notiz gemeinsam in einer Maske ändern; eigenständige Pausen werden in der Pausen-Maske bearbeitet. Laufende Einträge können in Beginn, Projekt und Notiz angepasst werden und bleiben dabei aktiv.
-- **Projekte:** Neue Projekte legst du selbst an (Name erforderlich, Kunde, Farbe, Stundensatz und Stundenbudget optional). Es gibt keine vorgefertigten Projekte. Archivierte Projekte verschwinden aus der Auswahl für neue Stempelvorgänge, ihre Zeiten bleiben aber erhalten. Ein laufendes Projekt kann nicht archiviert werden; Löschen ist nur ohne Zeiten möglich.
+- **Projekte:** Beim Anlegen tippst du nur die **Kategorie** ein (z. B. „Social Media“, „Website Relaunch“), schreibst eine kurze **Notiz**, was du machst, und wählst eine Farbe. Stundenanzahl, Stundensatz, Budget oder Kundenname werden nicht abgefragt und nirgends angezeigt – auch nicht in Berichten oder im CSV-Export. Es gibt keine vorgefertigten Projekte. Archivierte Projekte verschwinden aus der Auswahl für neue Stempelvorgänge, ihre Zeiten bleiben aber erhalten. Ein laufendes Projekt kann nicht archiviert werden; Löschen ist nur ohne Zeiten möglich. Alte Backups mit Kunde/Stundensatz/Budget lassen sich weiterhin importieren; diese Felder werden dabei ignoriert.
 - **Zurücksetzen:** „Alle Daten löschen“ entfernt Zeiten, Projekte, Abwesenheiten und Urlaubsanträge aus dem Browser, zieht offene Urlaubsanträge zurück und setzt den Erfassungsbeginn auf null. Profil, E-Mail-Adressen, Wochenplan und Design bleiben erhalten.
 - **Import/Export:** Backups enthalten Einstellungen, Projekte, Einträge, Abwesenheiten und Urlaubsanträge als JSON. Beim Import werden Struktur, Typen, Datumsangaben und projektbezogene Verweise geprüft und normalisiert; ältere Backups ohne Erfassungsbeginn oder Urlaubsanträge werden automatisch auf das aktuelle Schema gehoben.
 
@@ -339,11 +338,9 @@ interface TimeEntry {
 
 interface Project {
   id: string;
-  name: string;         // selbst vergeben – keine Vorlagen
-  client: string;
+  name: string;         // Kategorie, selbst vergeben – keine Vorlagen
+  note: string;         // kurze Notiz: was mache ich hier?
   color: 'coral' | 'sage' | 'sun' | 'sky' | 'lilac' | 'rose' | 'teal' | 'slate';
-  hourlyRate: number | null;
-  budgetHours: number | null;
   archived: boolean;
   createdAt: string;
 }
@@ -382,7 +379,7 @@ interface AppState {
 
 ```bash
 npm run typecheck   # TypeScript strict
-npm test            # 52 Unit-Tests (Vitest)
+npm test            # 53 Unit-Tests (Vitest)
 npm run build       # Typprüfung + Produktionsbuild inkl. PWA
 ```
 
@@ -392,10 +389,11 @@ Die Unit-Tests prüfen unter anderem:
 - Rundung und Dauerberechnung (inkl. laufender Einträge),
 - Tages- und Zeitraumkennzahlen inkl. Erfassungsbeginn (keine Minusstunden vor dem ersten Eintrag), Urlaubs-/Krankheitsanrechnung und Kürzung bis heute,
 - Perioden- und Bucket-Bildung für Woche, Monat, Quartal und Jahr,
-- Projektzeiten, Umsatz und Aufteilung inklusive „Ohne Projekt“,
+- Projektzeiten und Aufteilung inklusive Notiz und „Ohne Projekt“,
+- Projektvalidierung (Kategorie, Notiz, Duplikate) und Backup-Import älterer Projekte, bei dem Preis-, Budget- und Kundenfelder ignoriert werden,
 - Überschneidungs-, Zukunfts-, 24-Stunden- und Wochenendvalidierung,
 - Validierung von Urlaubsanträgen (E-Mails, Arbeitstage, Überschneidungen mit Abwesenheiten und Anträgen),
-- CSV-Export mit Escaping, BOM und Rundung,
+- CSV-Export mit Kategorie, Notiz, Escaping, BOM und Rundung,
 - Backup-Import (gültig, ungültig, v1→v2-Migration, laufende Einträge, Urlaubsanträge),
 - frischen Startzustand ohne Projekte, Einträge oder Soll-Stunden.
 
@@ -409,7 +407,7 @@ npm run qa:flows
 BASE_URL=https://stempelapp-two.vercel.app npm run qa:flows
 ```
 
-Geprüft werden: leerer Start ohne Minusstunden, eigenes Projekt anlegen, Stempeluhr (Einstempeln → Pause → Weiterarbeiten → Ausstempeln), manuelles Nachtragen inkl. Überschneidung/Bearbeiten/Löschen/Pause, Projekte (anlegen, validieren, bearbeiten, archivieren, löschen), Urlaub einreichen → E-Mail-Status → Genehmigungslink → Genehmigung → automatische Anrechnung → Zurückziehen, Krankmeldung, Berichte (Zeitraumwechsel, Chart-Interaktion, CSV-Download, Druckansicht), Einstellungen (Profil, E-Mails, Wochenplan, Rundung, Theme, Backup-Export/-Import, ungültiges Backup, Daten löschen), 404-Seite sowie mobile Navigation, Viewport-Überlauf und Bottom-Sheet-Dialoge. Screenshots landen im ignorierten Ordner `screenshots/`.
+Geprüft werden: leerer Start ohne Minusstunden, eigenes Projekt nur mit Kategorie und Notiz anlegen (ohne Preis-, Budget- oder Stundenfelder), Stempeluhr (Einstempeln → Pause → Weiterarbeiten → Ausstempeln), manuelles Nachtragen inkl. Überschneidung/Bearbeiten/Löschen/Pause sowie Arbeitszeit & Pause in einer Maske (verknüpfte Pause wird abgezogen und mitgelöscht), Projekte (anlegen, validieren, bearbeiten, archivieren, löschen), Urlaub einreichen → E-Mail-Status → Genehmigungslink → Genehmigung → automatische Anrechnung → Zurückziehen, Krankmeldung, Berichte (Zeitraumwechsel, Chart-Interaktion, CSV-Download, Druckansicht), Einstellungen (Profil, E-Mails, Wochenplan, Rundung, Theme, Backup-Export/-Import, ungültiges Backup, Daten löschen), 404-Seite sowie mobile Navigation, Viewport-Überlauf und Bottom-Sheet-Dialoge. Screenshots landen im ignorierten Ordner `screenshots/`.
 
 `npm run qa:shots` und `npm run qa:mobile` erzeugen Screenshots aller Seiten (Desktop bzw. Mobilansicht) gegen `BASE_URL` (Standard: `http://localhost:8790`). `npm run previews` erzeugt die README-Vorschaubilder mit einer injizierten Beispielbefüllung (die App selbst bleibt leer).
 
@@ -421,7 +419,7 @@ npm run qa:team
 
 Prüft gegen die Live-Umgebung: Studio über `/login` einrichten, Mitarbeiter:innen über die Team-Seite anlegen (inkl. generierter Startpasswörter und Zugangsdaten-Dialog), Anmeldung als Mitarbeiterin, persönliche Seite „Mein Bereich“, 1:1-Nachrichten an Chef und Kollegen, Lesebestätigungen („Gesendet“ → „Gelesen“), Ungelesen-Zähler, Sichtschutz (Chef sieht keine fremden Chats), Passwortwechsel mit neuer Anmeldung sowie Deaktivierung eines Kontos.
 
-Für die Handy- und PWA-Prüfung (Version 1.5.0) wurden die Ansichten „Mein Bereich“ (Urlaubsübersicht, Schnellaktionen, Kurznotiz mit Enter-Versand, Statistik, Protokoll inkl. Modal), „Abwesenheiten“ (`?neu=urlaub` / `?neu=krank`), „Mehr“ (Installationskachel + plattformspezifische Anleitung) und „Einstellungen“ auf **iPhone 390×844**, **Android 360×800** und **Android 320×640** (hell und dunkel) geprüft – inklusive Manifest, Icons, Theme-Color, Apple-Meta-Tags, Service Worker und horizontalem Überlauf.
+Für die Handy- und PWA-Prüfung (Version 1.6.0) wurden die Ansichten „Mein Bereich“ (Urlaubsübersicht, Schnellaktionen, Kurznotiz mit Enter-Versand, Statistik, Protokoll inkl. Modal), „Abwesenheiten“ (`?neu=urlaub` / `?neu=krank`), „Mehr“ (Installationskachel + plattformspezifische Anleitung) und „Einstellungen“ auf **iPhone 390×844**, **Android 360×800** und **Android 320×640** (hell und dunkel) geprüft – inklusive Manifest, Icons, Theme-Color, Apple-Meta-Tags, Service Worker und horizontalem Überlauf.
 
 > **Hinweis:** Der Test erwartet einen frischen Blob-Store (`setupRequired: true`) und legt echte Testkonten an. Danach den Store wieder leeren (`vercel blob empty-store --confirm-name <STORE_ID>`), damit die eigene Studio-Einrichtung wieder über `/login` möglich ist. Die Screenshots landen in `screenshots/` und wurden für die Vorschaubilder in `docs/` verwendet.
 

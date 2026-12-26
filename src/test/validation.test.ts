@@ -18,10 +18,8 @@ function project(id: string, name: string): Project {
   return {
     id,
     name,
-    client: '',
+    note: '',
     color: 'coral',
-    hourlyRate: 90,
-    budgetHours: 40,
     archived: false,
     createdAt: at('2026-12-01', '08:00'),
   };
@@ -181,28 +179,25 @@ describe('Eintragsvalidierung', () => {
 describe('Projektvalidierung', () => {
   const base: ProjectInput = {
     name: 'Neues Projekt',
-    client: '',
+    note: 'Kurze Notiz, was ich mache',
     color: 'coral',
-    hourlyRate: null,
-    budgetHours: null,
     archived: false,
   };
 
-  it('akzeptiert gültige Projekte', () => {
+  it('akzeptiert gültige Projekte – Kategorie und Notiz reichen', () => {
     const state = makeState();
     expect(validateProjectInput(state, base)).toBeNull();
-    expect(validateProjectInput(state, { ...base, name: 'Website', hourlyRate: 120, budgetHours: 25 }, 'p1')).toBeNull();
+    expect(validateProjectInput(state, { ...base, note: '' })).toBeNull();
+    expect(validateProjectInput(state, { ...base, name: 'Website' }, 'p1')).toBeNull();
   });
 
-  it('weist doppelte Namen, zu kurze Namen und ungültige Zahlen ab', () => {
+  it('weist doppelte Namen, zu kurze Namen und zu lange Notizen ab', () => {
     const state = makeState();
     expect(validateProjectInput(state, { ...base, name: 'website' })).toContain('bereits');
     expect(validateProjectInput(state, { ...base, name: 'Website' }, 'p1')).toBeNull();
     expect(validateProjectInput(state, { ...base, name: 'A' })).toContain('mindestens 2');
-    expect(validateProjectInput(state, { ...base, hourlyRate: -1 })).toContain('Stundensatz');
-    expect(validateProjectInput(state, { ...base, hourlyRate: 5001 })).toContain('Stundensatz');
-    expect(validateProjectInput(state, { ...base, budgetHours: 0 })).toContain('Budget');
-    expect(validateProjectInput(state, { ...base, client: 'x'.repeat(61) })).toContain('Kundenname');
+    expect(validateProjectInput(state, { ...base, name: 'x'.repeat(61) })).toContain('höchstens 60');
+    expect(validateProjectInput(state, { ...base, note: 'x'.repeat(301) })).toContain('Notiz');
   });
 });
 

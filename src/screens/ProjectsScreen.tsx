@@ -6,7 +6,6 @@ import {
   ArrowUpRight,
   Briefcase,
   Clock,
-  Euro,
   FolderKanban,
   Pencil,
   Plus,
@@ -19,11 +18,7 @@ import { ProjectModal } from '../components/ProjectModal';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
 import { useNow } from '../hooks/useNow';
-import {
-  formatCurrency,
-  formatDuration,
-  formatDurationWords,
-} from '../lib/format';
+import { formatDuration } from '../lib/format';
 import { getProjectColor, projectInk, projectTint } from '../lib/palette';
 import { getActiveEntry, getProjectTotals, type ProjectTotals } from '../lib/time';
 import type { Project } from '../types';
@@ -54,7 +49,6 @@ export function ProjectsScreen() {
   const archivedProjects = state.projects.filter((project) => project.archived);
 
   const monthSeconds = state.projects.reduce((sum, project) => sum + (totals[project.id]?.monthSeconds ?? 0), 0);
-  const monthRevenue = state.projects.reduce((sum, project) => sum + (totals[project.id]?.monthRevenue ?? 0), 0);
 
   const openNew = () => {
     setEditProject(null);
@@ -69,10 +63,8 @@ export function ProjectsScreen() {
   const handleArchiveToggle = (project: Project, archived: boolean) => {
     const result = updateProject(project.id, {
       name: project.name,
-      client: project.client,
+      note: project.note,
       color: project.color,
-      hourlyRate: project.hourlyRate,
-      budgetHours: project.budgetHours,
       archived,
     });
     if (!result.ok) {
@@ -88,15 +80,9 @@ export function ProjectsScreen() {
       totalSeconds: 0,
       monthSeconds: 0,
       weekSeconds: 0,
-      totalRevenue: 0,
-      monthRevenue: 0,
       entryCount: 0,
     };
     const isRunning = activeEntry?.projectId === project.id;
-    const budgetSeconds = project.budgetHours !== null ? project.budgetHours * 3600 : null;
-    const budgetUsage = budgetSeconds ? projectTotals.totalSeconds / budgetSeconds : 0;
-    const budgetPercent = Math.round(budgetUsage * 100);
-    const budgetOver = budgetSeconds !== null && projectTotals.totalSeconds > budgetSeconds;
     const canDelete = projectTotals.entryCount === 0 && !isRunning;
 
     return (
@@ -129,8 +115,11 @@ export function ProjectsScreen() {
         </div>
 
         <div className="project-card__body">
-          <p className="project-card__client">{project.client || 'Internes Projekt'}</p>
+          <p className="project-card__client">Kategorie</p>
           <h3 className="project-card__name">{project.name}</h3>
+          <p className={`project-card__note ${project.note ? '' : 'is-empty'}`}>
+            {project.note || 'Noch keine Notiz – ergänze kurz, was du hier machst.'}
+          </p>
 
           <div className="project-card__metrics">
             <div>
@@ -141,64 +130,11 @@ export function ProjectsScreen() {
               <span>Gesamt</span>
               <strong>{formatDuration(projectTotals.totalSeconds)}</strong>
             </div>
-            {project.hourlyRate !== null && project.hourlyRate > 0 ? (
-              <div>
-                <span>Umsatz (Monat)</span>
-                <strong>{formatCurrency(projectTotals.monthRevenue)}</strong>
-              </div>
-            ) : (
-              <div>
-                <span>Einträge</span>
-                <strong>{projectTotals.entryCount}</strong>
-              </div>
-            )}
+            <div>
+              <span>Einträge</span>
+              <strong>{projectTotals.entryCount}</strong>
+            </div>
           </div>
-
-          {budgetSeconds !== null ? (
-            <div className={`budget ${budgetOver ? 'is-over' : ''}`}>
-              <div className="budget__row">
-                <span>
-                  Budget: {formatDurationWords(projectTotals.totalSeconds)} von {formatDurationWords(budgetSeconds)}
-                </span>
-                <strong>{budgetPercent}%</strong>
-              </div>
-              <div
-                className="budget__track"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.min(100, budgetPercent)}
-                aria-label="Budgetauslastung"
-              >
-                <span
-                  className="budget__fill"
-                  style={{
-                    width: `${Math.min(100, Math.max(projectTotals.totalSeconds > 0 ? 3 : 0, budgetUsage * 100))}%`,
-                    backgroundColor: budgetOver ? 'var(--danger)' : color.hex,
-                  }}
-                />
-              </div>
-              <p className="budget__hint">
-                {budgetOver
-                  ? `Budget um ${formatDurationWords(projectTotals.totalSeconds - budgetSeconds)} überschritten`
-                  : `Noch ${formatDurationWords(budgetSeconds - projectTotals.totalSeconds)} im Budget`}
-                {project.hourlyRate && project.hourlyRate > 0
-                  ? ` · ${formatCurrency(project.hourlyRate)}/Std.`
-                  : ''}
-              </p>
-            </div>
-          ) : project.hourlyRate && project.hourlyRate > 0 ? (
-            <div className="project-card__rate-row">
-              <span className="project-card__rate">
-                <Euro size={14} aria-hidden="true" /> {formatCurrency(project.hourlyRate)} pro Stunde
-              </span>
-              <span className="project-card__total-revenue">{formatCurrency(projectTotals.totalRevenue)} gesamt</span>
-            </div>
-          ) : (
-            <div className="project-card__rate-row">
-              <span className="project-card__rate project-card__rate--muted">Kein Stundensatz hinterlegt</span>
-            </div>
-          )}
         </div>
 
         <footer className="project-card__foot">
@@ -251,7 +187,7 @@ export function ProjectsScreen() {
             Projekte, die <em>zählen.</em>
           </>
         }
-        subtitle="Ordne deine Zeit nach Kunden und Vorhaben – mit Stundensatz und Budget im Blick."
+        subtitle="Ordne deine Zeit nach Kategorien – mit kurzer Notiz, woran du gerade arbeitest."
         actions={
           <button type="button" className="btn btn--primary" onClick={openNew}>
             <Plus size={17} aria-hidden="true" />
@@ -260,7 +196,7 @@ export function ProjectsScreen() {
         }
       />
 
-      <div className="mini-stats">
+      <div className="mini-stats mini-stats--two">
         <div className="card mini-stat">
           <span className="mini-stat__icon mini-stat__icon--coral" aria-hidden="true">
             <FolderKanban size={19} />
@@ -279,15 +215,6 @@ export function ProjectsScreen() {
             <strong className="mini-stat__value">{formatDuration(monthSeconds)}</strong>
           </div>
         </div>
-        <div className="card mini-stat">
-          <span className="mini-stat__icon mini-stat__icon--sun" aria-hidden="true">
-            <Euro size={19} />
-          </span>
-          <div>
-            <span className="mini-stat__label">Umsatz im Monat</span>
-            <strong className="mini-stat__value">{formatCurrency(monthRevenue)}</strong>
-          </div>
-        </div>
       </div>
 
       {activeProjects.length > 0 ? (
@@ -297,7 +224,7 @@ export function ProjectsScreen() {
           <EmptyState
             icon={<Briefcase size={26} />}
             title="Noch keine Projekte"
-            description="Lege dein erstes Projekt selbst an – mit eigenem Namen, Kunde, Farbe und Konditionen. Vorgefertigte Projekte gibt es nicht."
+            description="Lege dein erstes Projekt selbst an – Kategorie eintippen, kurz notieren, was du machst, und eine Farbe wählen. Vorgefertigte Projekte gibt es nicht."
             action={
               <button type="button" className="btn btn--primary" onClick={openNew}>
                 <Plus size={17} aria-hidden="true" /> Erstes Projekt anlegen

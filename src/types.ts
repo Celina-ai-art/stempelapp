@@ -32,11 +32,11 @@ export interface Settings {
 
 export interface Project {
   id: string;
+  /** Kategorie bzw. Name des Projekts, z. B. „Social Media“ oder „Website Relaunch“. */
   name: string;
-  client: string;
+  /** Kurze Notiz: Was machst du in dieser Kategorie? */
+  note: string;
   color: ProjectColorId;
-  hourlyRate: number | null;
-  budgetHours: number | null;
   archived: boolean;
   createdAt: string;
 }
@@ -137,10 +137,8 @@ export interface EntryDraft {
 
 export interface ProjectInput {
   name: string;
-  client: string;
+  note: string;
   color: ProjectColorId;
-  hourlyRate: number | null;
-  budgetHours: number | null;
   archived: boolean;
 }
 

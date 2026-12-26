@@ -11,10 +11,8 @@ function project(id: string, name: string, createdAt = at('2026-12-01', '08:00')
   return {
     id,
     name,
-    client: '',
+    note: '',
     color: 'coral',
-    hourlyRate: null,
-    budgetHours: null,
     archived: false,
     createdAt,
   };

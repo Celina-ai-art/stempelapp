@@ -13,7 +13,7 @@ export default defineConfig({
         name: 'Stempel – Studio-Zeiterfassung',
         short_name: 'Stempel',
         description:
-          'Studio-Zeiterfassung für Designagenturen: ein- und ausstempeln, Pausen, Kundenprojekte, Berichte, Urlaubsanträge und private Nachrichten – alles an einem Ort.',
+          'Studio-Zeiterfassung für Designagenturen: ein- und ausstempeln, Pausen, Projekte, Berichte, Urlaubsanträge und private Nachrichten – alles an einem Ort.',
         lang: 'de',
         dir: 'ltr',
         start_url: '/',

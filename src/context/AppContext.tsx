@@ -501,10 +501,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const project: Project = {
         id: newId(),
         name: input.name.trim(),
-        client: input.client.trim(),
+        note: input.note.trim(),
         color: input.color,
-        hourlyRate: input.hourlyRate,
-        budgetHours: input.budgetHours,
         archived: input.archived,
         createdAt: new Date().toISOString(),
       };
@@ -530,10 +528,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const updated: Project = {
         ...existing,
         name: input.name.trim(),
-        client: input.client.trim(),
+        note: input.note.trim(),
         color: input.color,
-        hourlyRate: input.hourlyRate,
-        budgetHours: input.budgetHours,
         archived: input.archived,
       };
       commit((current) => ({

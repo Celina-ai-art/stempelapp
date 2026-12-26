@@ -27,10 +27,10 @@ const pad = (n) => String(n).padStart(2, '0');
 const dt = (d, h, m = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m, 0, 0).toISOString();
 const rng = mulberry32(20261226);
 const projects = [
-  { id: 'preview-website', name: 'Website Relaunch', client: 'Nordlicht Studio', color: 'coral', hourlyRate: 95, budgetHours: 80, archived: false, createdAt: dt(new Date(2026, 10, 20), 9) },
-  { id: 'preview-brand', name: 'Markenidentität', client: 'Berg & Tal Coffee', color: 'sage', hourlyRate: 110, budgetHours: 40, archived: false, createdAt: dt(new Date(2026, 10, 20), 9) },
-  { id: 'preview-content', name: 'Newsletter & Content', client: 'Kranich Verlag', color: 'sun', hourlyRate: 85, budgetHours: 24, archived: false, createdAt: dt(new Date(2026, 10, 20), 9) },
-  { id: 'preview-internal', name: 'Interne Organisation', client: '', color: 'sky', hourlyRate: null, budgetHours: null, archived: false, createdAt: dt(new Date(2026, 10, 20), 9) },
+  { id: 'preview-website', name: 'Website Relaunch', note: 'Konzept, Design und Startseite für Nordlicht Studio', color: 'coral', archived: false, createdAt: dt(new Date(2026, 10, 20), 9) },
+  { id: 'preview-brand', name: 'Markenidentität', note: 'Logo, Farbwelt und Markenleitfaden', color: 'sage', archived: false, createdAt: dt(new Date(2026, 10, 20), 9) },
+  { id: 'preview-content', name: 'Newsletter & Content', note: 'Redaktionsplan, Layouts und LinkedIn-Beiträge', color: 'sun', archived: false, createdAt: dt(new Date(2026, 10, 20), 9) },
+  { id: 'preview-internal', name: 'Interne Organisation', note: 'Angebote, Projektplanung und Buchhaltung', color: 'sky', archived: false, createdAt: dt(new Date(2026, 10, 20), 9) },
 ];
 const notes = {
   0: ['Konzept & Wireframes', 'Designsystem & Komponenten', 'Startseite & Unterseiten', 'Übergabe an Entwicklung'],

@@ -40,10 +40,8 @@ function project(id: string, overrides: Partial<Project> = {}): Project {
   return {
     id,
     name: `Projekt ${id}`,
-    client: 'Kunde',
+    note: '',
     color: 'coral',
-    hourlyRate: null,
-    budgetHours: null,
     archived: false,
     createdAt: at('2026-12-01', '08:00'),
     ...overrides,
@@ -308,9 +306,9 @@ describe('Projektauswertung', () => {
   const now = Date.parse(at('2026-12-23', '18:00'));
   const state = makeState({
     projects: [
-      project('p1', { name: 'Website', hourlyRate: 100 }),
-      project('p2', { name: 'Branding', hourlyRate: 50 }),
-      project('p3', { name: 'Intern', hourlyRate: null }),
+      project('p1', { name: 'Website', note: 'Relaunch & Pflege' }),
+      project('p2', { name: 'Branding', note: 'Logo & Farbwelt' }),
+      project('p3', { name: 'Intern' }),
     ],
     entries: [
       entry({ start: at('2026-12-21', '08:00'), end: at('2026-12-21', '12:00'), projectId: 'p1' }),
@@ -321,27 +319,27 @@ describe('Projektauswertung', () => {
     ],
   });
 
-  it('summiert Projektzeiten und Umsatz', () => {
+  it('summiert Projektzeiten nach Monat, Woche und gesamt', () => {
     const totals = getProjectTotals(state, now);
     expect(totals.p1.totalSeconds).toBe(5 * 3600);
     expect(totals.p1.weekSeconds).toBe(5 * 3600);
     expect(totals.p1.monthSeconds).toBe(5 * 3600);
-    expect(totals.p1.totalRevenue).toBe(500);
-    expect(totals.p2.totalRevenue).toBe(100);
+    expect(totals.p1.entryCount).toBe(2);
+    expect(totals.p2.totalSeconds).toBe(2 * 3600);
     // Projekte ohne Zeiten tauchen nicht in der Summenmap auf.
     expect(totals.p3).toBeUndefined();
   });
 
-  it('erstellt die Projektaufteilung inklusive „Ohne Projekt“', () => {
+  it('erstellt die Projektaufteilung inklusive Notiz und „Ohne Projekt“', () => {
     const range = getRangeStats('2026-12-21', '2026-12-27', state, now, true);
     const breakdown = getProjectBreakdown(range, state, now);
     expect(breakdown.totalSeconds).toBe(8 * 3600);
-    expect(breakdown.totalAmount).toBe(600);
     expect(breakdown.rows.map((row) => row.name)).toEqual(['Website', 'Branding', 'Ohne Projekt']);
+    expect(breakdown.rows[0].note).toBe('Relaunch & Pflege');
     expect(breakdown.rows[0].share).toBeCloseTo(5 / 8, 5);
-    expect(breakdown.rows[0].amount).toBe(500);
     expect(breakdown.rows[2].projectId).toBeNull();
-    expect(breakdown.rows[1].amount).toBe(100);
+    expect(breakdown.rows[2].note).toBe('');
+    expect(breakdown).not.toHaveProperty('totalAmount');
   });
 });
 
@@ -389,7 +387,7 @@ describe('Pausen im Arbeitsblock', () => {
 
   it('berechnet Tageskennzahlen, Projektsummen und Aufteilung mit Netto-Arbeitszeit', () => {
     const state = makeState({
-      projects: [project('p1', { hourlyRate: 100 })],
+      projects: [project('p1')],
       entries: [work, pause],
     });
     const now = Date.parse(at('2026-12-21', '18:00'));
@@ -400,11 +398,11 @@ describe('Pausen im Arbeitsblock', () => {
 
     const totals = getProjectTotals(state, now);
     expect(totals.p1.totalSeconds).toBe(7.5 * 3600);
-    expect(totals.p1.totalRevenue).toBe(750);
+    expect(totals.p1.entryCount).toBe(1);
 
     const range = getRangeStats('2026-12-21', '2026-12-21', state, now, true);
     const breakdown = getProjectBreakdown(range, state, now);
     expect(breakdown.totalSeconds).toBe(7.5 * 3600);
-    expect(breakdown.rows[0].amount).toBe(750);
+    expect(breakdown.rows[0].seconds).toBe(7.5 * 3600);
   });
 });

@@ -600,7 +600,7 @@ export function HomeScreen() {
                         <span className="project-mini__hours">{formatDuration(weekSeconds)}</span>
                       </span>
                       <span className="project-mini__meta">
-                        {project.client || 'Ohne Kunde'} · diese Woche
+                        {project.note || 'Ohne Notiz'} · diese Woche
                       </span>
                       <span className="project-mini__track" aria-hidden="true">
                         <span
@@ -618,7 +618,7 @@ export function HomeScreen() {
               compact
               icon={<FolderKanban size={22} />}
               title="Noch keine Projekte"
-              description="Lege dein erstes Projekt selbst an – Name, Kunde, Farbe und Konditionen bestimmst du."
+              description="Lege dein erstes Projekt selbst an – Kategorie, kurze Notiz und Farbe bestimmst du."
               action={
                 <button type="button" className="btn btn--soft btn--sm" onClick={() => setProjectModalOpen(true)}>
                   <Plus size={15} aria-hidden="true" /> Eigenes Projekt anlegen

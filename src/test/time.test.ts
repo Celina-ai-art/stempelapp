@@ -55,12 +55,13 @@ function absence(id: string, type: Absence['type'], startDate: string, endDate: 
 
 function makeState(overrides: Partial<AppState> = {}, settings: Partial<Settings> = {}): AppState {
   return {
-    version: 1,
-    isDemo: false,
+    version: 2,
     settings: { ...cloneDefaultSettings(), ...settings },
     projects: [],
     entries: [],
     absences: [],
+    vacationRequests: [],
+    trackingStartDate: '2026-12-01',
     ...overrides,
   };
 }
@@ -118,6 +119,33 @@ describe('Tages- und Zeitraumskennzahlen', () => {
     const state = makeState();
     expect(getDayStats('2026-12-21', state, Date.parse(at('2026-12-21', '18:00'))).targetSeconds).toBe(8 * 3600);
     expect(getDayStats('2026-12-26', state, Date.parse(at('2026-12-26', '18:00'))).targetSeconds).toBe(0);
+  });
+
+  it('berechnet ohne erfassten Eintrag und vor dem Erfassungsbeginn kein Soll (keine Minusstunden)', () => {
+    const empty = makeState({ trackingStartDate: null });
+    for (const dateKey of ['2026-12-21', '2026-12-22', '2026-12-26']) {
+      const day = getDayStats(dateKey, empty, Date.parse(at('2026-12-26', '18:00')));
+      expect(day.targetSeconds).toBe(0);
+      expect(day.creditSeconds).toBe(0);
+      expect(day.saldoSeconds).toBe(0);
+    }
+    const emptyRange = getRangeStats('2026-12-01', '2026-12-31', empty, Date.parse(at('2026-12-26', '18:00')), true);
+    expect(emptyRange.days).toHaveLength(0);
+    expect(emptyRange.targetSeconds).toBe(0);
+    expect(emptyRange.saldoSeconds).toBe(0);
+
+    const startedLater = makeState({ trackingStartDate: '2026-12-23' });
+    const before = getDayStats('2026-12-22', startedLater, Date.parse(at('2026-12-26', '18:00')));
+    expect(before.targetSeconds).toBe(0);
+    expect(before.saldoSeconds).toBe(0);
+    const onStart = getDayStats('2026-12-23', startedLater, Date.parse(at('2026-12-26', '18:00')));
+    expect(onStart.targetSeconds).toBe(8 * 3600);
+    expect(onStart.saldoSeconds).toBe(-8 * 3600);
+
+    const month = getRangeStats('2026-12-01', '2026-12-31', startedLater, Date.parse(at('2026-12-26', '18:00')), true);
+    // Nur 23.–25.12. sind Arbeitstage ab Erfassungsbeginn (3 × 8 Std.).
+    expect(month.targetSeconds).toBe(3 * 8 * 3600);
+    expect(month.days).toHaveLength(4);
   });
 
   it('summiert Arbeitszeit, Pausen und Saldo eines Tages', () => {

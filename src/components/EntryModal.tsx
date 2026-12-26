@@ -151,16 +151,13 @@ export function EntryModal({ open, onClose, entry, defaultDate, defaultProjectId
       note: form.note,
     };
 
-    const wasDemo = state.isDemo;
     const result = entry ? updateEntry(entry.id, draft) : addEntry(draft);
     if (!result.ok) {
       setError(result.error);
       return;
     }
     onClose();
-    if (wasDemo && !entry) {
-      toast('Demodaten entfernt – dein Eintrag ist jetzt echt gespeichert.');
-    } else if (entry) {
+    if (entry) {
       toast('Eintrag aktualisiert.');
     } else if (form.type === 'break') {
       toast('Pause nachgetragen.');

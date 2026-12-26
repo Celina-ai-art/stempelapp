@@ -3,6 +3,7 @@ import {
   AlertCircle,
   CalendarDays,
   CircleSlash,
+  Mail,
   Palmtree,
   PartyPopper,
   Sparkles,
@@ -13,7 +14,7 @@ import { useToast } from '../context/ToastContext';
 import { ABSENCE_DESCRIPTIONS, ABSENCE_LABELS, ABSENCE_TYPES } from '../lib/catalog';
 import { formatDateMedium } from '../lib/format';
 import { toDateKey, todayKey, workingDaysBetween } from '../lib/time';
-import type { Absence, AbsenceInput, AbsenceType } from '../types';
+import type { Absence, AbsenceInput, AbsenceType, VacationRequest } from '../types';
 import { Modal } from './Modal';
 
 export const ABSENCE_ICONS: Record<AbsenceType, typeof Palmtree> = {
@@ -29,22 +30,40 @@ interface AbsenceModalProps {
   onClose: () => void;
   absence?: Absence | null;
   defaultDate?: string;
+  initialType?: AbsenceType;
   onSaved?: (absence: Absence) => void;
+  onRequestSubmitted?: (request: VacationRequest) => void;
 }
 
-export function AbsenceModal({ open, onClose, absence, defaultDate, onSaved }: AbsenceModalProps) {
-  const { state, addAbsence, updateAbsence } = useApp();
+export function AbsenceModal({
+  open,
+  onClose,
+  absence,
+  defaultDate,
+  initialType,
+  onSaved,
+  onRequestSubmitted,
+}: AbsenceModalProps) {
+  const { state, addAbsence, updateAbsence, updateSettings, submitVacationRequest } = useApp();
   const { toast } = useToast();
   const formId = useId();
-  const [type, setType] = useState<AbsenceType>('urlaub');
+  const [type, setType] = useState<AbsenceType>(initialType ?? 'urlaub');
   const [startDate, setStartDate] = useState(defaultDate ?? todayKey());
   const [endDate, setEndDate] = useState(defaultDate ?? todayKey());
   const [note, setNote] = useState('');
+  const [employeeName, setEmployeeName] = useState('');
+  const [employeeEmail, setEmployeeEmail] = useState('');
+  const [approverEmail, setApproverEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useLayoutEffect(() => {
     if (!open) return;
     setError(null);
+    setSaving(false);
+    setEmployeeName(state.settings.name);
+    setEmployeeEmail(state.settings.email);
+    setApproverEmail(state.settings.approverEmail);
     if (absence) {
       setType(absence.type);
       setStartDate(absence.startDate);
@@ -52,12 +71,19 @@ export function AbsenceModal({ open, onClose, absence, defaultDate, onSaved }: A
       setNote(absence.note);
     } else {
       const start = defaultDate ?? toDateKey(new Date());
-      setType('urlaub');
+      setType(initialType ?? 'urlaub');
       setStartDate(start);
       setEndDate(start);
       setNote('');
     }
-  }, [open, absence, defaultDate]);
+    // Absichtlich nur beim Öffnen/Wechsel des Antrags initialisieren.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, absence, defaultDate, initialType]);
+
+  const requestMode = !absence && type === 'urlaub';
+  const availableTypes = absence
+    ? ABSENCE_TYPES.filter((item) => item !== 'urlaub' || absence.type === 'urlaub')
+    : ABSENCE_TYPES;
 
   const workDays = useMemo(() => {
     if (!startDate || !endDate || startDate > endDate) return 0;
@@ -70,8 +96,48 @@ export function AbsenceModal({ open, onClose, absence, defaultDate, onSaved }: A
     setError(null);
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saving) return;
+
+    if (requestMode) {
+      setSaving(true);
+      setError(null);
+      const result = await submitVacationRequest({
+        startDate,
+        endDate,
+        note,
+        employeeName,
+        employeeEmail,
+        approverEmail,
+        workingDays: workDays,
+      });
+      setSaving(false);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      // Kontaktdaten für das nächste Mal merken.
+      updateSettings({
+        ...state.settings,
+        name: employeeName.trim() || state.settings.name,
+        email: employeeEmail.trim(),
+        approverEmail: approverEmail.trim(),
+      });
+      onClose();
+      const submittedSent = result.data.emailStatus?.submitted === 'sent';
+      const requestedSent = result.data.emailStatus?.approvalRequested === 'sent';
+      if (submittedSent && requestedSent) {
+        toast('Urlaub eingereicht – Bestätigung und Genehmigungsanfrage sind per E-Mail unterwegs.');
+      } else if (submittedSent) {
+        toast('Urlaub eingereicht – deine Bestätigung ist per E-Mail unterwegs. Die Genehmigungsanfrage konnte nicht versendet werden.', 'info');
+      } else {
+        toast('Urlaub eingereicht. Der E-Mail-Versand ist noch nicht eingerichtet – nutze den Genehmigungslink in der Antragsliste.', 'info');
+      }
+      onRequestSubmitted?.(result.data);
+      return;
+    }
+
     const input: AbsenceInput = { type, startDate, endDate, note };
     const result = absence ? updateAbsence(absence.id, input) : addAbsence(input);
     if (!result.ok) {
@@ -84,21 +150,31 @@ export function AbsenceModal({ open, onClose, absence, defaultDate, onSaved }: A
   };
 
   const credited = type === 'urlaub' || type === 'krank' || type === 'feiertag';
+  const title = requestMode
+    ? 'Urlaub einreichen'
+    : absence
+      ? 'Abwesenheit bearbeiten'
+      : 'Abwesenheit eintragen';
+  const subtitle = requestMode
+    ? 'Reiche deinen Urlaubsantrag ein – mit Bestätigung per E-Mail und Genehmigung.'
+    : absence
+      ? 'Zeitraum, Art oder Notiz anpassen.'
+      : 'Krankheit, Feiertag oder freie Tage sauber erfassen.';
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={absence ? 'Abwesenheit bearbeiten' : 'Abwesenheit eintragen'}
-      subtitle="Urlaub, Krankheit oder freie Tage sauber erfassen."
-      icon={<CalendarDays size={20} />}
+      title={title}
+      subtitle={subtitle}
+      icon={requestMode ? <Palmtree size={20} /> : <CalendarDays size={20} />}
       size="md"
     >
       <form className="form" onSubmit={handleSubmit} noValidate>
         <div className="form-field">
           <span className="form-label">Art der Abwesenheit</span>
           <div className="type-picker" role="radiogroup" aria-label="Art der Abwesenheit">
-            {ABSENCE_TYPES.map((item) => {
+            {availableTypes.map((item) => {
               const Icon = ABSENCE_ICONS[item];
               return (
                 <button
@@ -111,6 +187,7 @@ export function AbsenceModal({ open, onClose, absence, defaultDate, onSaved }: A
                     setType(item);
                     setError(null);
                   }}
+                  disabled={saving}
                 >
                   <Icon size={18} aria-hidden="true" />
                   <span>{ABSENCE_LABELS[item]}</span>
@@ -118,7 +195,11 @@ export function AbsenceModal({ open, onClose, absence, defaultDate, onSaved }: A
               );
             })}
           </div>
-          <p className="form-hint">{ABSENCE_DESCRIPTIONS[type]}</p>
+          <p className="form-hint">
+            {requestMode
+              ? 'Urlaub wird als Antrag eingereicht und nach der Genehmigung als bezahlte Abwesenheit angerechnet.'
+              : ABSENCE_DESCRIPTIONS[type]}
+          </p>
         </div>
 
         <div className="form-grid form-grid--two">
@@ -155,6 +236,79 @@ export function AbsenceModal({ open, onClose, absence, defaultDate, onSaved }: A
           </div>
         </div>
 
+        {requestMode && (
+          <>
+            <div className="form-field">
+              <label className="form-label" htmlFor={`${formId}-name`}>
+                Dein Name
+              </label>
+              <input
+                id={`${formId}-name`}
+                type="text"
+                className="input"
+                placeholder="z. B. Alex Berger"
+                value={employeeName}
+                maxLength={80}
+                onChange={(event) => {
+                  setEmployeeName(event.target.value);
+                  setError(null);
+                }}
+                required
+              />
+            </div>
+            <div className="form-grid form-grid--two">
+              <div className="form-field">
+                <label className="form-label" htmlFor={`${formId}-email`}>
+                  Deine E-Mail <span className="form-optional">für die Bestätigung</span>
+                </label>
+                <input
+                  id={`${formId}-email`}
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  className="input"
+                  placeholder="du@beispiel.de"
+                  value={employeeEmail}
+                  maxLength={254}
+                  onChange={(event) => {
+                    setEmployeeEmail(event.target.value);
+                    setError(null);
+                  }}
+                  required
+                />
+              </div>
+              <div className="form-field">
+                <label className="form-label" htmlFor={`${formId}-approver`}>
+                  E-Mail Genehmigung <span className="form-optional">Führungskraft</span>
+                </label>
+                <input
+                  id={`${formId}-approver`}
+                  type="email"
+                  inputMode="email"
+                  className="input"
+                  placeholder="führung@beispiel.de"
+                  value={approverEmail}
+                  maxLength={254}
+                  onChange={(event) => {
+                    setApproverEmail(event.target.value);
+                    setError(null);
+                  }}
+                  required
+                />
+              </div>
+            </div>
+            <div className="mail-notice">
+              <span className="mail-notice__icon" aria-hidden="true">
+                <Mail size={17} />
+              </span>
+              <p>
+                Nach dem Einreichen bekommst du eine <strong>Bestätigung per E-Mail</strong>. Die Führungskraft erhält
+                eine Genehmigungsanfrage mit Link – sobald sie entscheidet, bekommst du eine weitere E-Mail.
+              </p>
+            </div>
+          </>
+        )}
+
         <div className="form-field">
           <label className="form-label" htmlFor={`${formId}-note`}>
             Notiz <span className="form-optional">optional</span>
@@ -164,7 +318,7 @@ export function AbsenceModal({ open, onClose, absence, defaultDate, onSaved }: A
             className="input textarea"
             rows={2}
             maxLength={280}
-            placeholder="z. B. Winterurlaub in den Bergen"
+            placeholder={requestMode ? 'z. B. Winterurlaub in den Bergen' : 'z. B. Erkältung – vor allem Ruhe und Tee.'}
             value={note}
             onChange={(event) => {
               setNote(event.target.value);
@@ -187,8 +341,12 @@ export function AbsenceModal({ open, onClose, absence, defaultDate, onSaved }: A
               </strong>
             </div>
           </div>
-          <span className={`badge ${credited ? 'badge--mint' : 'badge--neutral'}`}>
-            {credited ? 'Soll gilt als erfüllt' : 'Soll entfällt'}
+          <span
+            className={`badge ${
+              requestMode ? 'badge--sky' : credited ? 'badge--mint' : 'badge--neutral'
+            }`}
+          >
+            {requestMode ? 'Genehmigung ausstehend' : credited ? 'Soll gilt als erfüllt' : 'Soll entfällt'}
           </span>
         </div>
 
@@ -209,11 +367,17 @@ export function AbsenceModal({ open, onClose, absence, defaultDate, onSaved }: A
         )}
 
         <div className="modal__footer">
-          <button type="button" className="btn btn--ghost" onClick={onClose}>
+          <button type="button" className="btn btn--ghost" onClick={onClose} disabled={saving}>
             Abbrechen
           </button>
-          <button type="submit" className="btn btn--primary">
-            {absence ? 'Änderungen speichern' : 'Abwesenheit speichern'}
+          <button type="submit" className="btn btn--primary" disabled={saving}>
+            {saving
+              ? 'Wird eingereicht …'
+              : requestMode
+                ? 'Urlaub einreichen'
+                : absence
+                  ? 'Änderungen speichern'
+                  : 'Abwesenheit speichern'}
           </button>
         </div>
       </form>

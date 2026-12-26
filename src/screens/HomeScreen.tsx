@@ -11,6 +11,7 @@ import {
   Clock,
   Coffee,
   FolderKanban,
+  FolderPlus,
   LogOut,
   Palmtree,
   Play,
@@ -23,6 +24,7 @@ import { AbsenceBadge } from '../components/AbsenceBadge';
 import { EntryModal } from '../components/EntryModal';
 import { EmptyState } from '../components/EmptyState';
 import { PageHeader } from '../components/PageHeader';
+import { ProjectModal } from '../components/ProjectModal';
 import { ProgressRing } from '../components/ProgressRing';
 import { WeekBars } from '../components/WeekBars';
 import { useApp } from '../context/AppContext';
@@ -68,6 +70,7 @@ export function HomeScreen() {
   const [entryModalOpen, setEntryModalOpen] = useState(false);
   const [editEntry, setEditEntry] = useState<TimeEntry | null>(null);
   const [absenceModalOpen, setAbsenceModalOpen] = useState(false);
+  const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [manualProjectId, setManualProjectId] = useState<string | null>(null);
 
   const activeProjects = useMemo(() => state.projects.filter((project) => !project.archived), [state.projects]);
@@ -141,7 +144,10 @@ export function HomeScreen() {
 
   let ringMain: string;
   let ringSub: string;
-  if (target > 0) {
+  if (!state.trackingStartDate) {
+    ringMain = '0:00';
+    ringSub = 'Std. erfasst';
+  } else if (target > 0) {
     ringMain = `${percent}%`;
     ringSub = `von ${formatDuration(target)}`;
   } else if (todayStats.workSeconds > 0) {
@@ -160,6 +166,11 @@ export function HomeScreen() {
   } else if (active?.type === 'break') {
     statusLine = 'Pause läuft.';
     hintLine = `Seit ${formatClock(active.start)} Uhr – Pausen zählen nicht zur Arbeitszeit.`;
+  } else if (!state.trackingStartDate) {
+    statusLine = 'Noch keine Zeiten erfasst.';
+    hintLine = activeProjects.length > 0
+      ? 'Starte deinen ersten Stempel – dein Saldo beginnt bei null.'
+      : 'Lege dein erstes Projekt selbst an und starte dann deinen ersten Stempel.';
   } else if (todayStats.absenceType && target > 0) {
     statusLine = `${ABSENCE_LABELS[todayStats.absenceType]} ist eingetragen.`;
     hintLine = 'Dein Tagessoll gilt als erfüllt. Du musst nicht stempeln.';
@@ -193,13 +204,12 @@ export function HomeScreen() {
   };
 
   const handleClockIn = () => {
-    const wasDemo = state.isDemo;
     const result = clockIn(selectedProjectId || null);
     if (!result.ok) {
       toast(result.error, 'error');
       return;
     }
-    toast(wasDemo ? 'Demodaten entfernt – deine echte Zeiterfassung läuft.' : 'Eingestempelt – leg los!');
+    toast('Eingestempelt – leg los!');
   };
 
   const handleStartBreak = () => {
@@ -226,7 +236,9 @@ export function HomeScreen() {
     ? `seit ${formatClock(active.start)} Uhr · heute insgesamt ${formatDuration(todayStats.workSeconds)}`
     : todayStats.workSeconds > 0
       ? 'heute insgesamt gearbeitet'
-      : 'noch keine Zeit heute erfasst';
+      : activeProjects.length === 0
+        ? 'startklar – lege zuerst dein eigenes Projekt an'
+        : 'noch keine Zeit heute erfasst';
 
   const statusPill = active
     ? active.type === 'work'
@@ -309,42 +321,80 @@ export function HomeScreen() {
               {active?.type === 'break' ? 'Danach weiter mit' : active?.type === 'work' ? 'Aktuelles Projekt' : 'Projekt'}
             </span>
             {activeProjects.length > 0 ? (
-              <div className="clock-select-wrap">
-                <span
-                  className="clock-select__dot"
-                  style={{
-                    backgroundColor: activeProject
-                      ? getProjectColor(activeProject.color).hex
-                      : selectedProjectId
-                        ? getProjectColor(activeProjects.find((p) => p.id === selectedProjectId)?.color).hex
-                        : '#9aa79f',
-                  }}
-                  aria-hidden="true"
-                />
-                <select
-                  className="clock-select"
-                  value={selectedProjectId}
-                  onChange={(event) => handleSelectProject(event.target.value)}
-                  aria-label="Projekt für die Stempeluhr"
+              <>
+                <div className="clock-select-wrap">
+                  <span
+                    className="clock-select__dot"
+                    style={{
+                      backgroundColor: activeProject
+                        ? getProjectColor(activeProject.color).hex
+                        : selectedProjectId
+                          ? getProjectColor(activeProjects.find((p) => p.id === selectedProjectId)?.color).hex
+                          : '#9aa79f',
+                    }}
+                    aria-hidden="true"
+                  />
+                  <select
+                    className="clock-select"
+                    value={selectedProjectId}
+                    onChange={(event) => handleSelectProject(event.target.value)}
+                    aria-label="Projekt für die Stempeluhr"
+                  >
+                    <option value="">Ohne Projekt</option>
+                    {activeProjects.map((project) => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="clock-select__chevron" size={15} aria-hidden="true" />
+                </div>
+                <button
+                  type="button"
+                  className="clock-add-btn"
+                  onClick={() => setProjectModalOpen(true)}
+                  aria-label="Neues Projekt anlegen"
+                  title="Neues Projekt anlegen"
                 >
-                  <option value="">Ohne Projekt</option>
-                  {activeProjects.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="clock-select__chevron" size={15} aria-hidden="true" />
-              </div>
+                  <Plus size={16} aria-hidden="true" />
+                </button>
+              </>
             ) : (
-              <Link to="/projekte" className="clock-select-wrap clock-select-wrap--link">
-                <Plus size={15} aria-hidden="true" /> Projekt anlegen
-              </Link>
+              <button
+                type="button"
+                className="clock-select-wrap clock-select-wrap--link"
+                onClick={() => setProjectModalOpen(true)}
+              >
+                <Plus size={15} aria-hidden="true" /> Eigenes Projekt anlegen
+              </button>
             )}
           </div>
 
           <div className="clock-card__actions">
-            {!active && (
+            {!active && activeProjects.length === 0 && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn--accent btn--lg clock-action-main"
+                  onClick={() => setProjectModalOpen(true)}
+                >
+                  <FolderPlus size={18} aria-hidden="true" />
+                  Projekt anlegen
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--on-dark btn--lg"
+                  onClick={() => {
+                    setEditEntry(null);
+                    setEntryModalOpen(true);
+                  }}
+                >
+                  <Plus size={18} aria-hidden="true" />
+                  Nachtragen
+                </button>
+              </>
+            )}
+            {!active && activeProjects.length > 0 && (
               <>
                 <button type="button" className="btn btn--accent btn--lg clock-action-main" onClick={handleClockIn}>
                   <Play size={18} fill="currentColor" aria-hidden="true" />
@@ -480,7 +530,9 @@ export function HomeScreen() {
             <div className="week-card__summary">
               <strong>{formatDuration(weekStats.workSeconds)}</strong>
               <span>
-                von {formatDuration(weekStats.targetSeconds)} Soll bis heute
+                {state.trackingStartDate
+                  ? `von ${formatDuration(weekStats.targetSeconds)} Soll bis heute`
+                  : 'starte mit deinem ersten Stempel'}
               </span>
             </div>
           </header>
@@ -565,11 +617,11 @@ export function HomeScreen() {
               compact
               icon={<FolderKanban size={22} />}
               title="Noch keine Projekte"
-              description="Lege ein Projekt an, um deine Zeit nach Kunden und Vorhaben zu sortieren."
+              description="Lege dein erstes Projekt selbst an – Name, Kunde, Farbe und Konditionen bestimmst du."
               action={
-                <Link to="/projekte" className="btn btn--soft btn--sm">
-                  <Plus size={15} aria-hidden="true" /> Projekt anlegen
-                </Link>
+                <button type="button" className="btn btn--soft btn--sm" onClick={() => setProjectModalOpen(true)}>
+                  <Plus size={15} aria-hidden="true" /> Eigenes Projekt anlegen
+                </button>
               }
             />
           )}
@@ -674,7 +726,7 @@ export function HomeScreen() {
               type="button"
               className="icon-btn icon-btn--soft"
               onClick={() => setAbsenceModalOpen(true)}
-              aria-label="Abwesenheit eintragen"
+              aria-label="Urlaub einreichen"
             >
               <Plus size={17} aria-hidden="true" />
             </button>
@@ -699,7 +751,7 @@ export function HomeScreen() {
               compact
               icon={<Palmtree size={22} />}
               title="Freie Tage im Blick"
-              description="Plane deinen nächsten Urlaub oder trage eine Abwesenheit ein."
+              description="Reiche deinen Urlaub ein – mit Bestätigung per E-Mail und Genehmigung."
             />
           )}
 
@@ -709,7 +761,7 @@ export function HomeScreen() {
               Alle Abwesenheiten
             </Link>
             <button type="button" className="btn btn--ghost btn--sm" onClick={() => setAbsenceModalOpen(true)}>
-              <Plus size={15} aria-hidden="true" /> Eintragen
+              <Plus size={15} aria-hidden="true" /> Urlaub einreichen
             </button>
           </div>
         </section>
@@ -725,6 +777,11 @@ export function HomeScreen() {
         defaultProjectId={selectedProjectId || null}
       />
       <AbsenceModal open={absenceModalOpen} onClose={() => setAbsenceModalOpen(false)} />
+      <ProjectModal
+        open={projectModalOpen}
+        onClose={() => setProjectModalOpen(false)}
+        onSaved={(project) => setManualProjectId(project.id)}
+      />
     </div>
   );
 }

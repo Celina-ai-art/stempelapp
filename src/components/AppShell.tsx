@@ -1,11 +1,13 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { DemoBanner } from './DemoBanner';
+import { useApp } from '../context/AppContext';
 import { MobileNav, MobileTopbar } from './MobileChrome';
 import { Sidebar } from './Sidebar';
 
 export function AppShell() {
   const location = useLocation();
+  const { state, syncVacationRequests } = useApp();
+  const hasVacationRequests = state.vacationRequests.length > 0;
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -34,13 +36,25 @@ export function AppShell() {
     };
   }, []);
 
+  // Urlaubsanträge automatisch mit dem Server abgleichen (z. B. nachdem eine
+  // Genehmigung über den E-Mail-Link erfolgt ist), sobald die App geöffnet
+  // oder wieder in den Vordergrund geholt wird.
+  useEffect(() => {
+    if (!hasVacationRequests) return;
+    void syncVacationRequests();
+    const onFocus = () => {
+      void syncVacationRequests();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [hasVacationRequests, syncVacationRequests]);
+
   return (
     <div className="app-shell">
       <Sidebar />
       <div className="app-main">
         <MobileTopbar />
         <main className="app-content">
-          <DemoBanner />
           <Outlet />
         </main>
       </div>

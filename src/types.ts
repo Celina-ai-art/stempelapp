@@ -19,6 +19,10 @@ export type ProjectColorId =
 export interface Settings {
   name: string;
   role: string;
+  /** E-Mail-Adresse für Bestätigungen (Urlaubsantrag). */
+  email: string;
+  /** E-Mail-Adresse der Person, die Urlaubsanträge genehmigt. */
+  approverEmail: string;
   /** Soll-Stunden pro Wochentag, beginnend mit Montag. */
   dailyHours: [number, number, number, number, number, number, number];
   vacationDays: number;
@@ -58,17 +62,62 @@ export interface Absence {
   /** YYYY-MM-DD */
   endDate: string;
   note: string;
+  /** Gesetzt, wenn die Abwesenheit aus einem genehmigten Urlaubsantrag entstanden ist. */
+  requestId?: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
+export type VacationStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
+
+export type EmailDeliveryStatus = 'sent' | 'failed' | 'not_configured';
+
+export interface EmailStatus {
+  submitted?: EmailDeliveryStatus;
+  approvalRequested?: EmailDeliveryStatus;
+  decision?: EmailDeliveryStatus;
+}
+
+export interface VacationRequest {
+  id: string;
+  startDate: string;
+  endDate: string;
+  note: string;
+  employeeName: string;
+  employeeEmail: string;
+  approverEmail: string;
+  workingDays: number;
+  status: VacationStatus;
+  createdAt: string;
+  updatedAt: string;
+  decidedAt?: string | null;
+  rejectionReason?: string | null;
+  emailStatus?: EmailStatus;
+  /** Nur lokal: Genehmigungslink als Fallback, solange der E-Mail-Versand nicht eingerichtet ist. */
+  approvalUrl?: string;
+  /** Nur lokal: Token, mit dem ein eigener Antrag zurückgezogen werden kann. */
+  manageToken?: string;
+}
+
+export interface VacationRequestInput {
+  startDate: string;
+  endDate: string;
+  note: string;
+  employeeName: string;
+  employeeEmail: string;
+  approverEmail: string;
+  workingDays: number;
+}
+
 export interface AppState {
-  version: 1;
-  isDemo: boolean;
+  version: 2;
   settings: Settings;
   projects: Project[];
   entries: TimeEntry[];
   absences: Absence[];
+  vacationRequests: VacationRequest[];
+  /** Frühester Tag mit einem erfassten Eintrag. Davor werden keine Soll-Stunden berechnet. */
+  trackingStartDate: string | null;
 }
 
 export interface EntryDraft {

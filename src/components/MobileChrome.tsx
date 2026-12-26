@@ -36,7 +36,6 @@ export function MobileTopbar() {
         <Brand compact />
       </Link>
       <div className="mobile-top__right">
-        {state.isDemo && <span className="side-demo">Demo</span>}
         <button
           type="button"
           className="icon-btn icon-btn--soft"

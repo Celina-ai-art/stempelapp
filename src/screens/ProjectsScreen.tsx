@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Archive,
   ArchiveRestore,
@@ -38,6 +38,14 @@ export function ProjectsScreen() {
   const [editProject, setEditProject] = useState<Project | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  useEffect(() => {
+    if (searchParams.get('neu') !== '1') return;
+    setEditProject(null);
+    setModalOpen(true);
+    setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const activeEntry = getActiveEntry(state.entries);
   const totals = useMemo(() => getProjectTotals(state, nowMs), [state, nowMs]);
@@ -288,8 +296,8 @@ export function ProjectsScreen() {
         <section className="card projects-empty">
           <EmptyState
             icon={<Briefcase size={26} />}
-            title="Noch keine aktiven Projekte"
-            description="Lege dein erstes Projekt an und ordne ihm beim Stempeln deine Arbeitszeit zu."
+            title="Noch keine Projekte"
+            description="Lege dein erstes Projekt selbst an – mit eigenem Namen, Kunde, Farbe und Konditionen. Vorgefertigte Projekte gibt es nicht."
             action={
               <button type="button" className="btn btn--primary" onClick={openNew}>
                 <Plus size={17} aria-hidden="true" /> Erstes Projekt anlegen

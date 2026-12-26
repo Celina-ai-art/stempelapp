@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { AppState, EntryDraft, Project, ProjectInput } from '../types';
 import { cloneDefaultSettings } from '../lib/seed';
-import { validateAbsenceInput, validateEntryDraft, validateProjectInput } from '../lib/validation';
+import {
+  isValidEmail,
+  validateAbsenceInput,
+  validateEntryDraft,
+  validateProjectInput,
+  validateVacationRequest,
+} from '../lib/validation';
 
 function at(dateKey: string, time: string): string {
   return new Date(`${dateKey}T${time}:00`).toISOString();
@@ -22,10 +28,11 @@ function project(id: string, name: string): Project {
 
 function makeState(overrides: Partial<AppState> = {}): AppState {
   return {
-    version: 1,
-    isDemo: false,
+    version: 2,
     settings: cloneDefaultSettings(),
     projects: [project('p1', 'Website'), project('p2', 'Branding')],
+    vacationRequests: [],
+    trackingStartDate: '2026-12-01',
     entries: [
       {
         id: 'e1',
@@ -235,5 +242,80 @@ describe('Abwesenheitsvalidierung', () => {
     expect(
       validateAbsenceInput(state, { type: 'urlaub', startDate: '2026-12-26', endDate: '2026-12-26', note: '' }),
     ).toBeNull();
+  });
+});
+
+describe('Urlaubsantrag-Validierung', () => {
+  const base = {
+    startDate: '2026-12-28',
+    endDate: '2026-12-30',
+    note: 'Winterurlaub',
+    employeeName: 'Kim Muster',
+    employeeEmail: 'kim@example.com',
+    approverEmail: 'chef@example.com',
+    workingDays: 3,
+  };
+
+  it('akzeptiert einen gültigen Antrag und prüft E-Mail-Adressen', () => {
+    const state = makeState();
+    expect(validateVacationRequest(state, base)).toBeNull();
+    expect(isValidEmail('kim@example.com')).toBe(true);
+    expect(isValidEmail('nicht-gueltig')).toBe(false);
+    expect(isValidEmail('a@b')).toBe(false);
+    expect(validateVacationRequest(state, { ...base, startDate: '2026-12-26', endDate: '2026-12-27', workingDays: 0 })).toContain(
+      'keine Arbeitstage',
+    );
+    expect(validateVacationRequest(state, { ...base, employeeName: '   ' })).toContain('Namen');
+    expect(validateVacationRequest(state, { ...base, employeeEmail: 'kaputt' })).toContain('Bestätigung');
+    expect(validateVacationRequest(state, { ...base, approverEmail: 'kaputt' })).toContain('Genehmigung');
+    expect(validateVacationRequest(state, { ...base, approverEmail: 'kim@example.com' })).toBeNull();
+  });
+
+  it('weist falsche Zeiträume, Arbeitstage und Notizen ab', () => {
+    const state = makeState();
+    expect(validateVacationRequest(state, { ...base, startDate: '2026-12-31', endDate: '2026-12-28' })).toContain(
+      'am oder nach dem Beginn',
+    );
+    expect(validateVacationRequest(state, { ...base, startDate: '2026-13-01', endDate: '2026-13-02' })).toContain(
+      'gültigen Zeitraum',
+    );
+    expect(validateVacationRequest(state, { ...base, workingDays: 4 })).toContain('Arbeitstage');
+    expect(validateVacationRequest(state, { ...base, note: 'x'.repeat(281) })).toContain('280');
+  });
+
+  it('erkennt Überschneidungen mit Abwesenheiten und aktiven Anträgen, nicht mit abgelehnten', () => {
+    const state = makeState();
+    expect(validateVacationRequest(state, { ...base, startDate: '2026-12-24', endDate: '2026-12-28' })).toContain(
+      'Abwesenheit',
+    );
+
+    const pendingState = makeState({
+      vacationRequests: [
+        {
+          id: 'v1',
+          startDate: '2026-12-28',
+          endDate: '2026-12-30',
+          note: '',
+          employeeName: 'Kim',
+          employeeEmail: 'kim@example.com',
+          approverEmail: 'chef@example.com',
+          workingDays: 3,
+          status: 'pending',
+          createdAt: at('2026-12-01', '08:00'),
+          updatedAt: at('2026-12-01', '08:00'),
+        },
+      ],
+    });
+    expect(validateVacationRequest(pendingState, { ...base, startDate: '2026-12-30', endDate: '2026-12-31', workingDays: 2 })).toContain(
+      'Urlaubsantrag',
+    );
+    expect(
+      validateVacationRequest(pendingState, { ...base, startDate: '2026-12-28', endDate: '2026-12-30' }, 'v1'),
+    ).toBeNull();
+
+    const rejectedState = makeState({
+      vacationRequests: [{ ...pendingState.vacationRequests[0], status: 'rejected' }],
+    });
+    expect(validateVacationRequest(rejectedState, base)).toBeNull();
   });
 });

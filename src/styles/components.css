@@ -1831,3 +1831,74 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ==========================================================================
+   Urlaub, E-Mail & neue Badges (v1.1)
+   ========================================================================== */
+.badge--pending {
+  color: var(--butter-ink);
+  background: var(--butter);
+}
+
+.badge--rose {
+  color: var(--rose-ink);
+  background: var(--rose);
+}
+
+.spin {
+  animation: spin-soft 1s linear infinite;
+}
+
+.mail-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--sky-ink);
+  background: var(--sky);
+  border-radius: 14px;
+}
+
+.mail-notice__icon {
+  display: grid;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  color: inherit;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  border-radius: 10px;
+}
+
+.mail-notice strong {
+  font-weight: 800;
+}
+
+.mail-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-top: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  border-radius: 12px;
+}
+
+.mail-status svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.mail-status--warn {
+  color: var(--butter-ink);
+  background: color-mix(in srgb, var(--butter) 72%, var(--surface));
+}
+
+.mail-status--ok {
+  color: var(--mint-ink);
+  background: var(--mint);
+}

@@ -1,8 +1,14 @@
-import type { AbsenceInput, AppState, EntryDraft, ProjectInput } from '../types';
+import type { AbsenceInput, AppState, EntryDraft, ProjectInput, VacationRequestInput } from '../types';
 import { toDateKeySafe } from './format';
 import { formatEntryLabel, workingDaysBetween } from './time';
 
 const MAX_ENTRY_SECONDS = 24 * 3600;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export function isValidEmail(value: string): boolean {
+  const trimmed = value.trim();
+  return trimmed.length <= 254 && EMAIL_PATTERN.test(trimmed);
+}
 
 export function validateEntryDraft(
   state: Pick<AppState, 'entries' | 'projects'>,
@@ -91,6 +97,63 @@ export function validateAbsenceInput(
 
   if (workingDaysBetween(startDate, endDate, state.settings) === 0) {
     return 'Der Zeitraum enthält keine Arbeitstage laut deinem Wochenplan.';
+  }
+  return null;
+}
+
+/**
+ * Prüft einen Urlaubsantrag: Zeitraum, Arbeitstage, E-Mail-Adressen und
+ * Überschneidungen mit Abwesenheiten sowie offenen oder genehmigten Anträgen.
+ */
+export function validateVacationRequest(
+  state: Pick<AppState, 'absences' | 'settings' | 'vacationRequests'>,
+  input: VacationRequestInput,
+  ignoreId?: string,
+): string | null {
+  const { startDate, endDate } = input;
+  if (
+    !startDate ||
+    !endDate ||
+    toDateKeySafe(startDate) !== startDate ||
+    toDateKeySafe(endDate) !== endDate
+  ) {
+    return 'Bitte wähle einen gültigen Zeitraum.';
+  }
+  if (startDate > endDate) return 'Das Ende muss am oder nach dem Beginn liegen.';
+  if (input.note.length > 280) return 'Die Notiz darf höchstens 280 Zeichen lang sein.';
+
+  const name = input.employeeName.trim();
+  if (name.length < 1) return 'Bitte gib deinen Namen an.';
+  if (name.length > 80) return 'Der Name darf höchstens 80 Zeichen lang sein.';
+  if (!isValidEmail(input.employeeEmail)) return 'Bitte gib eine gültige E-Mail-Adresse für die Bestätigung an.';
+  if (!isValidEmail(input.approverEmail)) {
+    return 'Bitte gib eine gültige E-Mail-Adresse für die Genehmigung an.';
+  }
+
+  const workDays = workingDaysBetween(startDate, endDate, state.settings);
+  if (workDays === 0) {
+    return 'Der Zeitraum enthält keine Arbeitstage laut deinem Wochenplan.';
+  }
+  if (workDays !== input.workingDays) {
+    return 'Die Anzahl der Arbeitstage hat sich geändert. Bitte prüfe den Zeitraum.';
+  }
+
+  const absentConflict = state.absences.find(
+    (absence) => absence.startDate <= endDate && absence.endDate >= startDate,
+  );
+  if (absentConflict) {
+    return 'Dieser Zeitraum überschneidet sich mit einer bereits eingetragenen Abwesenheit.';
+  }
+
+  const requestConflict = state.vacationRequests.find(
+    (request) =>
+      request.id !== ignoreId &&
+      (request.status === 'pending' || request.status === 'approved') &&
+      request.startDate <= endDate &&
+      request.endDate >= startDate,
+  );
+  if (requestConflict) {
+    return 'Dieser Zeitraum überschneidet sich mit einem anderen Urlaubsantrag.';
   }
   return null;
 }

@@ -2,18 +2,22 @@ import type {
   Absence,
   AbsenceType,
   AppState,
+  EmailDeliveryStatus,
+  EmailStatus,
   Project,
   ProjectColorId,
   RoundingMinutes,
   Settings,
   ThemeMode,
   TimeEntry,
+  VacationRequest,
+  VacationStatus,
 } from '../types';
 import { ABSENCE_TYPES } from './catalog';
 import { downloadTextFile, toDateKeySafe } from './format';
 import { PROJECT_COLORS } from './palette';
 import { APP_VERSION, cloneDefaultSettings } from './seed';
-import { toDateKey } from './time';
+import { earliestEntryDate, toDateKey } from './time';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -25,6 +29,8 @@ function normalizeSettings(value: unknown): Settings {
 
   const name = typeof value.name === 'string' ? value.name.trim().slice(0, 80) : base.name;
   const role = typeof value.role === 'string' ? value.role.trim().slice(0, 80) : base.role;
+  const email = typeof value.email === 'string' ? value.email.trim().slice(0, 254) : '';
+  const approverEmail = typeof value.approverEmail === 'string' ? value.approverEmail.trim().slice(0, 254) : '';
   const dailyHours = Array.isArray(value.dailyHours) && value.dailyHours.length === 7 &&
     value.dailyHours.every((hour) => typeof hour === 'number' && Number.isFinite(hour) && hour >= 0 && hour <= 24)
     ? (value.dailyHours as number[])
@@ -41,8 +47,10 @@ function normalizeSettings(value: unknown): Settings {
   const theme = themes.includes(value.theme as ThemeMode) ? (value.theme as ThemeMode) : base.theme;
 
   return {
-    name: name || base.name,
+    name,
     role,
+    email,
+    approverEmail,
     dailyHours: [...dailyHours] as Settings['dailyHours'],
     vacationDays,
     roundingMinutes,
@@ -122,14 +130,64 @@ function normalizeAbsence(value: unknown, index: number): Absence {
     startDate,
     endDate,
     note: typeof value.note === 'string' ? value.note.slice(0, 280) : '',
+    requestId: typeof value.requestId === 'string' && value.requestId ? value.requestId : null,
     createdAt: typeof value.createdAt === 'string' ? value.createdAt : new Date().toISOString(),
     updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : new Date().toISOString(),
   };
 }
 
+const VACATION_STATUSES: VacationStatus[] = ['pending', 'approved', 'rejected', 'withdrawn'];
+const DELIVERY_STATUSES: EmailDeliveryStatus[] = ['sent', 'failed', 'not_configured'];
+
+function normalizeEmailStatus(value: unknown): EmailStatus | undefined {
+  if (!isRecord(value)) return undefined;
+  const result: EmailStatus = {};
+  for (const key of ['submitted', 'approvalRequested', 'decision'] as const) {
+    if (DELIVERY_STATUSES.includes(value[key] as EmailDeliveryStatus)) {
+      result[key] = value[key] as EmailDeliveryStatus;
+    }
+  }
+  return result;
+}
+
+function normalizeVacationRequest(value: unknown, index: number): VacationRequest {
+  if (!isRecord(value)) throw new Error(`Urlaubsantrag ${index + 1} ist beschädigt.`);
+  const status = VACATION_STATUSES.includes(value.status as VacationStatus)
+    ? (value.status as VacationStatus)
+    : 'pending';
+  const startDate = typeof value.startDate === 'string' ? toDateKeySafe(value.startDate) : null;
+  const endDate = typeof value.endDate === 'string' ? toDateKeySafe(value.endDate) : null;
+  if (!startDate || !endDate || startDate > endDate) {
+    throw new Error(`Urlaubsantrag ${index + 1} hat keinen gültigen Zeitraum.`);
+  }
+  return {
+    id: typeof value.id === 'string' && value.id ? value.id : `imported-vacation-${index}`,
+    startDate,
+    endDate,
+    note: typeof value.note === 'string' ? value.note.slice(0, 280) : '',
+    employeeName: typeof value.employeeName === 'string' ? value.employeeName.trim().slice(0, 80) : '',
+    employeeEmail: typeof value.employeeEmail === 'string' ? value.employeeEmail.trim().slice(0, 254) : '',
+    approverEmail: typeof value.approverEmail === 'string' ? value.approverEmail.trim().slice(0, 254) : '',
+    workingDays:
+      typeof value.workingDays === 'number' && Number.isFinite(value.workingDays)
+        ? Math.max(1, Math.min(366, Math.round(value.workingDays)))
+        : 1,
+    status,
+    createdAt: typeof value.createdAt === 'string' ? value.createdAt : new Date().toISOString(),
+    updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : new Date().toISOString(),
+    decidedAt: typeof value.decidedAt === 'string' ? value.decidedAt : null,
+    rejectionReason: typeof value.rejectionReason === 'string' ? value.rejectionReason.slice(0, 280) : null,
+    emailStatus: normalizeEmailStatus(value.emailStatus),
+    approvalUrl: typeof value.approvalUrl === 'string' ? value.approvalUrl : undefined,
+    manageToken: typeof value.manageToken === 'string' ? value.manageToken : undefined,
+  };
+}
+
 /**
- * Prüft und normalisiert ein importiertes Backup. Wirft bei ungültigen Dateien
- * eine verständliche Fehlermeldung.
+ * Prüft und normalisiert ein importiertes Backup (oder den localStorage).
+ * Ältere Backups ohne `trackingStartDate`, `vacationRequests` oder
+ * E-Mail-Felder werden automatisch auf das aktuelle Schema gehoben.
+ * Wirft bei ungültigen Dateien eine verständliche Fehlermeldung.
  */
 export function parseBackup(raw: string): AppState {
   let parsed: unknown;
@@ -158,14 +216,18 @@ export function parseBackup(raw: string): AppState {
     }
   }
   const absences = parsed.absences.map(normalizeAbsence);
+  const vacationRequests = Array.isArray(parsed.vacationRequests)
+    ? parsed.vacationRequests.map(normalizeVacationRequest)
+    : [];
 
   return {
     version: APP_VERSION,
-    isDemo: parsed.isDemo === true,
     settings: normalizeSettings(parsed.settings),
     projects,
     entries,
     absences,
+    vacationRequests,
+    trackingStartDate: earliestEntryDate(entries),
   };
 }
 

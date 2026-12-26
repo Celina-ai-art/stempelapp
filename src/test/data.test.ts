@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { parseBackup, serializeBackup } from '../lib/backup';
 import { buildEntriesCsv } from '../lib/csv';
-import { cloneDefaultSettings, createDemoState, createEmptyState, STORAGE_KEY } from '../lib/seed';
-import { getRangeStats, toDateKey } from '../lib/time';
+import {
+  APP_VERSION,
+  DEFAULT_SETTINGS,
+  STORAGE_KEY,
+  cloneDefaultSettings,
+  createInitialState,
+} from '../lib/seed';
+import { earliestEntryDate, getRangeStats, toDateKey } from '../lib/time';
 import type { AppState } from '../types';
 
 function at(dateKey: string, time: string): string {
@@ -11,9 +17,8 @@ function at(dateKey: string, time: string): string {
 
 function fixtureState(): AppState {
   return {
-    version: 1,
-    isDemo: false,
-    settings: cloneDefaultSettings(),
+    version: 2,
+    settings: { ...cloneDefaultSettings(), name: 'Kim Muster', email: 'kim@example.com', approverEmail: 'chef@example.com' },
     projects: [
       {
         id: 'p1',
@@ -69,6 +74,8 @@ function fixtureState(): AppState {
       },
     ],
     absences: [],
+    vacationRequests: [],
+    trackingStartDate: '2026-12-21',
   };
 }
 
@@ -95,7 +102,6 @@ describe('CSV-Export', () => {
     const lines = csv.slice(1).trimEnd().split('\r\n');
     expect(lines).toHaveLength(2);
     expect(lines[1]).toContain('22.12.2026;Arbeit;09:00;10:30;1,50;Intern');
-    // 1,5 Stunden sind bereits ein Vielfaches von 15 Minuten.
     expect(csv).not.toContain('Website');
   });
 });
@@ -104,10 +110,13 @@ describe('Backup', () => {
   it('serialisiert und importiert Zustände verlustfrei', () => {
     const state = fixtureState();
     const restored = parseBackup(serializeBackup(state));
+    expect(restored.version).toBe(2);
     expect(restored.projects).toEqual(state.projects);
     expect(restored.entries).toEqual(state.entries);
     expect(restored.settings.dailyHours).toEqual(state.settings.dailyHours);
-    expect(restored.isDemo).toBe(false);
+    expect(restored.settings.email).toBe('kim@example.com');
+    expect(restored.trackingStartDate).toBe('2026-12-21');
+    expect(restored.vacationRequests).toEqual([]);
   });
 
   it('weist ungültige Dateien mit verständlichen Meldungen zurück', () => {
@@ -138,109 +147,124 @@ describe('Backup', () => {
     expect(() =>
       parseBackup(JSON.stringify({ projects: [], entries: [], absences: [{ type: 'weltraum', startDate: '2026-12-24', endDate: '2026-12-24' }] })),
     ).toThrow('unbekannten Typ');
+    expect(() =>
+      parseBackup(JSON.stringify({ projects: [], entries: [], absences: [], vacationRequests: [{ status: 'pending', startDate: 'kaputt', endDate: '2026-12-24' }] })),
+    ).toThrow('keinen gültigen Zeitraum');
   });
 
-  it('normalisiert fehlende Projekte, Einstellungen und mehrere laufende Einträge', () => {
+  it('hebt ältere Backups auf das neue Schema und normalisiert laufende Einträge', () => {
     const raw = JSON.stringify({
+      version: 1,
+      isDemo: true,
       projects: [{ id: 'p1', name: 'Projekt', color: 'unbekannt' }],
       settings: { name: '  Kim  ', dailyHours: [9, 9, 9, 9, 9, 0, 0], vacationDays: 30, roundingMinutes: 5, theme: 'dark' },
       entries: [
         { id: 'a', type: 'work', start: at('2026-12-21', '08:00'), end: null, projectId: 'weg' },
         { id: 'b', type: 'work', start: at('2026-12-21', '09:00'), end: null, projectId: 'p1' },
+        { id: 'c', type: 'work', start: at('2026-12-20', '09:00'), end: at('2026-12-20', '10:00'), projectId: 'p1' },
       ],
       absences: [],
-      isDemo: true,
     });
     const parsed = parseBackup(raw);
+    expect(parsed.version).toBe(2);
     expect(parsed.projects[0].color).toBe('slate');
     expect(parsed.settings.name).toBe('Kim');
     expect(parsed.settings.roundingMinutes).toBe(5);
     expect(parsed.settings.theme).toBe('dark');
-    expect(parsed.isDemo).toBe(true);
+    expect(parsed.settings.email).toBe('');
+    expect(parsed.settings.approverEmail).toBe('');
+    expect(parsed.vacationRequests).toEqual([]);
     expect(parsed.entries.find((entry) => entry.id === 'a')?.projectId).toBeNull();
     expect(parsed.entries.find((entry) => entry.id === 'b')?.projectId).toBe('p1');
     expect(parsed.entries.filter((entry) => entry.end === null)).toHaveLength(1);
+    // Erfassungsbeginn wird aus dem frühesten Eintrag abgeleitet.
+    expect(parsed.trackingStartDate).toBe('2026-12-20');
+    expect('isDemo' in parsed).toBe(false);
   });
 
-  it('verwendet einen versionierten Storage-Key', () => {
-    expect(STORAGE_KEY).toBe('stempelapp.state.v1');
+  it('normalisiert Urlaubsanträge inklusive E-Mail-Status und lokaler Tokens', () => {
+    const raw = JSON.stringify({
+      projects: [],
+      entries: [],
+      absences: [],
+      vacationRequests: [
+        {
+          id: 'v1',
+          startDate: '2026-12-28',
+          endDate: '2026-12-30',
+          note: 'Winterurlaub',
+          employeeName: ' Kim ',
+          employeeEmail: 'kim@example.com',
+          approverEmail: 'chef@example.com',
+          workingDays: 3,
+          status: 'approved',
+          createdAt: at('2026-12-01', '08:00'),
+          decidedAt: at('2026-12-02', '09:00'),
+          emailStatus: { submitted: 'sent', approvalRequested: 'sent', decision: 'not_configured', kaputt: 'x' },
+          manageToken: 'token-123',
+        },
+      ],
+    });
+    const parsed = parseBackup(raw);
+    expect(parsed.vacationRequests).toHaveLength(1);
+    const request = parsed.vacationRequests[0];
+    expect(request.employeeName).toBe('Kim');
+    expect(request.status).toBe('approved');
+    expect(request.emailStatus).toEqual({ submitted: 'sent', approvalRequested: 'sent', decision: 'not_configured' });
+    expect(request.manageToken).toBe('token-123');
+  });
+
+  it('verwendet einen versionierten Storage-Key für das neue Schema', () => {
+    expect(STORAGE_KEY).toBe('stempelapp.state.v2');
+    expect(APP_VERSION).toBe(2);
   });
 });
 
-describe('Leerer Zustand und Beispieldaten', () => {
-  it('startet leer mit einem Standardprojekt und behält Einstellungen', () => {
-    const settings = { ...cloneDefaultSettings(), name: 'Kim', dailyHours: [6, 6, 6, 6, 6, 0, 0] as AppState['settings']['dailyHours'] };
-    const state = createEmptyState(settings, new Date(2026, 11, 26, 12, 0));
-    expect(state.isDemo).toBe(false);
+describe('Frischer Zustand ohne vorgefertigte Daten', () => {
+  it('startet komplett leer, ohne Projekte, ohne Beispieldaten und ohne Minusstunden', () => {
+    const state = createInitialState();
+    expect(state.version).toBe(2);
+    expect(state.projects).toEqual([]);
     expect(state.entries).toEqual([]);
     expect(state.absences).toEqual([]);
-    expect(state.projects).toHaveLength(1);
-    expect(state.projects[0].name).toBe('Meine Arbeit');
-    expect(state.settings.name).toBe('Kim');
-    expect(state.settings.dailyHours).not.toBe(settings.dailyHours);
-  });
+    expect(state.vacationRequests).toEqual([]);
+    expect(state.trackingStartDate).toBeNull();
+    expect(state.settings.name).toBe('');
+    expect(state.settings.email).toBe('');
+    expect(state.settings.approverEmail).toBe('');
+    expect(state.settings.vacationDays).toBe(28);
 
-  it('erzeugt stimmige, deterministische Beispieldaten für einen Samstag', () => {
     const now = new Date(2026, 11, 26, 15, 0);
-    const a = createDemoState(now);
-    const b = createDemoState(now);
-    expect(a.isDemo).toBe(true);
-    expect(a.projects).toHaveLength(4);
-    expect(a.projects.every((project) => project.id.startsWith('demo-'))).toBe(true);
-    expect(a.entries).toEqual(b.entries);
-    expect(a.entries.length).toBeGreaterThan(20);
-    expect(a.entries.every((entry) => entry.end !== null)).toBe(true);
-
-    const projectIds = new Set(a.projects.map((project) => project.id));
-    const dates = new Set<string>();
-    for (const entry of a.entries) {
-      if (entry.type === 'work') {
-        expect(projectIds.has(entry.projectId ?? '')).toBe(true);
-      } else {
-        expect(entry.projectId).toBeNull();
-      }
-      const start = new Date(entry.start);
-      const end = new Date(entry.end as string);
-      expect(end.getTime()).toBeGreaterThan(start.getTime());
-      expect(start.getDay()).not.toBe(0);
-      expect(start.getDay()).not.toBe(6);
-      expect(start.getTime()).toBeLessThanOrEqual(now.getTime());
-      const key = toDateKey(start);
-      expect(key >= '2026-12-01').toBe(true);
-      expect(key <= '2026-12-26').toBe(true);
-      expect(key).not.toBe('2026-12-17'); // Krankheitstag
-      dates.add(key);
-    }
-    expect(dates.size).toBe(18);
-    expect(a.absences.map((absence) => absence.type).sort()).toEqual(['krank', 'urlaub']);
-    expect(a.absences.find((absence) => absence.type === 'urlaub')?.startDate).toBe('2026-12-28');
-    expect(a.absences.find((absence) => absence.type === 'urlaub')?.endDate).toBe('2026-12-30');
-
-    const month = getRangeStats('2026-12-01', '2026-12-31', a, now.getTime(), true);
-    // Der Demo-Monat ist nahezu ausgeglichen (kein unrealistisches Minus).
-    expect(Math.abs(month.saldoSeconds)).toBeLessThan(12 * 3600);
-    expect(month.creditSeconds).toBe(8 * 3600);
-    expect(month.workSeconds).toBeGreaterThan(100 * 3600);
+    const month = getRangeStats('2026-12-01', '2026-12-31', state, now.getTime(), true);
+    expect(month.targetSeconds).toBe(0);
+    expect(month.workSeconds).toBe(0);
+    expect(month.saldoSeconds).toBe(0);
+    expect(month.days).toHaveLength(0);
   });
 
-  it('erzeugt auch an einem Werktag keine Einträge in der Zukunft', () => {
-    const now = new Date(2026, 11, 23, 10, 30);
-    const state = createDemoState(now);
-    for (const entry of state.entries) {
-      expect(new Date(entry.end as string).getTime()).toBeLessThanOrEqual(now.getTime());
-    }
-    const todayEntries = state.entries.filter((entry) => toDateKey(new Date(entry.start)) === '2026-12-23');
-    expect(todayEntries.length).toBeGreaterThan(0);
-    expect(todayEntries.some((entry) => entry.end === null)).toBe(false);
+  it('übernimmt eigene Einstellungen als Kopie', () => {
+    const settings = {
+      ...cloneDefaultSettings(),
+      name: 'Kim',
+      email: 'kim@example.com',
+      approverEmail: 'chef@example.com',
+      dailyHours: [6, 6, 6, 6, 6, 0, 0] as AppState['settings']['dailyHours'],
+    };
+    const state = createInitialState(settings);
+    expect(state.settings.name).toBe('Kim');
+    expect(state.settings.email).toBe('kim@example.com');
+    expect(state.settings.approverEmail).toBe('chef@example.com');
+    expect(state.settings.dailyHours).toEqual([6, 6, 6, 6, 6, 0, 0]);
+    expect(state.settings.dailyHours).not.toBe(settings.dailyHours);
+    expect(state.projects).toEqual([]);
+    expect(DEFAULT_SETTINGS.name).toBe('');
   });
 
-  it('erzeugt am Monatsanfang nur Daten für den aktuellen Zeitraum', () => {
-    const now = new Date(2026, 11, 1, 16, 0); // Dienstag, 1. Dezember
-    const state = createDemoState(now);
-    expect(state.entries.length).toBeGreaterThan(0);
-    const keys = new Set(state.entries.map((entry) => toDateKey(new Date(entry.start))));
-    expect([...keys].every((key) => key === '2026-11-30' || key === '2026-12-01')).toBe(true);
-    // Der 30.11. gehört zur laufenden Woche, wird also mit erfasst.
-    expect(keys.has('2026-11-30')).toBe(true);
+  it('ermittelt den frühesten Eintragstag unabhängig von der Reihenfolge', () => {
+    const state = fixtureState();
+    const shuffled = [...state.entries].reverse();
+    expect(earliestEntryDate(shuffled)).toBe('2026-12-21');
+    expect(earliestEntryDate([])).toBeNull();
+    expect(new Set(state.entries.map((entry) => toDateKey(new Date(entry.start)))).size).toBe(2);
   });
 });

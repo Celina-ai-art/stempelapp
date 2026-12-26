@@ -34,7 +34,7 @@ import { isCreditedAbsence } from './catalog';
 import { capitalize, dateKeyToDate, formatDateNumeric, formatDateShort } from './format';
 import { getProjectColor, type ProjectColor } from './palette';
 
-export type StateSlice = Pick<AppState, 'entries' | 'absences' | 'settings'>;
+export type StateSlice = Pick<AppState, 'entries' | 'absences' | 'settings' | 'trackingStartDate'>;
 
 export function toDateKey(date: Date): string {
   return format(date, 'yyyy-MM-dd');
@@ -158,10 +158,14 @@ export function getDayStats(dateKey: string, state: StateSlice, nowMs: number = 
   );
   const breakSeconds = breakEntries.reduce((sum, entry) => sum + rawEntrySeconds(entry, nowMs), 0);
 
-  let targetSeconds = dailyTargetSeconds(date, state.settings);
+  // Vor dem ersten erfassten Eintrag (oder ohne jegliche Erfassung) werden
+  // keine Soll-Stunden berechnet. So startet ein zurückgesetzter Zustand
+  // immer bei null statt mit rückwirkenden Minusstunden.
+  const beforeTrackingStart = !state.trackingStartDate || dateKey < state.trackingStartDate;
+  let targetSeconds = beforeTrackingStart ? 0 : dailyTargetSeconds(date, state.settings);
   let creditSeconds = 0;
   const absence = findAbsenceForDate(state.absences, dateKey);
-  if (absence) {
+  if (absence && !beforeTrackingStart) {
     if (isCreditedAbsence(absence.type)) {
       creditSeconds = targetSeconds;
     } else {
@@ -217,10 +221,14 @@ export function getRangeStats(
     saldoSeconds: 0,
     days: [],
   };
-  if (startKey > effectiveEndKey) return empty;
+  // Ohne erfassten Eintrag gibt es noch kein Soll und keinen Saldo.
+  if (!state.trackingStartDate) return empty;
+
+  const effectiveStartKey = startKey < state.trackingStartDate ? state.trackingStartDate : startKey;
+  if (effectiveStartKey > effectiveEndKey) return { ...empty, days: [] };
 
   const days = eachDayOfInterval({
-    start: dateKeyToDate(startKey),
+    start: dateKeyToDate(effectiveStartKey),
     end: dateKeyToDate(effectiveEndKey),
   }).map((day) => getDayStats(toDateKey(day), state, nowMs));
 
@@ -567,6 +575,18 @@ export function getProjectBreakdown(
     totalSeconds,
     totalAmount: rows.reduce((sum, row) => sum + row.amount, 0),
   };
+}
+
+/** Frühester Tag mit einem Eintrag – oder null, wenn noch keine Zeiten erfasst sind. */
+export function earliestEntryDate(entries: TimeEntry[]): string | null {
+  let earliest: string | null = null;
+  for (const entry of entries) {
+    const start = new Date(entry.start);
+    if (Number.isNaN(start.getTime())) continue;
+    const key = toDateKey(start);
+    if (earliest === null || key < earliest) earliest = key;
+  }
+  return earliest;
 }
 
 export function sortEntriesDesc(entries: TimeEntry[]): TimeEntry[] {

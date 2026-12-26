@@ -55,7 +55,6 @@ export function Sidebar() {
         <Link to="/" className="sidebar__brand" aria-label="Stempel – zur Startseite">
           <Brand />
         </Link>
-        {state.isDemo && <span className="side-demo">Demo</span>}
       </div>
       <p className="sidebar__tagline">Zeiterfassung, die sich leicht anfühlt.</p>
 
@@ -131,7 +130,7 @@ export function Sidebar() {
         <Link to="/einstellungen" className="sidebar__profile">
           <span className="avatar avatar--lime">{initialsOf(state.settings.name)}</span>
           <span className="sidebar__profile-text">
-            <strong>{state.settings.name}</strong>
+            <strong>{state.settings.name || 'Dein Profil'}</strong>
             <small>{state.settings.role || 'Persönliche Zeiterfassung'}</small>
           </span>
         </Link>

@@ -7,13 +7,13 @@ import {
   Database,
   Download,
   Info,
+  Mail,
   Monitor,
   Moon,
   Palmtree,
   RotateCcw,
   Save,
   Smartphone,
-  Sparkles,
   Sun,
   Trash2,
   Upload,
@@ -26,7 +26,7 @@ import { useToast } from '../context/ToastContext';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { downloadBackup } from '../lib/backup';
 import { formatNumber, initialsOf, parseDecimalInput } from '../lib/format';
-import { cloneDefaultSettings } from '../lib/seed';
+import { isValidEmail } from '../lib/validation';
 import type { RoundingMinutes, Settings, ThemeMode } from '../types';
 
 const ROUNDING_OPTIONS: Array<{ value: RoundingMinutes; label: string }> = [
@@ -51,7 +51,7 @@ interface PendingImport {
 }
 
 export function SettingsScreen() {
-  const { state, updateSettings, setTheme, clearAllData, loadDemo, importBackup } = useApp();
+  const { state, updateSettings, setTheme, clearAllData, importBackup, withdrawVacationRequest } = useApp();
   const { toast } = useToast();
   const { canInstall, installed, promptInstall } = useInstallPrompt();
 
@@ -64,8 +64,23 @@ export function SettingsScreen() {
 
   const [importOpen, setImportOpen] = useState(false);
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
-  const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [emailConfigured, setEmailConfigured] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/health', { headers: { Accept: 'application/json' } })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (active) setEmailConfigured(data && typeof data.emailConfigured === 'boolean' ? data.emailConfigured : null);
+      })
+      .catch(() => {
+        if (active) setEmailConfigured(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (dirty) return;
@@ -103,8 +118,12 @@ export function SettingsScreen() {
 
   const handleSave = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (form.name.trim().length === 0) {
-      setFormError('Bitte gib einen Namen an, damit dich Stempel begrüßen kann.');
+    if (form.email.trim() !== '' && !isValidEmail(form.email)) {
+      setFormError('Bitte gib eine gültige E-Mail-Adresse für Bestätigungen an.');
+      return;
+    }
+    if (form.approverEmail.trim() !== '' && !isValidEmail(form.approverEmail)) {
+      setFormError('Bitte gib eine gültige E-Mail-Adresse für Genehmigungen an.');
       return;
     }
     const invalidDay = parsedHours.findIndex((value) => !Number.isFinite(value) || value < 0 || value > 24);
@@ -140,15 +159,6 @@ export function SettingsScreen() {
     setForm((current) => ({ ...current, theme: mode }));
     markDirty();
     setTheme(mode);
-  };
-
-  const syncDraftToDefaults = () => {
-    const defaults = { ...cloneDefaultSettings(), theme: state.settings.theme };
-    setDirty(false);
-    setFormError(null);
-    setForm(defaults);
-    setHoursInput(defaults.dailyHours.map(String));
-    setVacationInput(String(defaults.vacationDays));
   };
 
   const handleExport = () => {
@@ -238,6 +248,73 @@ export function SettingsScreen() {
               <span className="avatar avatar--lime avatar--sm">{initialsOf(form.name || 'Du')}</span>
               Vorschau: „{form.name.trim() ? `Hallo, ${namePreview}.` : 'Hallo, schön dass du da bist.'}“
             </p>
+          </div>
+
+          <div className="settings-section">
+            <div className="settings-section__head">
+              <span className="settings-section__icon settings-section__icon--sky" aria-hidden="true">
+                <Mail size={19} />
+              </span>
+              <div>
+                <h2 className="settings-section__title">Urlaub &amp; E-Mail-Benachrichtigungen</h2>
+                <p className="settings-section__desc">
+                  Wohin Bestätigungen und Genehmigungsanfragen für deine Urlaubsanträge gehen sollen.
+                </p>
+              </div>
+            </div>
+            <div className="form-grid form-grid--two">
+              <div className="form-field">
+                <label className="form-label" htmlFor="settings-email">
+                  Deine E-Mail <span className="form-optional">für Bestätigungen</span>
+                </label>
+                <input
+                  id="settings-email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  className="input"
+                  value={form.email}
+                  maxLength={254}
+                  placeholder="du@beispiel.de"
+                  onChange={(event) => updateField('email', event.target.value)}
+                />
+              </div>
+              <div className="form-field">
+                <label className="form-label" htmlFor="settings-approver-email">
+                  E-Mail Genehmigung <span className="form-optional">Führungskraft</span>
+                </label>
+                <input
+                  id="settings-approver-email"
+                  type="email"
+                  inputMode="email"
+                  className="input"
+                  value={form.approverEmail}
+                  maxLength={254}
+                  placeholder="führung@beispiel.de"
+                  onChange={(event) => updateField('approverEmail', event.target.value)}
+                />
+              </div>
+            </div>
+            <p className="form-hint">
+              Bei einem Urlaubsantrag bekommst du eine Eingangsbestätigung an deine Adresse. Die zweite Adresse erhält
+              die Genehmigungsanfrage mit Link; nach der Entscheidung bekommst du wiederum eine E-Mail.
+            </p>
+            {emailConfigured === false && (
+              <div className="mail-status mail-status--warn">
+                <Info size={16} aria-hidden="true" />
+                <span>
+                  Der E-Mail-Versand ist noch nicht eingerichtet. Urlaubsanträge werden gespeichert und können über
+                  den Genehmigungslink in der Antragsliste manuell genehmigt werden; Bestätigungsmails werden erst
+                  nach Einrichtung des Versanddienstes versendet.
+                </span>
+              </div>
+            )}
+            {emailConfigured === true && (
+              <div className="mail-status mail-status--ok">
+                <CheckCircle2 size={16} aria-hidden="true" />
+                <span>E-Mail-Versand ist aktiv.</span>
+              </div>
+            )}
           </div>
 
           <div className="settings-section">
@@ -473,16 +550,6 @@ export function SettingsScreen() {
                   void handleImportFile(file);
                 }}
               />
-              <button type="button" className="data-action" onClick={() => setDemoConfirmOpen(true)}>
-                <span className="data-action__icon data-action__icon--accent" aria-hidden="true">
-                  <Sparkles size={17} />
-                </span>
-                <span className="data-action__text">
-                  <strong>Beispieldaten laden</strong>
-                  <small>Stempel mit realistischen Daten erkunden.</small>
-                </span>
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
               <button
                 type="button"
                 className="data-action data-action--danger"
@@ -493,7 +560,7 @@ export function SettingsScreen() {
                 </span>
                 <span className="data-action__text">
                   <strong>Alle Daten löschen</strong>
-                  <small>Zeiten, Projekte und Abwesenheiten entfernen.</small>
+                  <small>Zeiten, Projekte, Abwesenheiten &amp; Anträge entfernen.</small>
                 </span>
                 <ChevronRight size={16} aria-hidden="true" />
               </button>
@@ -531,7 +598,7 @@ export function SettingsScreen() {
               </p>
             )}
             <p className="settings-about">
-              Stempel 1.0 · Lokale Zeiterfassung · Keine Cloud, kein Konto.
+              Stempel 1.1 · Deine Zeiten bleiben in diesem Browser · Kein Konto.
             </p>
           </section>
         </aside>
@@ -547,8 +614,8 @@ export function SettingsScreen() {
         message={
           pendingImport ? (
             <p>
-              Die Datei <strong>{pendingImport.name}</strong> ersetzt alle aktuellen Projekte, Zeiten, Abwesenheiten
-              und Einstellungen. Deine bisherigen Daten in diesem Browser werden überschrieben.
+              Die Datei <strong>{pendingImport.name}</strong> ersetzt alle aktuellen Projekte, Zeiten, Abwesenheiten,
+              Urlaubsanträge und Einstellungen. Deine bisherigen Daten in diesem Browser werden überschrieben.
             </p>
           ) : null
         }
@@ -567,39 +634,29 @@ export function SettingsScreen() {
       />
 
       <ConfirmDialog
-        open={demoConfirmOpen}
-        onClose={() => setDemoConfirmOpen(false)}
-        title="Beispieldaten laden?"
-        message={
-          <p>
-            Alle aktuellen Projekte, Zeiten und Abwesenheiten werden durch die Beispieldaten ersetzt. Dein Design
-            bleibt erhalten.
-          </p>
-        }
-        confirmLabel="Beispieldaten laden"
-        tone="primary"
-        onConfirm={() => {
-          loadDemo();
-          syncDraftToDefaults();
-          toast('Beispieldaten geladen – viel Spaß beim Entdecken.');
-        }}
-      />
-
-      <ConfirmDialog
         open={clearConfirmOpen}
         onClose={() => setClearConfirmOpen(false)}
         title="Wirklich alle Daten löschen?"
         message={
           <p>
-            Alle Zeiten, Projekte und Abwesenheiten werden dauerhaft aus diesem Browser entfernt. Dein Profil und
-            dein Wochenplan bleiben erhalten. Ein laufender Eintrag wird ebenfalls beendet.
+            Alle Zeiten, Projekte, Abwesenheiten und Urlaubsanträge werden dauerhaft aus diesem Browser entfernt.
+            Offene Urlaubsanträge werden zurückgezogen. Dein Profil, Wochenplan und Design bleiben erhalten. Ein
+            laufender Eintrag wird ebenfalls beendet – der Saldo startet wieder bei null.
           </p>
         }
         confirmLabel="Alles löschen"
         onConfirm={() => {
+          const pendingToWithdraw = state.vacationRequests.filter(
+            (request) => request.status === 'pending' && request.manageToken,
+          );
+          if (pendingToWithdraw.length > 0) {
+            void Promise.allSettled(
+              pendingToWithdraw.map((request) => withdrawVacationRequest(request.id)),
+            );
+          }
           clearAllData();
           handleDiscard();
-          toast('Alle Daten gelöscht – du startest mit einem leeren Projekt.');
+          toast('Alle Daten gelöscht – du startest bei null.');
         }}
       />
     </div>

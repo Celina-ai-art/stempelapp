@@ -20,12 +20,36 @@ import type {
   Settings,
   ThemeMode,
   TimeEntry,
+  VacationRequest,
+  VacationRequestInput,
 } from '../types';
 import { parseBackup } from '../lib/backup';
 import { newId } from '../lib/id';
-import { createDefaultProject, createDemoState, STORAGE_KEY } from '../lib/seed';
-import { getActiveEntry, sortEntriesDesc } from '../lib/time';
-import { validateAbsenceInput, validateEntryDraft, validateProjectInput } from '../lib/validation';
+import { createInitialState, STORAGE_KEY } from '../lib/seed';
+import { earliestEntryDate, getActiveEntry, sortEntriesDesc } from '../lib/time';
+import {
+  validateAbsenceInput,
+  validateEntryDraft,
+  validateProjectInput,
+  validateVacationRequest,
+} from '../lib/validation';
+
+interface CreateVacationResponse {
+  ok: true;
+  request: VacationRequest;
+  approvalUrl?: string;
+  manageToken?: string;
+}
+
+interface ListVacationResponse {
+  ok: true;
+  requests: VacationRequest[];
+}
+
+interface WithdrawVacationResponse {
+  ok: true;
+  request: VacationRequest;
+}
 
 interface AppContextValue {
   state: AppState;
@@ -46,8 +70,11 @@ interface AppContextValue {
   updateSettings: (settings: Settings) => void;
   setTheme: (theme: ThemeMode) => void;
   clearAllData: () => void;
-  loadDemo: () => void;
   importBackup: (raw: string) => Result;
+  submitVacationRequest: (input: VacationRequestInput) => Promise<Result<VacationRequest>>;
+  syncVacationRequests: () => Promise<Result<{ changed: number }>>;
+  withdrawVacationRequest: (id: string) => Promise<Result<VacationRequest>>;
+  forgetVacationRequest: (id: string) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -59,7 +86,7 @@ function readInitialState(): AppState {
   } catch (error) {
     console.warn('Gespeicherte Daten konnten nicht gelesen werden.', error);
   }
-  return createDemoState(new Date());
+  return createInitialState();
 }
 
 function createEntry(
@@ -82,24 +109,9 @@ function createEntry(
   };
 }
 
-/**
- * Beim ersten echten Stempeln oder Nachtragen werden die Beispieldaten
- * verworfen. Ein ausgewähltes Projekt bleibt erhalten, damit der Stempelvorgang
- * nahtlos weiterläuft.
- */
-function leaveDemo(prev: AppState, keepProjectId: string | null): AppState {
-  if (!prev.isDemo) return prev;
-  const kept = keepProjectId ? prev.projects.find((project) => project.id === keepProjectId) : undefined;
-  const project: Project = kept
-    ? { ...kept, archived: false }
-    : createDefaultProject(new Date());
-  return {
-    ...prev,
-    isDemo: false,
-    entries: [],
-    absences: [],
-    projects: [project],
-  };
+/** Setzt Einträge und berechnet den Beginn der Zeiterfassung neu. */
+function withEntries(state: AppState, entries: TimeEntry[]): AppState {
+  return { ...state, entries, trackingStartDate: earliestEntryDate(entries) };
 }
 
 function sanitizeSettings(input: Settings, previous: Settings): Settings {
@@ -111,8 +123,10 @@ function sanitizeSettings(input: Settings, previous: Settings): Settings {
     ? Math.min(365, Math.max(0, Math.round(input.vacationDays * 2) / 2))
     : previous.vacationDays;
   return {
-    name: input.name.trim().slice(0, 80) || 'Du',
+    name: input.name.trim().slice(0, 80),
     role: input.role.trim().slice(0, 80),
+    email: input.email.trim().slice(0, 254),
+    approverEmail: input.approverEmail.trim().slice(0, 254),
     dailyHours,
     vacationDays,
     roundingMinutes: input.roundingMinutes,
@@ -120,9 +134,42 @@ function sanitizeSettings(input: Settings, previous: Settings): Settings {
   };
 }
 
+async function apiRequest<T>(path: string, init?: RequestInit): Promise<Result<T>> {
+  try {
+    const response = await fetch(path, {
+      ...init,
+      headers: {
+        Accept: 'application/json',
+        ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(init?.headers ?? {}),
+      },
+    });
+    let payload: unknown = null;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+    if (!response.ok) {
+      const message =
+        payload && typeof payload === 'object' && 'error' in payload && typeof payload.error === 'string'
+          ? payload.error
+          : `Der Server hat mit Status ${response.status} geantwortet. Bitte versuche es erneut.`;
+      return { ok: false, error: message };
+    }
+    return { ok: true, data: payload as T };
+  } catch {
+    return {
+      ok: false,
+      error: 'Der Server ist gerade nicht erreichbar. Bitte prüfe deine Verbindung und versuche es erneut.',
+    };
+  }
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppState>(readInitialState);
   const stateRef = useRef(state);
+  const syncInFlight = useRef<Promise<Result<{ changed: number }>> | null>(null);
 
   const commit = useCallback((updater: (prev: AppState) => AppState) => {
     const next = updater(stateRef.current);
@@ -174,9 +221,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const now = new Date();
       const nowIso = now.toISOString();
       commit((current) => {
-        const base = leaveDemo(current, projectId);
         const entry = createEntry('work', now, null, projectId, '', nowIso);
-        return { ...base, entries: [...base.entries, entry] };
+        return withEntries(current, [...current.entries, entry]);
       });
       return { ok: true, data: undefined };
     },
@@ -195,10 +241,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!activeNow) return current;
       const closed: TimeEntry = { ...activeNow, end: nowIso, updatedAt: nowIso };
       const pause = createEntry('break', now, null, null, '', nowIso);
-      return {
-        ...current,
-        entries: [...current.entries.map((entry) => (entry.id === activeNow.id ? closed : entry)), pause],
-      };
+      return withEntries(
+        current,
+        [...current.entries.map((entry) => (entry.id === activeNow.id ? closed : entry)), pause],
+      );
     });
     return { ok: true, data: undefined };
   }, [commit]);
@@ -237,10 +283,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!activeNow) return current;
         const closed: TimeEntry = { ...activeNow, end: nowIso, updatedAt: nowIso };
         const work = createEntry('work', now, null, chosenId, '', nowIso);
-        return {
-          ...current,
-          entries: [...current.entries.map((entry) => (entry.id === activeNow.id ? closed : entry)), work],
-        };
+        return withEntries(
+          current,
+          [...current.entries.map((entry) => (entry.id === activeNow.id ? closed : entry)), work],
+        );
       });
       return { ok: true, data: undefined };
     },
@@ -257,10 +303,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const activeNow = getActiveEntry(current.entries);
       if (!activeNow) return current;
       const closed: TimeEntry = { ...activeNow, end: nowIso, updatedAt: nowIso };
-      return {
-        ...current,
-        entries: current.entries.map((entry) => (entry.id === activeNow.id ? closed : entry)),
-      };
+      return withEntries(
+        current,
+        current.entries.map((entry) => (entry.id === activeNow.id ? closed : entry)),
+      );
     });
     return { ok: true, data: undefined };
   }, [commit]);
@@ -270,7 +316,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const prev = stateRef.current;
       const active = getActiveEntry(prev.entries);
       if (!active) return { ok: false, error: 'Es läuft gerade kein Eintrag.' };
-      if (active.type !== 'work') return { ok: false, error: 'Während der Pause kann das Projekt nicht gewechselt werden.' };
+      if (active.type !== 'work') {
+        return { ok: false, error: 'Während der Pause kann das Projekt nicht gewechselt werden.' };
+      }
       if (projectId) {
         const project = prev.projects.find((item) => item.id === projectId);
         if (!project) return { ok: false, error: 'Das gewählte Projekt existiert nicht mehr.' };
@@ -292,26 +340,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (draft: EntryDraft): Result<TimeEntry> => {
       const prev = stateRef.current;
       const nowMs = Date.now();
-      const base = leaveDemo(prev, draft.projectId);
-      const error = validateEntryDraft(
-        { entries: base.entries, projects: base.projects },
-        draft,
-        nowMs,
-      );
+      const error = validateEntryDraft(prev, draft, nowMs);
       if (error) return { ok: false, error };
       const nowIso = new Date(nowMs).toISOString();
-      const entry = createEntry(
-        draft.type,
-        draft.start,
-        draft.end,
-        draft.projectId,
-        draft.note,
-        nowIso,
-      );
-      commit((current) => {
-        const currentBase = leaveDemo(current, draft.projectId);
-        return { ...currentBase, entries: [...currentBase.entries, entry] };
-      });
+      const entry = createEntry(draft.type, draft.start, draft.end, draft.projectId, draft.note, nowIso);
+      commit((current) => withEntries(current, [...current.entries, entry]));
       return { ok: true, data: entry };
     },
     [commit],
@@ -325,8 +358,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (existing.end !== null && draft.end === null) {
         return { ok: false, error: 'Bitte gib ein Ende an.' };
       }
-      const effectiveDraft: EntryDraft =
-        existing.end === null ? { ...draft, end: null } : draft;
+      const effectiveDraft: EntryDraft = existing.end === null ? { ...draft, end: null } : draft;
       const nowMs = Date.now();
       const error = validateEntryDraft(prev, effectiveDraft, nowMs, id);
       if (error) return { ok: false, error };
@@ -340,10 +372,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         note: effectiveDraft.note.trim(),
         updatedAt: nowIso,
       };
-      commit((current) => ({
-        ...current,
-        entries: current.entries.map((entry) => (entry.id === id ? updated : entry)),
-      }));
+      commit((current) =>
+        withEntries(
+          current,
+          current.entries.map((entry) => (entry.id === id ? updated : entry)),
+        ),
+      );
       return { ok: true, data: updated };
     },
     [commit],
@@ -351,10 +385,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const deleteEntry = useCallback(
     (id: string) => {
-      commit((current) => ({
-        ...current,
-        entries: current.entries.filter((entry) => entry.id !== id),
-      }));
+      commit((current) => withEntries(current, current.entries.filter((entry) => entry.id !== id)));
     },
     [commit],
   );
@@ -419,7 +450,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return { ok: false, error: 'Ein laufendes Projekt kann nicht gelöscht werden.' };
       }
       if (prev.entries.some((entry) => entry.projectId === id)) {
-        return { ok: false, error: 'Für dieses Projekt gibt es bereits Zeiten. Archiviere es, statt es zu löschen.' };
+        return {
+          ok: false,
+          error: 'Für dieses Projekt gibt es bereits Zeiten. Archiviere es, statt es zu löschen.',
+        };
       }
       commit((current) => ({
         ...current,
@@ -442,6 +476,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         startDate: input.startDate,
         endDate: input.endDate,
         note: input.note.trim(),
+        requestId: null,
         createdAt: nowIso,
         updatedAt: nowIso,
       };
@@ -456,6 +491,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const prev = stateRef.current;
       const existing = prev.absences.find((absence) => absence.id === id);
       if (!existing) return { ok: false, error: 'Die Abwesenheit wurde nicht gefunden.' };
+      if (existing.requestId) {
+        return {
+          ok: false,
+          error: 'Genehmigte Urlaubsanträge werden über den Urlaubsantrag verwaltet.',
+        };
+      }
       const error = validateAbsenceInput(prev, input, id);
       if (error) return { ok: false, error };
       const updated: Absence = {
@@ -479,7 +520,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (id: string) => {
       commit((current) => ({
         ...current,
-        absences: current.absences.filter((absence) => absence.id !== id),
+        absences: current.absences.filter((absence) => absence.id !== id || Boolean(absence.requestId)),
       }));
     },
     [commit],
@@ -505,15 +546,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const clearAllData = useCallback(() => {
     commit((current) => ({
       ...current,
-      isDemo: false,
+      projects: [],
       entries: [],
       absences: [],
-      projects: [createDefaultProject()],
+      vacationRequests: [],
+      trackingStartDate: null,
     }));
-  }, [commit]);
-
-  const loadDemo = useCallback(() => {
-    commit((current) => createDemoState(new Date(), current.settings.theme));
   }, [commit]);
 
   const importBackup = useCallback(
@@ -528,6 +566,188 @@ export function AppProvider({ children }: { children: ReactNode }) {
           error: error instanceof Error ? error.message : 'Die Datei konnte nicht importiert werden.',
         };
       }
+    },
+    [commit],
+  );
+
+  const submitVacationRequest = useCallback(
+    async (input: VacationRequestInput): Promise<Result<VacationRequest>> => {
+      const prev = stateRef.current;
+      const localError = validateVacationRequest(prev, input);
+      if (localError) return { ok: false, error: localError };
+
+      const payload: VacationRequestInput = {
+        startDate: input.startDate,
+        endDate: input.endDate,
+        note: input.note.trim(),
+        employeeName: input.employeeName.trim(),
+        employeeEmail: input.employeeEmail.trim(),
+        approverEmail: input.approverEmail.trim(),
+        workingDays: input.workingDays,
+      };
+      const result = await apiRequest<CreateVacationResponse>('/api/vacations', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      if (!result.ok) return result;
+
+      const { request, approvalUrl, manageToken } = result.data;
+      if (!request || typeof request.id !== 'string') {
+        return { ok: false, error: 'Der Server hat eine unerwartete Antwort geliefert.' };
+      }
+      const localRequest: VacationRequest = {
+        ...request,
+        approvalUrl: approvalUrl ?? request.approvalUrl,
+        manageToken: manageToken ?? request.manageToken,
+      };
+      commit((current) => {
+        const exists = current.vacationRequests.some((item) => item.id === localRequest.id);
+        return {
+          ...current,
+          vacationRequests: exists
+            ? current.vacationRequests.map((item) => (item.id === localRequest.id ? { ...item, ...localRequest } : item))
+            : [...current.vacationRequests, localRequest],
+        };
+      });
+      return { ok: true, data: localRequest };
+    },
+    [commit],
+  );
+
+  const syncVacationRequests = useCallback((): Promise<Result<{ changed: number }>> => {
+    if (syncInFlight.current) return syncInFlight.current;
+
+    const run = async (): Promise<Result<{ changed: number }>> => {
+      const prev = stateRef.current;
+      const ids = prev.vacationRequests.map((request) => request.id);
+      if (ids.length === 0) return { ok: true, data: { changed: 0 } };
+
+      const result = await apiRequest<ListVacationResponse>(
+        `/api/vacations?ids=${encodeURIComponent(ids.join(','))}`,
+        { method: 'GET' },
+      );
+      if (!result.ok) return result;
+
+      const remoteList = Array.isArray(result.data.requests) ? result.data.requests : [];
+      const remoteMap = new Map(remoteList.map((request) => [request.id, request]));
+      let changed = 0;
+
+      commit((current) => {
+        const nextRequests = current.vacationRequests.map((local) => {
+          const remote = remoteMap.get(local.id);
+          if (!remote) return local;
+          const merged: VacationRequest = {
+            ...local,
+            ...remote,
+            approvalUrl: local.approvalUrl,
+            manageToken: local.manageToken,
+          };
+          if (
+            merged.status !== local.status ||
+            merged.decidedAt !== local.decidedAt ||
+            merged.emailStatus?.decision !== local.emailStatus?.decision
+          ) {
+            changed += 1;
+          }
+          return merged;
+        });
+
+        const approvedIds = new Set(
+          nextRequests.filter((request) => request.status === 'approved').map((request) => request.id),
+        );
+        let nextAbsences = current.absences.filter(
+          (absence) => !absence.requestId || approvedIds.has(absence.requestId),
+        );
+
+        for (const request of nextRequests) {
+          if (request.status !== 'approved') continue;
+          const existing = nextAbsences.find(
+            (absence) => absence.requestId === request.id || absence.id === `vacation-${request.id}`,
+          );
+          const updatedAt = request.decidedAt || request.updatedAt;
+          const absence: Absence = existing
+            ? {
+                ...existing,
+                type: 'urlaub',
+                startDate: request.startDate,
+                endDate: request.endDate,
+                note: request.note,
+                requestId: request.id,
+                updatedAt,
+              }
+            : {
+                id: `vacation-${request.id}`,
+                type: 'urlaub',
+                startDate: request.startDate,
+                endDate: request.endDate,
+                note: request.note,
+                requestId: request.id,
+                createdAt: request.createdAt,
+                updatedAt,
+              };
+          nextAbsences = existing
+            ? nextAbsences.map((item) => (item.id === existing.id ? absence : item))
+            : [...nextAbsences, absence];
+        }
+
+        return { ...current, vacationRequests: nextRequests, absences: nextAbsences };
+      });
+      return { ok: true, data: { changed } };
+    };
+
+    syncInFlight.current = run().finally(() => {
+      syncInFlight.current = null;
+    });
+    return syncInFlight.current;
+  }, [commit]);
+
+  const withdrawVacationRequest = useCallback(
+    async (id: string): Promise<Result<VacationRequest>> => {
+      const local = stateRef.current.vacationRequests.find((request) => request.id === id);
+      if (!local) return { ok: false, error: 'Der Urlaubsantrag wurde nicht gefunden.' };
+      if (local.status !== 'pending') {
+        return { ok: false, error: 'Nur offene Urlaubsanträge können zurückgezogen werden.' };
+      }
+      if (!local.manageToken) {
+        return {
+          ok: false,
+          error: 'Dieser Antrag kann nur in dem Browser zurückgezogen werden, in dem er eingereicht wurde.',
+        };
+      }
+      const result = await apiRequest<WithdrawVacationResponse>('/api/vacation-withdraw', {
+        method: 'POST',
+        body: JSON.stringify({ id, manageToken: local.manageToken }),
+      });
+      if (!result.ok) return result;
+      const updated: VacationRequest = {
+        ...local,
+        ...result.data.request,
+        approvalUrl: local.approvalUrl,
+        manageToken: local.manageToken,
+      };
+      commit((current) => ({
+        ...current,
+        vacationRequests: current.vacationRequests.map((request) =>
+          request.id === id ? updated : request,
+        ),
+        absences: current.absences.filter((absence) => absence.requestId !== id),
+      }));
+      return { ok: true, data: updated };
+    },
+    [commit],
+  );
+
+  const forgetVacationRequest = useCallback(
+    (id: string) => {
+      commit((current) => {
+        const request = current.vacationRequests.find((item) => item.id === id);
+        if (!request || (request.status !== 'rejected' && request.status !== 'withdrawn')) return current;
+        return {
+          ...current,
+          vacationRequests: current.vacationRequests.filter((item) => item.id !== id),
+          absences: current.absences.filter((absence) => absence.requestId !== id),
+        };
+      });
     },
     [commit],
   );
@@ -552,8 +772,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateSettings,
       setTheme,
       clearAllData,
-      loadDemo,
       importBackup,
+      submitVacationRequest,
+      syncVacationRequests,
+      withdrawVacationRequest,
+      forgetVacationRequest,
     }),
     [
       state,
@@ -574,8 +797,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateSettings,
       setTheme,
       clearAllData,
-      loadDemo,
       importBackup,
+      submitVacationRequest,
+      syncVacationRequests,
+      withdrawVacationRequest,
+      forgetVacationRequest,
     ],
   );
 

@@ -5,6 +5,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { ToastProvider } from './context/ToastContext';
 import { resolveTheme } from './lib/theme';
 import { AbsencesScreen } from './screens/AbsencesScreen';
+import { ApprovalScreen } from './screens/ApprovalScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { MoreScreen } from './screens/MoreScreen';
 import { NotFoundScreen } from './screens/NotFoundScreen';
@@ -41,6 +42,7 @@ export default function App() {
         <BrowserRouter>
           <ThemeSync />
           <Routes>
+            <Route path="/urlaub/genehmigen" element={<ApprovalScreen />} />
             <Route element={<AppShell />}>
               <Route path="/" element={<HomeScreen />} />
               <Route path="/zeiten" element={<TimesScreen />} />

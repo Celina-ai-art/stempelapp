@@ -14,6 +14,7 @@ import {
   rawEntrySeconds,
   roundSeconds,
   shiftPeriod,
+  workEntrySeconds,
   workingDaysBetween,
 } from '../lib/time';
 import { formatDuration, formatDurationWords, formatSignedDuration, formatTimer } from '../lib/format';
@@ -348,5 +349,62 @@ describe('Einstellungs-Standard', () => {
   it('hat eine 40-Stunden-Woche von Montag bis Freitag', () => {
     expect(DEFAULT_SETTINGS.dailyHours).toEqual([8, 8, 8, 8, 8, 0, 0]);
     expect(cloneDefaultSettings().dailyHours).not.toBe(DEFAULT_SETTINGS.dailyHours);
+  });
+});
+
+describe('Pausen im Arbeitsblock', () => {
+  const work: TimeEntry = {
+    id: 'w1',
+    type: 'work',
+    start: at('2026-12-21', '09:00'),
+    end: at('2026-12-21', '17:00'),
+    projectId: 'p1',
+    note: '',
+    createdAt: at('2026-12-21', '09:00'),
+    updatedAt: at('2026-12-21', '09:00'),
+  };
+  const pause: TimeEntry = {
+    id: 'b1',
+    type: 'break',
+    start: at('2026-12-21', '12:00'),
+    end: at('2026-12-21', '12:30'),
+    linkedWorkId: 'w1',
+    projectId: null,
+    note: '',
+    createdAt: at('2026-12-21', '12:00'),
+    updatedAt: at('2026-12-21', '12:00'),
+  };
+
+  it('zieht verknüpfte Pausen von der Arbeitszeit ab, bevor gerundet wird', () => {
+    expect(workEntrySeconds(work, [work, pause], Date.now(), 0)).toBe(7.5 * 3600);
+    // 8:00 minus 35 Min. = 7:25 wird bei 15-Minuten-Rundung auf 7:30 gerundet
+    // (nicht erst 8:00 runden und dann die Pause abziehen – das wären 7:15).
+    const longPause = { ...pause, start: at('2026-12-21', '12:00'), end: at('2026-12-21', '12:35') };
+    expect(workEntrySeconds(work, [work, longPause], Date.now(), 0)).toBe(7 * 3600 + 25 * 60);
+    expect(workEntrySeconds(work, [work, longPause], Date.now(), 15)).toBe(7.5 * 3600);
+    // Eine Pause außerhalb des Arbeitsblocks zählt nicht als Abzug.
+    const outside = { ...pause, start: at('2026-12-21', '17:00'), end: at('2026-12-21', '17:30') };
+    expect(workEntrySeconds(work, [work, outside], Date.now(), 0)).toBe(8 * 3600);
+  });
+
+  it('berechnet Tageskennzahlen, Projektsummen und Aufteilung mit Netto-Arbeitszeit', () => {
+    const state = makeState({
+      projects: [project('p1', { hourlyRate: 100 })],
+      entries: [work, pause],
+    });
+    const now = Date.parse(at('2026-12-21', '18:00'));
+    const day = getDayStats('2026-12-21', state, now);
+    expect(day.workSeconds).toBe(7.5 * 3600);
+    expect(day.breakSeconds).toBe(30 * 60);
+    expect(day.saldoSeconds).toBe(-30 * 60);
+
+    const totals = getProjectTotals(state, now);
+    expect(totals.p1.totalSeconds).toBe(7.5 * 3600);
+    expect(totals.p1.totalRevenue).toBe(750);
+
+    const range = getRangeStats('2026-12-21', '2026-12-21', state, now, true);
+    const breakdown = getProjectBreakdown(range, state, now);
+    expect(breakdown.totalSeconds).toBe(7.5 * 3600);
+    expect(breakdown.rows[0].amount).toBe(750);
   });
 });

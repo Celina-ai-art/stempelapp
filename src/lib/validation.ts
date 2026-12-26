@@ -1,4 +1,4 @@
-import type { AbsenceInput, AppState, EntryDraft, ProjectInput, VacationRequestInput } from '../types';
+import type { AbsenceInput, AppState, EntryDraft, PauseInterval, ProjectInput, VacationRequestInput } from '../types';
 import { toDateKeySafe } from './format';
 import { formatEntryLabel, workingDaysBetween } from './time';
 
@@ -14,8 +14,9 @@ export function validateEntryDraft(
   state: Pick<AppState, 'entries' | 'projects'>,
   draft: EntryDraft,
   nowMs: number = Date.now(),
-  ignoreId?: string,
+  ignoreIds?: string | string[],
 ): string | null {
+  const ignored = new Set(Array.isArray(ignoreIds) ? ignoreIds : ignoreIds ? [ignoreIds] : []);
   const startMs = draft.start.getTime();
   const endMs = draft.end ? draft.end.getTime() : null;
   if (!Number.isFinite(startMs)) return 'Bitte gib einen gültigen Beginn an.';
@@ -37,7 +38,7 @@ export function validateEntryDraft(
 
   const draftEnd = endMs ?? nowMs;
   const conflict = state.entries.find((entry) => {
-    if (entry.id === ignoreId) return false;
+    if (ignored.has(entry.id)) return false;
     const otherStart = Date.parse(entry.start);
     const otherEnd = entry.end ? Date.parse(entry.end) : nowMs;
     if (!Number.isFinite(otherStart) || !Number.isFinite(otherEnd)) return false;
@@ -48,6 +49,55 @@ export function validateEntryDraft(
     return `Der Zeitraum überschneidet sich mit ${label}.`;
   }
 
+  return null;
+}
+
+/**
+ * Prüft eine Pause, die zusammen mit einem Arbeitsblock in derselben Maske
+ * erfasst wird: Sie muss vollständig innerhalb der Arbeitszeit liegen, kürzer
+ * als diese sein und darf sich nicht mit anderen Einträgen überschneiden.
+ */
+export function validatePauseInterval(
+  state: Pick<AppState, 'entries'>,
+  workDraft: EntryDraft,
+  pause: PauseInterval | null,
+  nowMs: number = Date.now(),
+  ignoreIds?: string | string[],
+): string | null {
+  if (!pause) return null;
+  if (workDraft.end === null) return 'Bei einem laufenden Eintrag kann keine Pause angegeben werden.';
+  const ignored = new Set(Array.isArray(ignoreIds) ? ignoreIds : ignoreIds ? [ignoreIds] : []);
+
+  const pauseStart = pause.start.getTime();
+  const pauseEnd = pause.end.getTime();
+  if (!Number.isFinite(pauseStart) || !Number.isFinite(pauseEnd)) {
+    return 'Bitte gib für die Pause gültige Zeiten an.';
+  }
+  if (pauseEnd <= pauseStart) return 'Das Pausenende muss nach dem Pausenbeginn liegen.';
+  if (pauseEnd > nowMs + 60_000) return 'Die Pause darf nicht in der Zukunft liegen.';
+
+  const workStart = workDraft.start.getTime();
+  const workEnd = workDraft.end.getTime();
+  if (pauseStart < workStart || pauseEnd > workEnd) {
+    return 'Die Pause muss innerhalb der Arbeitszeit liegen.';
+  }
+  const grossSeconds = (workEnd - workStart) / 1000;
+  const pauseSeconds = (pauseEnd - pauseStart) / 1000;
+  if (pauseSeconds >= grossSeconds) {
+    return 'Die Pause muss kürzer als die Arbeitszeit sein.';
+  }
+
+  const conflict = state.entries.find((entry) => {
+    if (ignored.has(entry.id)) return false;
+    const otherStart = Date.parse(entry.start);
+    const otherEnd = entry.end ? Date.parse(entry.end) : nowMs;
+    if (!Number.isFinite(otherStart) || !Number.isFinite(otherEnd)) return false;
+    return pauseStart < otherEnd && pauseEnd > otherStart;
+  });
+  if (conflict) {
+    const label = conflict.end === null ? 'deinem laufenden Eintrag' : `dem Eintrag am ${formatEntryLabel(conflict)}`;
+    return `Die Pause überschneidet sich mit ${label}.`;
+  }
   return null;
 }
 

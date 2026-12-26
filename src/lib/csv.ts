@@ -1,7 +1,7 @@
 import { format } from 'date-fns';
 import type { AppState, TimeEntry } from '../types';
 import { downloadTextFile, formatDateNumeric, formatDecimalHours } from './format';
-import { entrySeconds, rawEntrySeconds, toDateKey } from './time';
+import { rawEntrySeconds, toDateKey, workEntrySeconds } from './time';
 
 function csvCell(value: string | number): string {
   const text = String(value);
@@ -53,7 +53,7 @@ export function buildEntriesCsv(
     const end = entry.end ? new Date(entry.end) : null;
     const seconds =
       entry.type === 'work'
-        ? entrySeconds(entry, nowMs, rounding)
+        ? workEntrySeconds(entry, state.entries, nowMs, rounding)
         : rawEntrySeconds(entry, nowMs);
     const project = entry.type === 'work' && entry.projectId ? projectMap.get(entry.projectId) : undefined;
     const rate = project?.hourlyRate ?? null;

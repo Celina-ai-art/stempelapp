@@ -28,14 +28,15 @@ import {
 } from '../lib/format';
 import { getProjectColor, projectTint } from '../lib/palette';
 import {
-  entrySeconds,
   getActiveEntry,
   getDayStats,
   getRangeStats,
   groupEntriesByDate,
+  linkedBreakSecondsForWork,
   rawEntrySeconds,
   toDateKey,
   todayKey,
+  workEntrySeconds,
 } from '../lib/time';
 import type { TimeEntry } from '../types';
 
@@ -145,7 +146,7 @@ export function TimesScreen() {
 
   const filteredWorkSeconds = filteredEntries
     .filter((entry) => entry.type === 'work')
-    .reduce((sum, entry) => sum + entrySeconds(entry, nowMs, rounding), 0);
+    .reduce((sum, entry) => sum + workEntrySeconds(entry, state.entries, nowMs, rounding), 0);
   const filteredBreakSeconds = filteredEntries
     .filter((entry) => entry.type === 'break')
     .reduce((sum, entry) => sum + rawEntrySeconds(entry, nowMs), 0);
@@ -163,6 +164,18 @@ export function TimesScreen() {
   };
 
   const openEditEntry = (entry: TimeEntry) => {
+    // Eine Pause aus derselben Maske (verknüpft mit einem Arbeitsblock) wird
+    // gemeinsam mit ihrem Arbeitsblock bearbeitet.
+    if (entry.type === 'break' && entry.linkedWorkId && entry.end !== null) {
+      const parentWork = state.entries.find(
+        (item) => item.id === entry.linkedWorkId && item.type === 'work',
+      );
+      if (parentWork) {
+        setEditEntry(parentWork);
+        setEntryModalOpen(true);
+        return;
+      }
+    }
     setEditEntry(entry);
     setEntryModalOpen(true);
   };
@@ -337,9 +350,7 @@ export function TimesScreen() {
         <div className="times-groups">
           {groups.map((group) => {
             const dayStats = getDayStats(group.dateKey, state, nowMs);
-            const dayWork = group.entries
-              .filter((entry) => entry.type === 'work')
-              .reduce((sum, entry) => sum + entrySeconds(entry, nowMs, rounding), 0);
+            const dayWork = dayStats.workSeconds;
             const dayBreak = group.entries
               .filter((entry) => entry.type === 'break')
               .reduce((sum, entry) => sum + rawEntrySeconds(entry, nowMs), 0);
@@ -384,9 +395,10 @@ export function TimesScreen() {
                     const isRunning = entry.end === null;
                     const project = entry.projectId ? projectMap.get(entry.projectId) ?? null : null;
                     const color = project ? getProjectColor(project.color) : null;
+                    const linkedBreak = isBreak ? 0 : linkedBreakSecondsForWork(entry, state.entries);
                     const duration = isBreak
                       ? rawEntrySeconds(entry, nowMs)
-                      : entrySeconds(entry, nowMs, rounding);
+                      : workEntrySeconds(entry, state.entries, nowMs, rounding);
                     return (
                       <article key={entry.id} className={`entry-row ${isBreak ? 'entry-row--break' : ''} ${isRunning ? 'is-running' : ''}`}>
                         <span
@@ -407,6 +419,19 @@ export function TimesScreen() {
                           <div className="entry-row__title-line">
                             <strong>{isBreak ? 'Pause' : project?.name ?? 'Ohne Projekt'}</strong>
                             {isRunning && <span className="badge badge--live">läuft</span>}
+                            {!isBreak && linkedBreak > 0 && (
+                              <span
+                                className="badge badge--neutral"
+                                title={`Netto-Arbeitszeit inkl. ${formatDuration(linkedBreak)} Pause`}
+                              >
+                                inkl. Pause
+                              </span>
+                            )}
+                            {isBreak && !isRunning && entry.linkedWorkId && (
+                              <span className="badge badge--neutral" title="Gehört zu einem Arbeitsblock und wird dort mitbearbeitet">
+                                im Arbeitsblock
+                              </span>
+                            )}
                           </div>
                           <p className="entry-row__note">
                             {entry.note || (isBreak ? 'Unterbrechung' : project?.client ? `Für ${project.client}` : 'Arbeitszeit')}
@@ -417,7 +442,9 @@ export function TimesScreen() {
                           <strong>
                             {formatClock(entry.start)} – {entry.end ? formatClock(entry.end) : 'jetzt'}
                           </strong>
-                          <span>{formatDuration(duration)}</span>
+                          <span title={linkedBreak > 0 ? `Netto nach ${formatDuration(linkedBreak)} Pause` : undefined}>
+                            {formatDuration(duration)}
+                          </span>
                         </div>
 
                         <div className="entry-row__actions">
@@ -478,14 +505,33 @@ export function TimesScreen() {
       <ConfirmDialog
         open={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
-        title={deleteTarget?.end === null ? 'Laufenden Eintrag löschen?' : 'Eintrag löschen?'}
+        title={
+          deleteTarget?.end === null
+            ? 'Laufenden Eintrag löschen?'
+            : deleteTarget?.type === 'work' &&
+                state.entries.some((item) => item.type === 'break' && item.linkedWorkId === deleteTarget.id)
+              ? 'Arbeitszeit inkl. Pause löschen?'
+              : deleteTarget?.type === 'break' &&
+                  deleteTarget.linkedWorkId &&
+                  state.entries.some((item) => item.id === deleteTarget.linkedWorkId && item.type === 'work')
+                ? 'Pause löschen?'
+                : 'Eintrag löschen?'
+        }
         message={
           deleteTarget ? (
             <p>
               Der {deleteTarget.type === 'work' ? 'Arbeitseintrag' : 'Pauseneintrag'} vom{' '}
               <strong>{format(new Date(deleteTarget.start), 'dd.MM.yyyy', { locale: de })}</strong> (
               {formatClock(deleteTarget.start)}–{deleteTarget.end ? formatClock(deleteTarget.end) : 'läuft'}) wird
-              dauerhaft entfernt. Das lässt sich nicht rückgängig machen.
+              dauerhaft entfernt.
+              {deleteTarget.type === 'work' &&
+                state.entries.some((item) => item.type === 'break' && item.linkedWorkId === deleteTarget.id) &&
+                ' Die zugehörige Pause wird ebenfalls gelöscht.'}
+              {deleteTarget.type === 'break' &&
+                deleteTarget.linkedWorkId &&
+                state.entries.some((item) => item.id === deleteTarget.linkedWorkId && item.type === 'work') &&
+                ' Der Arbeitsblock bleibt bestehen; die Pause wird aus ihm entfernt.'}{' '}
+              Das lässt sich nicht rückgängig machen.
             </p>
           ) : null
         }

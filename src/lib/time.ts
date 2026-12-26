@@ -102,6 +102,50 @@ export function entrySeconds(entry: TimeEntry, nowMs: number, roundingMinutes: R
   return raw;
 }
 
+/**
+ * Summiert abgeschlossene Pausen, die in derselben Maske erfasst wurden und
+ * vollständig innerhalb eines Arbeitsblocks liegen. Solche Pausen werden von
+ * der Brutto-Arbeitszeit abgezogen, damit sie nicht doppelt zählen.
+ */
+export function linkedBreakSecondsForWork(
+  work: Pick<TimeEntry, 'id' | 'type' | 'start' | 'end'>,
+  entries: TimeEntry[],
+): number {
+  if (work.type !== 'work' || !work.end) return 0;
+  const workStart = Date.parse(work.start);
+  const workEnd = Date.parse(work.end);
+  if (!Number.isFinite(workStart) || !Number.isFinite(workEnd)) return 0;
+  let total = 0;
+  for (const entry of entries) {
+    if (entry.type !== 'break' || entry.linkedWorkId !== work.id || !entry.end) continue;
+    const start = Date.parse(entry.start);
+    const end = Date.parse(entry.end);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
+    if (start >= workStart && end <= workEnd) {
+      total += Math.max(0, Math.floor((end - start) / 1000));
+    }
+  }
+  return total;
+}
+
+/**
+ * Netto-Arbeitszeit eines Arbeitsblocks: Dauer abzüglich verknüpfter Pausen,
+ * optional auf die eingestellte Rundungsstufe gerundet. Laufende Blöcke und
+ * Pausen bleiben sekundengenau.
+ */
+export function workEntrySeconds(
+  work: TimeEntry,
+  entries: TimeEntry[],
+  nowMs: number = Date.now(),
+  roundingMinutes: RoundingMinutes = 0,
+): number {
+  const net = Math.max(0, rawEntrySeconds(work, nowMs) - linkedBreakSecondsForWork(work, entries));
+  if (work.type === 'work' && work.end !== null) {
+    return roundSeconds(net, roundingMinutes);
+  }
+  return net;
+}
+
 export function getActiveEntry(entries: TimeEntry[]): TimeEntry | null {
   return entries.find((entry) => entry.end === null) ?? null;
 }
@@ -153,7 +197,7 @@ export function getDayStats(dateKey: string, state: StateSlice, nowMs: number = 
 
   const rounding = state.settings.roundingMinutes;
   const workSeconds = workEntries.reduce(
-    (sum, entry) => sum + entrySeconds(entry, nowMs, rounding),
+    (sum, entry) => sum + workEntrySeconds(entry, state.entries, nowMs, rounding),
     0,
   );
   const breakSeconds = breakEntries.reduce((sum, entry) => sum + rawEntrySeconds(entry, nowMs), 0);
@@ -465,7 +509,7 @@ export function getProjectTotals(state: Pick<AppState, 'entries' | 'projects' | 
   for (const entry of state.entries) {
     if (entry.type !== 'work' || !entry.projectId) continue;
     if (!rates.has(entry.projectId)) continue;
-    const seconds = entrySeconds(entry, nowMs, rounding);
+    const seconds = workEntrySeconds(entry, state.entries, nowMs, rounding);
     const key = toDateKey(new Date(entry.start));
     const rate = rates.get(entry.projectId) ?? null;
     const revenue = rate && rate > 0 ? (seconds / 3600) * rate : 0;
@@ -510,7 +554,7 @@ export interface ProjectBreakdown {
 
 export function getProjectBreakdown(
   range: RangeStats,
-  state: Pick<AppState, 'projects' | 'settings'>,
+  state: Pick<AppState, 'entries' | 'projects' | 'settings'>,
   nowMs: number = Date.now(),
 ): ProjectBreakdown {
   const rounding = state.settings.roundingMinutes;
@@ -518,7 +562,7 @@ export function getProjectBreakdown(
   for (const day of range.days) {
     for (const entry of day.workEntries) {
       const key = entry.projectId ?? '__none__';
-      const seconds = entrySeconds(entry, nowMs, rounding);
+      const seconds = workEntrySeconds(entry, state.entries, nowMs, rounding);
       secondsByProject.set(key, (secondsByProject.get(key) ?? 0) + seconds);
     }
   }

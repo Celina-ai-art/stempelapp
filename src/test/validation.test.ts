@@ -5,6 +5,7 @@ import {
   isValidEmail,
   validateAbsenceInput,
   validateEntryDraft,
+  validatePauseInterval,
   validateProjectInput,
   validateVacationRequest,
 } from '../lib/validation';
@@ -317,5 +318,50 @@ describe('Urlaubsantrag-Validierung', () => {
       vacationRequests: [{ ...pendingState.vacationRequests[0], status: 'rejected' }],
     });
     expect(validateVacationRequest(rejectedState, base)).toBeNull();
+  });
+});
+
+describe('Pausenvalidierung in gemeinsamer Maske', () => {
+  it('akzeptiert eine Pause innerhalb der Arbeitszeit', () => {
+    const state = makeState();
+    const work = draft(at('2026-12-21', '13:00'), at('2026-12-21', '18:00'));
+    const pause = { start: new Date(at('2026-12-21', '15:00')), end: new Date(at('2026-12-21', '15:30')) };
+    expect(validatePauseInterval(state, work, pause, NOW)).toBeNull();
+    // Ohne Pause ist alles in Ordnung.
+    expect(validatePauseInterval(state, work, null, NOW)).toBeNull();
+  });
+
+  it('weist Pausen außerhalb der Arbeitszeit und zu lange Pausen ab', () => {
+    const state = makeState();
+    const work = draft(at('2026-12-21', '09:00'), at('2026-12-21', '13:00'));
+    expect(
+      validatePauseInterval(state, work, { start: new Date(at('2026-12-21', '08:45')), end: new Date(at('2026-12-21', '09:15')) }, NOW),
+    ).toContain('innerhalb der Arbeitszeit');
+    expect(
+      validatePauseInterval(state, work, { start: new Date(at('2026-12-21', '12:45')), end: new Date(at('2026-12-21', '13:15')) }, NOW),
+    ).toContain('innerhalb der Arbeitszeit');
+    expect(
+      validatePauseInterval(state, work, { start: new Date(at('2026-12-21', '09:00')), end: new Date(at('2026-12-21', '13:00')) }, NOW),
+    ).toContain('kürzer als die Arbeitszeit');
+    expect(
+      validatePauseInterval(state, work, { start: new Date(at('2026-12-21', '10:00')), end: new Date(at('2026-12-21', '10:00')) }, NOW),
+    ).toContain('nach dem Pausenbeginn');
+  });
+
+  it('erkennt Überschneidungen mit anderen Einträgen und ignoriert verknüpfte Einträge beim Bearbeiten', () => {
+    const state = makeState();
+    const work = draft(at('2026-12-21', '07:00'), at('2026-12-21', '13:00'));
+    // e1 (08:00–12:00) überschneidet die Pause (09:00–09:30).
+    expect(
+      validatePauseInterval(state, work, { start: new Date(at('2026-12-21', '09:00')), end: new Date(at('2026-12-21', '09:30')) }, NOW),
+    ).toContain('überschneidet');
+    // Beim Bearbeiten von e1 samt verknüpfter Pause stören die eigenen Einträge nicht.
+    expect(
+      validatePauseInterval(state, draft(at('2026-12-21', '08:00'), at('2026-12-21', '12:00')), { start: new Date(at('2026-12-21', '09:00')), end: new Date(at('2026-12-21', '09:30')) }, NOW, ['e1', 'pause1']),
+    ).toBeNull();
+    // Bei laufendem Arbeitsblock ist keine Pause erlaubt.
+    expect(
+      validatePauseInterval(state, draft(at('2026-12-21', '13:00'), null), { start: new Date(at('2026-12-21', '14:00')), end: new Date(at('2026-12-21', '14:30')) }, NOW),
+    ).toContain('laufenden Eintrag');
   });
 });

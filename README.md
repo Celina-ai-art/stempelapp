@@ -15,7 +15,7 @@ Das Erscheinungsbild ist wie ein Studio-Produkt gestaltet: Graphit-Papier mit fe
 | Bereich | Route | Was dich erwartet |
 | --- | --- | --- |
 | **Heute** | `/` | Stempeluhr mit Live-Timer, Tagesfortschritt, Tageskennzahlen, Wochenbalken mit Soll-Linien, Projektverteilung, letzte Einträge (direkt bearbeitbar) und nächste Abwesenheit |
-| **Zeiten** | `/zeiten` | Alle Einträge nach Tagen gruppiert, Suche, Projekt- und Zeitraumfilter, Kennzahlen, manuelles Nachtragen, Bearbeiten, Löschen, laufende Einträge stoppen |
+| **Zeiten** | `/zeiten` | Alle Einträge nach Tagen gruppiert, Suche, Projekt- und Zeitraumfilter, Kennzahlen, manuelles Nachtragen von **Arbeitszeit & Pause in einer Maske** (mit Schnellwahl und Netto-Vorschau), Bearbeiten, Löschen, laufende Einträge stoppen |
 | **Projekte** | `/projekte` | Eigene Projekte mit Farbe, Kunde, Stundensatz und Stundenbudget; Budgetfortschritt, Monatsumsatz, Archivierung und Löschschutz für Projekte mit Zeiten |
 | **Berichte** | `/berichte` | Auswertung nach Woche, Monat, Quartal oder Jahr; Pastell-Kennzahlen, interaktives Balkendiagramm, Projektaufteilung inkl. Umsatz, Abwesenheiten, Tagesübersicht (Stundenzettel), CSV-Export und Druck-/PDF-Ansicht |
 | **Abwesenheiten** | `/abwesenheiten` | Urlaubsanträge mit Eingangsbestätigung, Genehmigungsseite und E-Mail-Benachrichtigungen; zusätzlich Krankheit, Feiertag, unbezahlt und Sonstiges; Jahresübersicht mit Urlaubsanspruch |
@@ -185,6 +185,7 @@ npm run dev
 
 - **Arbeit starten** legt einen laufenden Arbeitseintrag mit dem gewählten Projekt an. Während der Arbeit kann das Projekt gewechselt werden.
 - **Pause beginnen** beendet den laufenden Arbeitsblock und startet einen Pauseneintrag. Pausen zählen nicht zur Arbeitszeit.
+- **Arbeitszeit & Pause in einer Maske:** Beim Nachtragen und Bearbeiten eines abgeschlossenen Arbeitsblocks lässt sich die Pause direkt mit erfassen („Pause abziehen“): Pause von/bis, Schnellwahl 15/30/45/60 Minuten (mittig platziert) und Live-Vorschau von Brutto, Pause und Netto-Arbeitszeit. Die Pause muss innerhalb des Arbeitsblocks liegen und kürzer als dieser sein. Verknüpfte Pausen werden von der Arbeitszeit abgezogen, bevor gerundet wird, und erscheinen in der Liste als eigener Eintrag mit Hinweis „im Arbeitsblock“. Wird der Arbeitsblock gelöscht, verschwindet seine Pause mit; beim Bearbeiten der Pause öffnet sich die gemeinsame Maske. Pausen über die Stempeluhr bleiben eigenständige Einträge.
 - **Weiterarbeiten** beendet die Pause und startet einen neuen Arbeitsblock.
 - **Ausstempeln** beendet den laufenden Eintrag – auch während einer Pause.
 - Es kann immer nur ein Eintrag gleichzeitig laufen. Ein Eintrag gehört zu dem Tag, an dem er begonnen hat (ein Einsatz über Mitternacht wird dem Starttag zugerechnet).
@@ -205,8 +206,8 @@ npm run dev
 
 ### Einträge, Projekte und Daten
 
-- **Manuelles Nachtragen:** Arbeitszeit oder Pause mit Datum, Beginn, Ende, Projekt und Notiz. Endet die Uhrzeit vor dem Beginn, wird der Eintrag als „endet am Folgetag“ interpretiert. Einträge in der Zukunft, mit identischem Beginn/Ende, länger als 24 Stunden oder mit Überschneidung zu anderen Einträgen werden abgelehnt.
-- **Bearbeiten:** Bei abgeschlossenen Einträgen lassen sich Art, Datum, Zeiten, Projekt und Notiz ändern; laufende Einträge können in Beginn, Projekt und Notiz angepasst werden. Der laufende Eintrag bleibt dabei aktiv.
+- **Manuelles Nachtragen:** Arbeitszeit mit optionaler Pause in einer Maske oder eine eigenständige Pause – mit Datum, Beginn, Ende, Projekt und Notiz. Endet die Uhrzeit vor dem Beginn, wird der Eintrag als „endet am Folgetag“ interpretiert. Einträge in der Zukunft, mit identischem Beginn/Ende, länger als 24 Stunden, Pausen außerhalb der Arbeitszeit oder mit Überschneidung zu anderen Einträgen werden abgelehnt.
+- **Bearbeiten:** Bei abgeschlossenen Arbeitsblöcken lassen sich Datum, Arbeitszeiten, optionale Pause, Projekt und Notiz gemeinsam in einer Maske ändern; eigenständige Pausen werden in der Pausen-Maske bearbeitet. Laufende Einträge können in Beginn, Projekt und Notiz angepasst werden und bleiben dabei aktiv.
 - **Projekte:** Neue Projekte legst du selbst an (Name erforderlich, Kunde, Farbe, Stundensatz und Stundenbudget optional). Es gibt keine vorgefertigten Projekte. Archivierte Projekte verschwinden aus der Auswahl für neue Stempelvorgänge, ihre Zeiten bleiben aber erhalten. Ein laufendes Projekt kann nicht archiviert werden; Löschen ist nur ohne Zeiten möglich.
 - **Zurücksetzen:** „Alle Daten löschen“ entfernt Zeiten, Projekte, Abwesenheiten und Urlaubsanträge aus dem Browser, zieht offene Urlaubsanträge zurück und setzt den Erfassungsbeginn auf null. Profil, E-Mail-Adressen, Wochenplan und Design bleiben erhalten.
 - **Import/Export:** Backups enthalten Einstellungen, Projekte, Einträge, Abwesenheiten und Urlaubsanträge als JSON. Beim Import werden Struktur, Typen, Datumsangaben und projektbezogene Verweise geprüft und normalisiert; ältere Backups ohne Erfassungsbeginn oder Urlaubsanträge werden automatisch auf das aktuelle Schema gehoben.

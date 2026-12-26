@@ -14,6 +14,7 @@ import type {
   AppState,
   EntryDraft,
   EntryType,
+  PauseInterval,
   Project,
   ProjectInput,
   Result,
@@ -30,6 +31,7 @@ import { earliestEntryDate, getActiveEntry, sortEntriesDesc } from '../lib/time'
 import {
   validateAbsenceInput,
   validateEntryDraft,
+  validatePauseInterval,
   validateProjectInput,
   validateVacationRequest,
 } from '../lib/validation';
@@ -60,6 +62,8 @@ interface AppContextValue {
   updateActiveProject: (projectId: string | null) => Result;
   addEntry: (draft: EntryDraft) => Result<TimeEntry>;
   updateEntry: (id: string, draft: EntryDraft) => Result<TimeEntry>;
+  addWorkEntry: (draft: EntryDraft, pause: PauseInterval | null) => Result<TimeEntry>;
+  updateWorkEntry: (id: string, draft: EntryDraft, pause: PauseInterval | null) => Result<TimeEntry>;
   deleteEntry: (id: string) => void;
   addProject: (input: ProjectInput) => Result<Project>;
   updateProject: (id: string, input: ProjectInput) => Result<Project>;
@@ -96,6 +100,7 @@ function createEntry(
   projectId: string | null,
   note: string,
   nowIso: string,
+  linkedWorkId: string | null = null,
 ): TimeEntry {
   return {
     id: newId(),
@@ -104,6 +109,7 @@ function createEntry(
     end: end ? end.toISOString() : null,
     projectId: type === 'work' ? projectId : null,
     note: note.trim(),
+    linkedWorkId: type === 'break' ? linkedWorkId : null,
     createdAt: nowIso,
     updatedAt: nowIso,
   };
@@ -240,6 +246,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const activeNow = getActiveEntry(current.entries);
       if (!activeNow) return current;
       const closed: TimeEntry = { ...activeNow, end: nowIso, updatedAt: nowIso };
+      // Eine Pause über die Stempeluhr ist ein eigenständiger Eintrag zwischen
+      // zwei Arbeitsblöcken. Verknüpft werden nur Pausen, die in derselben
+      // Maske innerhalb eines Arbeitsblocks erfasst wurden.
       const pause = createEntry('break', now, null, null, '', nowIso);
       return withEntries(
         current,
@@ -383,9 +392,103 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
+  const addWorkEntry = useCallback(
+    (draft: EntryDraft, pause: PauseInterval | null): Result<TimeEntry> => {
+      const prev = stateRef.current;
+      if (draft.type !== 'work') return { ok: false, error: 'Ungültiger Eintragstyp.' };
+      const nowMs = Date.now();
+      const workError = validateEntryDraft(prev, draft, nowMs);
+      if (workError) return { ok: false, error: workError };
+      const pauseError = validatePauseInterval(prev, draft, pause, nowMs);
+      if (pauseError) return { ok: false, error: pauseError };
+
+      const nowIso = new Date(nowMs).toISOString();
+      const work = createEntry('work', draft.start, draft.end, draft.projectId, draft.note, nowIso);
+      const pauseEntry = pause
+        ? createEntry('break', pause.start, pause.end, null, '', nowIso, work.id)
+        : null;
+      commit((current) =>
+        withEntries(current, [...current.entries, work, ...(pauseEntry ? [pauseEntry] : [])]),
+      );
+      return { ok: true, data: work };
+    },
+    [commit],
+  );
+
+  const updateWorkEntry = useCallback(
+    (id: string, draft: EntryDraft, pause: PauseInterval | null): Result<TimeEntry> => {
+      const prev = stateRef.current;
+      const existing = prev.entries.find((entry) => entry.id === id);
+      if (!existing || existing.type !== 'work') {
+        return { ok: false, error: 'Der Arbeitseintrag wurde nicht gefunden.' };
+      }
+      if (existing.end !== null && draft.end === null) {
+        return { ok: false, error: 'Bitte gib ein Ende an.' };
+      }
+      if (existing.end === null && pause) {
+        return { ok: false, error: 'Bei einem laufenden Eintrag kann keine Pause angegeben werden.' };
+      }
+      // Nur abgeschlossene, verknüpfte Pausen werden gemeinsam mit dem Arbeitsblock bearbeitet.
+      const linkedBreak =
+        prev.entries.find(
+          (entry) => entry.type === 'break' && entry.linkedWorkId === id && entry.end !== null,
+        ) ?? null;
+      const ignoreIds = [id, linkedBreak?.id].filter((value): value is string => Boolean(value));
+      const effectiveDraft: EntryDraft = existing.end === null ? { ...draft, end: null } : draft;
+      const nowMs = Date.now();
+      const workError = validateEntryDraft(prev, effectiveDraft, nowMs, ignoreIds);
+      if (workError) return { ok: false, error: workError };
+      const pauseError = pause
+        ? validatePauseInterval(prev, effectiveDraft, pause, nowMs, ignoreIds)
+        : null;
+      if (pauseError) return { ok: false, error: pauseError };
+
+      const nowIso = new Date(nowMs).toISOString();
+      const updated: TimeEntry = {
+        ...existing,
+        type: 'work',
+        start: effectiveDraft.start.toISOString(),
+        end: existing.end === null ? null : effectiveDraft.end?.toISOString() ?? existing.end,
+        projectId: effectiveDraft.projectId,
+        note: effectiveDraft.note.trim(),
+        linkedWorkId: null,
+        updatedAt: nowIso,
+      };
+      commit((current) => {
+        const rest = current.entries.filter((entry) => entry.id !== id && entry.id !== linkedBreak?.id);
+        const result: TimeEntry[] = [...rest, updated];
+        if (existing.end !== null && pause) {
+          const base = linkedBreak ?? createEntry('break', pause.start, pause.end, null, '', nowIso, id);
+          result.push({
+            ...base,
+            type: 'break',
+            start: pause.start.toISOString(),
+            end: pause.end.toISOString(),
+            projectId: null,
+            linkedWorkId: id,
+            updatedAt: nowIso,
+          });
+        }
+        return withEntries(current, result);
+      });
+      return { ok: true, data: updated };
+    },
+    [commit],
+  );
+
   const deleteEntry = useCallback(
     (id: string) => {
-      commit((current) => withEntries(current, current.entries.filter((entry) => entry.id !== id)));
+      commit((current) => {
+        const target = current.entries.find((entry) => entry.id === id);
+        if (!target) return current;
+        const remaining = current.entries.filter((entry) => {
+          if (entry.id === id) return false;
+          // Wird ein Arbeitsblock gelöscht, verschwindet seine verknüpfte Pause mit.
+          if (target.type === 'work' && entry.linkedWorkId === id) return false;
+          return true;
+        });
+        return withEntries(current, remaining);
+      });
     },
     [commit],
   );
@@ -762,6 +865,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateActiveProject,
       addEntry,
       updateEntry,
+      addWorkEntry,
+      updateWorkEntry,
       deleteEntry,
       addProject,
       updateProject,
@@ -787,6 +892,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateActiveProject,
       addEntry,
       updateEntry,
+      addWorkEntry,
+      updateWorkEntry,
       deleteEntry,
       addProject,
       updateProject,

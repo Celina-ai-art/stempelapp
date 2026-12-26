@@ -3,9 +3,9 @@ import { addDays, format } from 'date-fns';
 import { AlertCircle, Briefcase, Clock, Coffee, MoonStar } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
-import { formatDurationWords } from '../lib/format';
+import { dateKeyToDate, formatDurationWords } from '../lib/format';
 import { combineDateAndTime, rawEntrySeconds, toDateKey } from '../lib/time';
-import type { EntryDraft, EntryType, TimeEntry } from '../types';
+import type { EntryDraft, EntryType, PauseInterval, TimeEntry } from '../types';
 import { Modal } from './Modal';
 
 interface EntryModalProps {
@@ -17,14 +17,20 @@ interface EntryModalProps {
   onSaved?: () => void;
 }
 
+type Mode = 'work' | 'pause';
+
 interface FormState {
-  type: EntryType;
   date: string;
   startTime: string;
   endTime: string;
   projectId: string;
   note: string;
+  pauseEnabled: boolean;
+  pauseStart: string;
+  pauseEnd: string;
 }
+
+const PAUSE_PRESETS = [15, 30, 45, 60];
 
 function defaultFormState(projectId: string): FormState {
   const now = new Date();
@@ -42,18 +48,51 @@ function defaultFormState(projectId: string): FormState {
     startTime = format(start, 'HH:mm');
     endTime = format(end, 'HH:mm');
   }
-  return { type: 'work', date, startTime, endTime, projectId, note: '' };
+  return {
+    date,
+    startTime,
+    endTime,
+    projectId,
+    note: '',
+    pauseEnabled: false,
+    pauseStart: '',
+    pauseEnd: '',
+  };
+}
+
+/** Findet ein Pausenintervall innerhalb des Arbeitsblocks (auch über Mitternacht). */
+function buildPauseInterval(
+  dateKey: string,
+  workStart: Date | null,
+  workEnd: Date | null,
+  pauseStartTime: string,
+  pauseEndTime: string,
+): PauseInterval | null {
+  if (!workStart || !workEnd || !pauseStartTime || !pauseEndTime) return null;
+  if (pauseStartTime === pauseEndTime) return null;
+  const baseDate = dateKeyToDate(dateKey);
+  for (const offset of [0, 1]) {
+    const baseKey = toDateKey(addDays(baseDate, offset));
+    const start = combineDateAndTime(baseKey, pauseStartTime);
+    let end = combineDateAndTime(baseKey, pauseEndTime);
+    if (end <= start) end = addDays(end, 1);
+    if (start >= workStart && end <= workEnd) return { start, end };
+  }
+  return null;
 }
 
 export function EntryModal({ open, onClose, entry, defaultDate, defaultProjectId, onSaved }: EntryModalProps) {
-  const { state, addEntry, updateEntry } = useApp();
+  const { state, addEntry, updateEntry, addWorkEntry, updateWorkEntry } = useApp();
   const { toast } = useToast();
   const formId = useId();
+  const [mode, setMode] = useState<Mode>('work');
   const [form, setForm] = useState<FormState>(() => defaultFormState(''));
   const [error, setError] = useState<string | null>(null);
 
   const isEditing = Boolean(entry);
   const isRunning = Boolean(entry && entry.end === null);
+  const editingWork = entry?.type === 'work';
+  const pauseEditable = mode === 'work' && !isRunning;
 
   const selectableProjects = useMemo(() => {
     const active = state.projects.filter((project) => !project.archived);
@@ -69,23 +108,34 @@ export function EntryModal({ open, onClose, entry, defaultDate, defaultProjectId
     setError(null);
     if (entry) {
       const start = new Date(entry.start);
+      const linked =
+        entry.type === 'work'
+          ? state.entries.find(
+              (item) => item.type === 'break' && item.linkedWorkId === entry.id && item.end !== null,
+            )
+          : null;
+      setMode(entry.type === 'work' ? 'work' : 'pause');
       setForm({
-        type: entry.type,
         date: toDateKey(start),
         startTime: format(start, 'HH:mm'),
         endTime: entry.end ? format(new Date(entry.end), 'HH:mm') : '',
         projectId: entry.projectId ?? '',
         note: entry.note,
+        pauseEnabled: Boolean(linked),
+        pauseStart: linked ? format(new Date(linked.start), 'HH:mm') : '',
+        pauseEnd: linked?.end ? format(new Date(linked.end), 'HH:mm') : '',
       });
       return;
     }
-    const preferred = defaultProjectId && state.projects.some((p) => p.id === defaultProjectId && !p.archived)
-      ? defaultProjectId
-      : state.projects.find((project) => !project.archived)?.id ?? '';
+    const preferred =
+      defaultProjectId && state.projects.some((project) => project.id === defaultProjectId && !project.archived)
+        ? defaultProjectId
+        : state.projects.find((project) => !project.archived)?.id ?? '';
     const defaults = defaultFormState(preferred);
     if (defaultDate) defaults.date = defaultDate;
+    setMode('work');
     setForm(defaults);
-  }, [open, entry, defaultDate, defaultProjectId, state.projects]);
+  }, [open, entry, defaultDate, defaultProjectId, state.projects, state.entries]);
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -96,18 +146,20 @@ export function EntryModal({ open, onClose, entry, defaultDate, defaultProjectId
     const validDate = /^\d{4}-\d{2}-\d{2}$/.test(form.date);
     const validStart = /^\d{2}:\d{2}$/.test(form.startTime);
     const validEnd = /^\d{2}:\d{2}$/.test(form.endTime);
-    if (!validDate || !validStart) return { start: null, end: null, nextDay: false, durationSeconds: 0, equal: false };
+    if (!validDate || !validStart) {
+      return { start: null, end: null, nextDay: false, grossSeconds: 0, equal: false };
+    }
     const start = combineDateAndTime(form.date, form.startTime);
     if (isRunning) {
       return {
         start,
         end: null,
         nextDay: false,
-        durationSeconds: Math.max(0, rawEntrySeconds(entry as TimeEntry, Date.now())),
+        grossSeconds: Math.max(0, rawEntrySeconds(entry as TimeEntry, Date.now())),
         equal: false,
       };
     }
-    if (!validEnd) return { start, end: null, nextDay: false, durationSeconds: 0, equal: false };
+    if (!validEnd) return { start, end: null, nextDay: false, grossSeconds: 0, equal: false };
     const equal = form.startTime === form.endTime;
     const nextDay = form.endTime < form.startTime;
     const end = nextDay
@@ -117,10 +169,78 @@ export function EntryModal({ open, onClose, entry, defaultDate, defaultProjectId
       start,
       end,
       nextDay,
-      durationSeconds: Math.max(0, (end.getTime() - start.getTime()) / 1000),
+      grossSeconds: Math.max(0, (end.getTime() - start.getTime()) / 1000),
       equal,
     };
   }, [form.date, form.startTime, form.endTime, isRunning, entry]);
+
+  const pauseData = useMemo(() => {
+    if (!pauseEditable || !form.pauseEnabled) {
+      return { interval: null as PauseInterval | null, seconds: 0, problem: null as string | null };
+    }
+    if (!dates.start || !dates.end) {
+      return { interval: null, seconds: 0, problem: 'Bitte gib zuerst gültige Arbeitszeiten an.' };
+    }
+    if (!form.pauseStart || !form.pauseEnd) {
+      return { interval: null, seconds: 0, problem: 'Bitte Pause von und bis angeben.' };
+    }
+    if (form.pauseStart === form.pauseEnd) {
+      return { interval: null, seconds: 0, problem: 'Das Pausenende muss nach dem Pausenbeginn liegen.' };
+    }
+    const interval = buildPauseInterval(form.date, dates.start, dates.end, form.pauseStart, form.pauseEnd);
+    if (!interval) {
+      return { interval: null, seconds: 0, problem: 'Die Pause muss innerhalb der Arbeitszeit liegen.' };
+    }
+    const seconds = Math.max(0, Math.round((interval.end.getTime() - interval.start.getTime()) / 1000));
+    if (seconds >= dates.grossSeconds) {
+      return { interval: null, seconds: 0, problem: 'Die Pause muss kürzer als die Arbeitszeit sein.' };
+    }
+    return { interval, seconds, problem: null };
+  }, [pauseEditable, form.pauseEnabled, form.pauseStart, form.pauseEnd, form.date, dates]);
+
+  const netSeconds = Math.max(0, dates.grossSeconds - (form.pauseEnabled && pauseEditable ? pauseData.seconds : 0));
+  const pauseValid = !form.pauseEnabled || !pauseEditable || (pauseData.problem === null && pauseData.interval !== null);
+
+  const autoPlacePause = (minutes: number): PauseInterval | null => {
+    if (!dates.start || !dates.end || dates.equal) return null;
+    const grossMs = dates.end.getTime() - dates.start.getTime();
+    if (grossMs <= (minutes + 5) * 60 * 1000) return null;
+    const midMs = dates.start.getTime() + grossMs / 2 - (minutes * 60 * 1000) / 2;
+    const rounded = Math.round(midMs / (5 * 60 * 1000)) * (5 * 60 * 1000);
+    const latestStart = dates.end.getTime() - minutes * 60 * 1000;
+    const startMs = Math.min(Math.max(rounded, dates.start.getTime()), latestStart);
+    return { start: new Date(startMs), end: new Date(startMs + minutes * 60 * 1000) };
+  };
+
+  const handleTogglePause = (enabled: boolean) => {
+    setForm((current) => {
+      const next = { ...current, pauseEnabled: enabled };
+      if (enabled && (!current.pauseStart || !current.pauseEnd)) {
+        const placed = autoPlacePause(30);
+        if (placed) {
+          next.pauseStart = format(placed.start, 'HH:mm');
+          next.pauseEnd = format(placed.end, 'HH:mm');
+        }
+      }
+      return next;
+    });
+    setError(null);
+  };
+
+  const applyPreset = (minutes: number) => {
+    const placed = autoPlacePause(minutes);
+    if (!placed) {
+      setError('Die Arbeitszeit ist zu kurz für diese Pause – bitte verlängere den Arbeitsblock oder wähle eine kürzere Pause.');
+      return;
+    }
+    setForm((current) => ({
+      ...current,
+      pauseEnabled: true,
+      pauseStart: format(placed.start, 'HH:mm'),
+      pauseEnd: format(placed.end, 'HH:mm'),
+    }));
+    setError(null);
+  };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -143,13 +263,43 @@ export function EntryModal({ open, onClose, entry, defaultDate, defaultProjectId
       return;
     }
 
+    if (mode === 'work' && !isRunning && form.pauseEnabled) {
+      if (!form.pauseStart || !form.pauseEnd) {
+        setError('Bitte gib Pause von und bis an – oder deaktiviere die Pause.');
+        return;
+      }
+      if (pauseData.problem || !pauseData.interval) {
+        setError(pauseData.problem || 'Bitte prüfe die Pausenangaben.');
+        return;
+      }
+    }
+
     const draft: EntryDraft = {
-      type: form.type,
+      type: mode as EntryType,
       start: dates.start,
       end: isRunning ? null : dates.end,
-      projectId: form.type === 'work' && form.projectId ? form.projectId : null,
+      projectId: mode === 'work' && form.projectId ? form.projectId : null,
       note: form.note,
     };
+    const pause = mode === 'work' && !isRunning && form.pauseEnabled ? pauseData.interval : null;
+
+    if (mode === 'work') {
+      const result = entry ? updateWorkEntry(entry.id, draft, pause) : addWorkEntry(draft, pause);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      onClose();
+      if (entry) {
+        toast('Eintrag aktualisiert.');
+      } else if (pause) {
+        toast('Arbeitszeit und Pause nachgetragen.');
+      } else {
+        toast('Arbeitszeit nachgetragen.');
+      }
+      onSaved?.();
+      return;
+    }
 
     const result = entry ? updateEntry(entry.id, draft) : addEntry(draft);
     if (!result.ok) {
@@ -157,116 +307,233 @@ export function EntryModal({ open, onClose, entry, defaultDate, defaultProjectId
       return;
     }
     onClose();
-    if (entry) {
-      toast('Eintrag aktualisiert.');
-    } else if (form.type === 'break') {
-      toast('Pause nachgetragen.');
-    } else {
-      toast('Arbeitszeit nachgetragen.');
-    }
+    toast(entry ? 'Eintrag aktualisiert.' : 'Pause nachgetragen.');
     onSaved?.();
   };
 
   const today = toDateKey(new Date());
+  const title = isEditing
+    ? editingWork
+      ? isRunning
+        ? 'Laufenden Eintrag bearbeiten'
+        : 'Arbeitszeit & Pause bearbeiten'
+      : isRunning
+        ? 'Laufende Pause bearbeiten'
+        : 'Pause bearbeiten'
+    : mode === 'work'
+      ? 'Arbeitszeit & Pause nachtragen'
+      : 'Pause nachtragen';
+  const subtitle = isEditing
+    ? editingWork
+      ? isRunning
+        ? 'Beginn, Projekt oder Notiz anpassen – die Uhr läuft weiter.'
+        : 'Arbeitsblock und optionale Pause gemeinsam in einer Maske anpassen.'
+      : 'Pausenzeit, Datum oder Notiz anpassen.'
+    : mode === 'work'
+      ? 'Arbeitsblock und Pause gemeinsam erfassen – die Netto-Arbeitszeit wird automatisch berechnet.'
+      : 'Nur eine Pause erfassen – zum Beispiel als Nachtrag für einen bestehenden Arbeitstag.';
+  const submitLabel = isEditing
+    ? 'Änderungen speichern'
+    : mode === 'work'
+      ? 'Arbeitszeit speichern'
+      : 'Pause speichern';
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={isEditing ? (isRunning ? 'Laufenden Eintrag bearbeiten' : 'Eintrag bearbeiten') : 'Zeit nachtragen'}
-      subtitle={
-        isEditing
-          ? 'Passe Zeiten, Projekt oder Notiz an.'
-          : 'Arbeitszeit oder Pause manuell erfassen – alles wird sofort berechnet.'
-      }
-      icon={<Clock size={20} />}
+      title={title}
+      subtitle={subtitle}
+      icon={mode === 'work' ? <Clock size={20} /> : <Coffee size={20} />}
       size="md"
     >
       <form id={formId} className="form" onSubmit={handleSubmit} noValidate>
-        <div className="form-field">
-          <span className="form-label">Art des Eintrags</span>
-          <div className="segmented" role="radiogroup" aria-label="Art des Eintrags">
-            <button
-              type="button"
-              role="radio"
-              aria-checked={form.type === 'work'}
-              className={`segmented__btn ${form.type === 'work' ? 'is-active' : ''}`}
-              onClick={() => update('type', 'work')}
-              disabled={isRunning}
-            >
-              <Briefcase size={16} aria-hidden="true" /> Arbeit
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={form.type === 'break'}
-              className={`segmented__btn ${form.type === 'break' ? 'is-active' : ''}`}
-              onClick={() => update('type', 'break')}
-              disabled={isRunning}
-            >
-              <Coffee size={16} aria-hidden="true" /> Pause
-            </button>
+        {!isEditing && (
+          <div className="form-field">
+            <span className="form-label">Was möchtest du nachtragen?</span>
+            <div className="segmented" role="radiogroup" aria-label="Eintragsart">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={mode === 'work'}
+                className={`segmented__btn ${mode === 'work' ? 'is-active' : ''}`}
+                onClick={() => {
+                  setMode('work');
+                  setError(null);
+                }}
+              >
+                <Briefcase size={16} aria-hidden="true" /> Arbeitszeit
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={mode === 'pause'}
+                className={`segmented__btn ${mode === 'pause' ? 'is-active' : ''}`}
+                onClick={() => {
+                  setMode('pause');
+                  setError(null);
+                }}
+              >
+                <Coffee size={16} aria-hidden="true" /> Nur Pause
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
-        <div className="form-grid form-grid--entry">
-          <div className="form-field">
-            <label className="form-label" htmlFor={`${formId}-date`}>
-              Datum
-            </label>
-            <input
-              id={`${formId}-date`}
-              type="date"
-              className="input"
-              value={form.date}
-              max={today}
-              onChange={(event) => update('date', event.target.value)}
-              required
-              data-autofocus={isRunning ? undefined : true}
-            />
+        <div className={`entry-block ${mode === 'pause' ? 'entry-block--pause' : ''}`}>
+          <div className="entry-block__head">
+            <span className="entry-block__title">
+              {mode === 'work' ? <Briefcase size={16} aria-hidden="true" /> : <Coffee size={16} aria-hidden="true" />}
+              {mode === 'work' ? (isRunning ? 'Laufende Arbeitszeit' : 'Arbeitszeit') : isRunning ? 'Laufende Pause' : 'Pause'}
+            </span>
+            <span className="entry-block__hint">{mode === 'work' ? 'von – bis' : 'Zeitraum'}</span>
           </div>
-          <div className="form-field">
-            <label className="form-label" htmlFor={`${formId}-start`}>
-              Beginn
-            </label>
-            <input
-              id={`${formId}-start`}
-              type="time"
-              className="input"
-              value={form.startTime}
-              onChange={(event) => update('startTime', event.target.value)}
-              required
-            />
-          </div>
-          <div className="form-field">
-            <label className="form-label" htmlFor={`${formId}-end`}>
-              Ende
-            </label>
-            {isRunning ? (
-              <div className="input input--static">
-                <span className="status-dot status-dot--live" aria-hidden="true" /> läuft gerade
-              </div>
-            ) : (
+
+          <div className="form-grid form-grid--entry">
+            <div className="form-field">
+              <label className="form-label" htmlFor={`${formId}-date`}>
+                Datum
+              </label>
               <input
-                id={`${formId}-end`}
+                id={`${formId}-date`}
+                type="date"
+                className="input"
+                value={form.date}
+                max={today}
+                onChange={(event) => update('date', event.target.value)}
+                required
+                data-autofocus={isRunning ? undefined : true}
+              />
+            </div>
+            <div className="form-field">
+              <label className="form-label" htmlFor={`${formId}-start`}>
+                Beginn
+              </label>
+              <input
+                id={`${formId}-start`}
                 type="time"
                 className="input"
-                value={form.endTime}
-                onChange={(event) => update('endTime', event.target.value)}
+                value={form.startTime}
+                onChange={(event) => update('startTime', event.target.value)}
                 required
               />
-            )}
+            </div>
+            <div className="form-field">
+              <label className="form-label" htmlFor={`${formId}-end`}>
+                Ende
+              </label>
+              {isRunning ? (
+                <div className="input input--static">
+                  <span className="status-dot status-dot--live" aria-hidden="true" /> läuft gerade
+                </div>
+              ) : (
+                <input
+                  id={`${formId}-end`}
+                  type="time"
+                  className="input"
+                  value={form.endTime}
+                  onChange={(event) => update('endTime', event.target.value)}
+                  required
+                />
+              )}
+            </div>
           </div>
+
+          {dates.nextDay && !dates.equal && !isRunning && (
+            <p className="form-hint form-hint--inline">
+              <MoonStar size={15} aria-hidden="true" />
+              {mode === 'work' ? 'Der Arbeitsblock' : 'Die Pause'} endet am Folgetag, dem{' '}
+              {format(dates.end as Date, 'dd.MM.yyyy')}.
+            </p>
+          )}
         </div>
 
-        {dates.nextDay && !dates.equal && (
-          <p className="form-hint form-hint--inline">
-            <MoonStar size={15} aria-hidden="true" />
-            Der Eintrag endet am Folgetag, dem {format(dates.end as Date, 'dd.MM.yyyy')}.
+        {mode === 'work' && !isRunning && (
+          <div className={`entry-block entry-block--pause ${form.pauseEnabled ? 'is-enabled' : ''}`}>
+            <div className="entry-block__head">
+              <span className="entry-block__title">
+                <Coffee size={16} aria-hidden="true" /> Pause
+              </span>
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={form.pauseEnabled}
+                  onChange={(event) => handleTogglePause(event.target.checked)}
+                />
+                <span className="switch__track" aria-hidden="true">
+                  <span className="switch__thumb" />
+                </span>
+                <span className="switch__label">Pause abziehen</span>
+              </label>
+            </div>
+
+            {form.pauseEnabled ? (
+              <>
+                <div className="form-grid form-grid--two">
+                  <div className="form-field">
+                    <label className="form-label" htmlFor={`${formId}-pause-start`}>
+                      Pause von
+                    </label>
+                    <input
+                      id={`${formId}-pause-start`}
+                      type="time"
+                      className="input"
+                      value={form.pauseStart}
+                      onChange={(event) => update('pauseStart', event.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label className="form-label" htmlFor={`${formId}-pause-end`}>
+                      Pause bis
+                    </label>
+                    <input
+                      id={`${formId}-pause-end`}
+                      type="time"
+                      className="input"
+                      value={form.pauseEnd}
+                      onChange={(event) => update('pauseEnd', event.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="pause-presets" role="group" aria-label="Pausendauer">
+                  <span>Schnellwahl:</span>
+                  {PAUSE_PRESETS.map((minutes) => (
+                    <button
+                      key={minutes}
+                      type="button"
+                      className="pause-chip"
+                      onClick={() => applyPreset(minutes)}
+                      title={`${minutes} Minuten in die Mitte des Arbeitsblocks legen`}
+                    >
+                      {minutes} Min.
+                    </button>
+                  ))}
+                  <span className="pause-presets__hint">wird mittig platziert</span>
+                </div>
+                {pauseData.problem && (
+                  <p className="form-hint form-hint--warn" role="alert">
+                    <AlertCircle size={14} aria-hidden="true" /> {pauseData.problem}
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="entry-block__empty">
+                Keine Pause abgezogen. Aktiviere „Pause abziehen“, um eine Pause innerhalb der Arbeitszeit anzugeben –
+                die Netto-Zeit wird automatisch berechnet.
+              </p>
+            )}
+          </div>
+        )}
+
+        {mode === 'work' && isRunning && (
+          <p className="form-hint">
+            Eine Pause kann ergänzt werden, sobald du diesen laufenden Eintrag beendet hast.
           </p>
         )}
 
-        {form.type === 'work' && (
+        {mode === 'work' && (
           <div className="form-field">
             <label className="form-label" htmlFor={`${formId}-project`}>
               Projekt
@@ -297,28 +564,56 @@ export function EntryModal({ open, onClose, entry, defaultDate, defaultProjectId
             className="input textarea"
             rows={2}
             maxLength={280}
-            placeholder={form.type === 'break' ? 'z. B. Mittagspause' : 'Woran hast du gearbeitet?'}
+            placeholder={mode === 'pause' ? 'z. B. Mittagspause' : 'Woran hast du gearbeitet?'}
             value={form.note}
             onChange={(event) => update('note', event.target.value)}
           />
         </div>
 
-        <div className="entry-preview" aria-live="polite">
-          <div className="entry-preview__left">
-            <span className="entry-preview__icon" aria-hidden="true">
-              {form.type === 'work' ? <Clock size={17} /> : <Coffee size={17} />}
-            </span>
-            <div>
-              <span className="entry-preview__label">
-                {isRunning ? 'Laufender Eintrag' : form.type === 'work' ? 'Arbeitszeit' : 'Pause'}
+        {isRunning ? (
+          <div className="entry-preview" aria-live="polite">
+            <div className="entry-preview__left">
+              <span className="entry-preview__icon" aria-hidden="true">
+                {mode === 'work' ? <Clock size={17} /> : <Coffee size={17} />}
               </span>
-              <strong className="entry-preview__value">
-                {dates.equal ? 'Bitte Ende anpassen' : formatDurationWords(dates.durationSeconds)}
+              <div>
+                <span className="entry-preview__label">{mode === 'work' ? 'Laufende Arbeitszeit' : 'Laufende Pause'}</span>
+                <strong className="entry-preview__value">{formatDurationWords(dates.grossSeconds)}</strong>
+              </div>
+            </div>
+            <span className="badge badge--live">läuft</span>
+          </div>
+        ) : mode === 'work' ? (
+          <div className="time-summary" aria-live="polite">
+            <div>
+              <span>Brutto</span>
+              <strong>{dates.equal ? '–' : formatDurationWords(dates.grossSeconds)}</strong>
+            </div>
+            <div>
+              <span>Pause</span>
+              <strong>
+                {form.pauseEnabled
+                  ? pauseValid
+                    ? formatDurationWords(pauseData.seconds)
+                    : '–'
+                  : '0 Min.'}
+              </strong>
+            </div>
+            <div className="time-summary__net">
+              <span>Netto-Arbeitszeit</span>
+              <strong>
+                {dates.equal || (form.pauseEnabled && !pauseValid) ? '–' : formatDurationWords(netSeconds)}
               </strong>
             </div>
           </div>
-          {isRunning && <span className="badge badge--live">läuft</span>}
-        </div>
+        ) : (
+          <div className="time-summary time-summary--single" aria-live="polite">
+            <div>
+              <span>Pausendauer</span>
+              <strong>{dates.equal ? 'Bitte Ende anpassen' : formatDurationWords(dates.grossSeconds)}</strong>
+            </div>
+          </div>
+        )}
 
         {error && (
           <div className="form-error" role="alert">
@@ -332,7 +627,7 @@ export function EntryModal({ open, onClose, entry, defaultDate, defaultProjectId
             Abbrechen
           </button>
           <button type="submit" className="btn btn--primary">
-            {isEditing ? 'Änderungen speichern' : form.type === 'break' ? 'Pause speichern' : 'Eintrag speichern'}
+            {submitLabel}
           </button>
         </div>
       </form>

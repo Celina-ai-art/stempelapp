@@ -54,6 +54,7 @@ import {
   sortEntriesDesc,
   toDateKey,
   todayKey,
+  workEntrySeconds,
   workingDaysBetween,
 } from '../lib/time';
 import type { TimeEntry } from '../types';
@@ -654,13 +655,26 @@ export function HomeScreen() {
                     : dayKey === toDateKey(addDays(today, -1))
                       ? 'Gestern'
                       : format(new Date(entry.start), 'EEE, d. MMM', { locale: de });
-                const duration = entrySeconds(entry, nowMs, state.settings.roundingMinutes);
+                const duration =
+                  entry.type === 'break'
+                    ? entrySeconds(entry, nowMs, state.settings.roundingMinutes)
+                    : workEntrySeconds(entry, state.entries, nowMs, state.settings.roundingMinutes);
                 return (
                   <button
                     key={entry.id}
                     type="button"
                     className="recent-row"
                     onClick={() => {
+                      if (entry.type === 'break' && entry.linkedWorkId && entry.end !== null) {
+                        const parentWork = state.entries.find(
+                          (item) => item.id === entry.linkedWorkId && item.type === 'work',
+                        );
+                        if (parentWork) {
+                          setEditEntry(parentWork);
+                          setEntryModalOpen(true);
+                          return;
+                        }
+                      }
                       setEditEntry(entry);
                       setEntryModalOpen(true);
                     }}

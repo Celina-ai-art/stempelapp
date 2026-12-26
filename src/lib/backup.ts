@@ -95,7 +95,7 @@ function normalizeEntry(value: unknown, index: number, projectIds: Set<string>):
   const projectId =
     typeof value.projectId === 'string' && projectIds.has(value.projectId) ? value.projectId : null;
 
-  return {
+  const normalized: TimeEntry = {
     id: typeof value.id === 'string' && value.id ? value.id : `imported-entry-${index}`,
     type: value.type,
     start: start.toISOString(),
@@ -105,6 +105,10 @@ function normalizeEntry(value: unknown, index: number, projectIds: Set<string>):
     createdAt: typeof value.createdAt === 'string' ? value.createdAt : start.toISOString(),
     updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : start.toISOString(),
   };
+  if (value.type === 'break' && typeof value.linkedWorkId === 'string' && value.linkedWorkId) {
+    normalized.linkedWorkId = value.linkedWorkId;
+  }
+  return normalized;
 }
 
 function normalizeAbsence(value: unknown, index: number): Absence {

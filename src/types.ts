@@ -50,8 +50,15 @@ export interface TimeEntry {
   end: string | null;
   projectId: string | null;
   note: string;
+  /** Bei Pausen: ID des Arbeitsblocks, zu dem die Pause gehört (gleiche Maske). */
+  linkedWorkId?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PauseInterval {
+  start: Date;
+  end: Date;
 }
 
 export interface Absence {

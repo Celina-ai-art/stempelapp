@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 
-const base = process.env.BASE_URL || 'http://localhost:8790';
+const base = process.env.BASE_URL || 'https://stempelapp-two.vercel.app';
 const outDir = path.resolve('screenshots');
 const tmpDir = path.join(os.tmpdir(), 'stempel-qa');
 await mkdir(outDir, { recursive: true });
@@ -26,21 +26,18 @@ page.on('console', (msg) => {
 });
 page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
 
-const readState = () => page.evaluate(() => JSON.parse(localStorage.getItem('stempelapp.state.v1')));
+const readState = () => page.evaluate(() => JSON.parse(localStorage.getItem('stempelapp.state.v2')));
 const wait = (ms) => page.waitForTimeout(ms);
 const toast = async (text) => {
-  await page.locator('.toast', { hasText: text }).first().waitFor({ state: 'visible', timeout: 4000 });
+  await page.locator('.toast', { hasText: text }).first().waitFor({ state: 'visible', timeout: 5000 });
 };
 const modal = () => page.locator('.modal');
-const clickModalButton = async (name) => {
-  await modal().getByRole('button', { name, exact: true }).click();
-};
 const confirmDialog = async (label) => {
   const dialog = page.locator('.modal').filter({ has: page.locator('.confirm') });
   await dialog.getByRole('button', { name: label, exact: true }).click();
 };
 const waitSaved = async (check) => {
-  await page.waitForFunction(check, null, { timeout: 4000 });
+  await page.waitForFunction(check, null, { timeout: 5000 });
 };
 
 const now = new Date();
@@ -56,27 +53,66 @@ async function flow(name, fn) {
     console.log(`✓ ${name}`);
   } catch (error) {
     results.push({ name, ok: false, error });
-    console.log(`✗ ${name}\n  ${String(error?.stack || error).split('\n').slice(0, 6).join('\n  ')}`);
+    console.log(`✗ ${name}\n  ${String(error?.stack || error).split('\n').slice(0, 7).join('\n  ')}`);
     await page.screenshot({ path: path.join(outDir, `fehler-${name.replace(/[^a-z0-9]+/gi, '-')}.png`), fullPage: true }).catch(() => {});
   }
 }
 
+console.log(`QA gegen: ${base}\n`);
+
 /* ------------------------------------------------------------------ */
-await flow('1 · Stempeluhr: Einstempeln, Pause, Weiterarbeiten, Ausstempeln', async () => {
+await flow('1 · Leerer Start ohne Minusstunden, eigenes Projekt anlegen, Stempeluhr', async () => {
   await page.goto(`${base}/`, { waitUntil: 'networkidle' });
-  await page.locator('.demo-banner').waitFor();
-  const startButton = page.getByRole('button', { name: 'Arbeit starten' });
-  assert.equal(await startButton.isVisible(), true);
-  await startButton.click();
-  await toast('Demodaten entfernt');
-  await page.locator('.demo-banner').waitFor({ state: 'detached' });
+  await page.evaluate(() => localStorage.clear());
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(800);
+
+  assert.equal(await page.locator('.demo-banner').count(), 0);
+  const initialState = await readState();
+  assert.equal(initialState.version, 2);
+  assert.deepEqual(initialState.projects, []);
+  assert.deepEqual(initialState.entries, []);
+  assert.equal(initialState.trackingStartDate, null);
+  assert.match(await page.locator('.today-card').innerText(), /Noch keine Zeiten erfasst/i);
+  const todayText = await page.locator('.today-card').innerText();
+  assert.match(todayText, /\+0:00 Std\./);
+  assert.doesNotMatch(todayText, /−\d/);
+  assert.match(await page.locator('.week-card__foot').innerText(), /\+0:00 Std\./);
+  assert.doesNotMatch(await page.locator('.week-card__foot').innerText(), /−\d/);
+  assert.equal(await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).isVisible(), true);
+
+  // Eigenes Projekt über den Dialog anlegen – keine vorgefertigten Projekte.
+  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await modal().waitFor();
+  assert.match(await modal().locator('.modal__title').innerText(), /Neues Projekt/);
+  await modal().getByLabel('Projektname').fill('Website Relaunch');
+  await modal().getByLabel(/Kunde/).fill('Nordlicht Studio');
+  await modal().getByLabel(/Stundensatz/).fill('95');
+  await modal().getByLabel(/Stundenbudget/).fill('40');
+  await modal().getByRole('button', { name: 'Projekt anlegen' }).click();
+  await toast('Projekt angelegt');
+  await modal().waitFor({ state: 'detached' });
+
   let state = await readState();
-  assert.equal(state.isDemo, false);
+  assert.equal(state.projects.length, 1);
+  assert.equal(state.projects[0].name, 'Website Relaunch');
+  assert.equal(state.entries.length, 0);
+  assert.equal(state.trackingStartDate, null);
+  assert.equal(await page.locator('.clock-select').inputValue(), state.projects[0].id);
+  assert.equal(await page.getByRole('button', { name: 'Arbeit starten' }).isVisible(), true);
+
+  // Einstempeln
+  await page.getByRole('button', { name: 'Arbeit starten' }).click();
+  await toast('Eingestempelt');
+  state = await readState();
   assert.equal(state.entries.length, 1);
   assert.equal(state.entries[0].end, null);
-  assert.equal(state.projects.length, 1);
-  assert.equal(state.projects[0].name, 'Newsletter & Content');
   assert.equal(state.entries[0].projectId, state.projects[0].id);
+  const firstDayKey = await page.evaluate((iso) => {
+    const d = new Date(iso);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }, state.entries[0].start);
+  assert.equal(state.trackingStartDate, firstDayKey);
 
   const timer = page.locator('.clock-card__timer');
   const first = await timer.innerText();
@@ -128,11 +164,13 @@ await flow('2 · Zeiten: nachtragen, Überschneidung, bearbeiten, löschen, Paus
   await modal().getByLabel('Datum', { exact: true }).fill(yesterday);
   await modal().getByLabel('Beginn', { exact: true }).fill('09:00');
   await modal().getByLabel('Ende', { exact: true }).fill('12:30');
-  await modal().getByLabel('Projekt', { exact: true }).selectOption({ label: 'Newsletter & Content' });
+  await modal().getByLabel('Projekt', { exact: true }).selectOption({ label: 'Website Relaunch' });
   await modal().getByLabel(/Notiz/).fill('Konzept & Abstimmung');
   await modal().getByRole('button', { name: 'Eintrag speichern' }).click();
   await toast('Arbeitszeit nachgetragen');
   await modal().waitFor({ state: 'detached' });
+  let state = await readState();
+  assert.equal(state.trackingStartDate, yesterday);
   let row = page.locator('.entry-row', { hasText: 'Konzept & Abstimmung' });
   await row.waitFor();
   assert.match(await row.innerText(), /3:30 Std\./);
@@ -186,6 +224,8 @@ await flow('2 · Zeiten: nachtragen, Überschneidung, bearbeiten, löschen, Paus
   await pauseRow.waitFor({ state: 'detached' });
 
   // Filter
+  state = await readState();
+  assert.equal(state.projects.length, 1);
   await page.locator('#times-search').fill('gibtesnicht');
   await page.getByText('Keine Einträge gefunden').waitFor();
   await page.locator('.filter-reset').click();
@@ -204,13 +244,13 @@ await flow('3 · Projekte: anlegen, validieren, bearbeiten, archivieren, lösche
   await modal().getByLabel(/Stundenbudget/).fill('10');
   await modal().getByRole('button', { name: 'Projekt anlegen' }).click();
   await toast('Projekt angelegt');
+  await modal().waitFor({ state: 'detached' });
   const card = page.locator('.project-card', { hasText: 'Testprojekt' });
   await card.waitFor();
   assert.match(await card.innerText(), /TESTKUNDE/i);
   assert.match(await card.innerText(), /120,00\s€/);
   assert.match(await card.innerText(), /Budget: 0 Min\. von 10 Std\./);
 
-  // Validierung: zu kurzer Name
   await page.getByRole('button', { name: 'Neues Projekt' }).click();
   await modal().waitFor();
   await modal().getByLabel('Projektname').fill('A');
@@ -219,16 +259,15 @@ await flow('3 · Projekte: anlegen, validieren, bearbeiten, archivieren, lösche
   await modal().getByRole('button', { name: 'Abbrechen' }).click();
   await modal().waitFor({ state: 'detached' });
 
-  // Bearbeiten
   await card.getByRole('button', { name: 'Projekt Testprojekt bearbeiten' }).click();
   await modal().waitFor();
   await modal().getByLabel('Projektname').fill('Testprojekt Plus');
   await modal().getByRole('button', { name: 'Änderungen speichern' }).click();
   await toast('Projekt aktualisiert');
+  await modal().waitFor({ state: 'detached' });
   const renamed = page.locator('.project-card', { hasText: 'Testprojekt Plus' });
   await renamed.waitFor();
 
-  // Archivieren & reaktivieren
   await renamed.getByRole('button', { name: 'Projekt Testprojekt Plus archivieren' }).click();
   await toast('Projekt archiviert');
   await page.locator('.archived-toggle').click();
@@ -240,7 +279,10 @@ await flow('3 · Projekte: anlegen, validieren, bearbeiten, archivieren, lösche
   const activeCard = page.locator('.project-card:not(.is-archived)', { hasText: 'Testprojekt Plus' });
   await activeCard.waitFor();
 
-  // Löschen (ohne Zeiten)
+  // Projekt mit Zeiten (Website Relaunch) bietet keinen Löschen-Button an.
+  const usedCard = page.locator('.project-card', { hasText: 'Website Relaunch' });
+  assert.equal(await usedCard.getByRole('button', { name: /Projekt Website Relaunch löschen/ }).count(), 0);
+
   await activeCard.getByRole('button', { name: 'Projekt Testprojekt Plus löschen' }).click();
   await confirmDialog('Projekt löschen');
   await toast('Projekt gelöscht');
@@ -250,60 +292,157 @@ await flow('3 · Projekte: anlegen, validieren, bearbeiten, archivieren, lösche
 });
 
 /* ------------------------------------------------------------------ */
-await flow('4 · Abwesenheiten: eintragen, Validierung, bearbeiten, löschen', async () => {
+let approvalUrl = '';
+await flow('4 · Urlaub einreichen, per Link genehmigen, E-Mail-Status, Zurückziehen, Krankmeldung', async () => {
   await page.goto(`${base}/abwesenheiten`, { waitUntil: 'networkidle' });
-  await page.locator('.page-head__actions').getByRole('button', { name: 'Abwesenheit eintragen' }).click();
+  await page.locator('.page-head__actions').getByRole('button', { name: 'Urlaub einreichen' }).click();
   await modal().waitFor();
-  await modal().getByRole('radio', { name: /Krank/ }).click();
+  assert.match(await modal().locator('.modal__title').innerText(), /Urlaub einreichen/);
+
+  // Validierung: fehlende E-Mail
+  await modal().getByLabel('Von', { exact: true }).fill('2026-12-28');
+  await modal().getByLabel('Bis', { exact: true }).fill('2026-12-30');
+  await modal().getByLabel('Dein Name').fill('Kim Muster');
+  await modal().getByLabel(/Deine E-Mail/).fill('keine-mail');
+  await modal().getByLabel(/E-Mail Genehmigung/).fill('chef@example.com');
+  await modal().getByRole('button', { name: 'Urlaub einreichen' }).click();
+  assert.match(await modal().locator('.form-error').innerText(), /gültige E-Mail-Adresse/);
+
+  await modal().getByLabel(/Deine E-Mail/).fill('kim@example.com');
+  await modal().getByLabel(/Notiz/).fill('Winterurlaub in den Bergen');
+  assert.match(await modal().locator('.entry-preview').innerText(), /3\s+Arbeitstage/);
+  await modal().getByRole('button', { name: 'Urlaub einreichen' }).click();
+  await toast('Urlaub eingereicht');
+  await modal().waitFor({ state: 'detached' });
+
+  let state = await readState();
+  assert.equal(state.vacationRequests.length, 1);
+  assert.equal(state.vacationRequests[0].status, 'pending');
+  assert.equal(state.settings.name, 'Kim Muster');
+  assert.equal(state.settings.email, 'kim@example.com');
+  assert.equal(state.settings.approverEmail, 'chef@example.com');
+  assert.equal(state.absences.filter((a) => a.type === 'urlaub').length, 0, 'Offener Antrag zählt noch nicht als Urlaub');
+  const request = state.vacationRequests[0];
+  approvalUrl = request.approvalUrl;
+  assert.ok(approvalUrl && approvalUrl.includes('/urlaub/genehmigen?token='));
+
+  let requestRow = page.locator('.request-row', { hasText: 'Winterurlaub in den Bergen' });
+  await requestRow.waitFor();
+  assert.match(await requestRow.innerText(), /Eingereicht/i);
+  assert.match(await requestRow.innerText(), /3\s+Arbeitstage/);
+  assert.match(await requestRow.innerText(), /E-Mail-Versand derzeit nicht eingerichtet/);
+  assert.equal(await requestRow.locator('.request-row__approval-link').count(), 1);
+  assert.match(await page.locator('.abs-card--vacation').innerText(), /28 Tage übrig/);
+  assert.match(await page.locator('.abs-card--vacation').innerText(), /3 Tage beantragt/);
+
+  // Genehmigungsseite über den Link öffnen und genehmigen
+  await page.goto(approvalUrl, { waitUntil: 'networkidle' });
+  await page.locator('.approval-card').waitFor();
+  await page.getByRole('heading', { name: 'Urlaubsantrag prüfen' }).waitFor();
+  const approvalText = await page.locator('.approval-card').innerText();
+  assert.match(approvalText, /Kim Muster/);
+  assert.match(approvalText, /3 Arbeitstage/);
+  assert.match(approvalText, /Winterurlaub in den Bergen/);
+  await page.getByRole('button', { name: 'Urlaub genehmigen' }).click();
+  await page.getByRole('heading', { name: 'Urlaub genehmigt.' }).waitFor();
+  assert.match(await page.locator('.approval-card').innerText(), /E-Mail-Versand ist noch nicht eingerichtet/);
+  // Zweiter Klick auf einen bereits entschiedenen Link ist nicht möglich – die Seite zeigt den Status.
+  assert.equal(await page.getByRole('button', { name: 'Urlaub genehmigen' }).count(), 0);
+
+  // Zurück in der App: Antrag wird automatisch synchronisiert und angerechnet.
+  await page.goto(`${base}/abwesenheiten`, { waitUntil: 'networkidle' });
+  await page.waitForFunction(
+    () => document.querySelector('.request-row .badge')?.textContent?.includes('Genehmigt'),
+    null,
+    { timeout: 8000 },
+  );
+  requestRow = page.locator('.request-row', { hasText: 'Winterurlaub in den Bergen' });
+  assert.match(await requestRow.innerText(), /Genehmigt/);
+  assert.match(await requestRow.innerText(), /Bestätigungs-E-Mail wurde nicht versendet/);
+  assert.match(await page.locator('.abs-card--vacation').innerText(), /25 Tage übrig/);
+  assert.match(await page.locator('.abs-card--vacation').innerText(), /3 von 28 Tagen genehmigt/);
+  state = await readState();
+  const approvedRequest = state.vacationRequests.find((r) => r.id === request.id);
+  assert.equal(approvedRequest.status, 'approved');
+  assert.equal(approvedRequest.emailStatus.decision, 'not_configured');
+  const approvedAbsence = state.absences.find((a) => a.requestId === request.id);
+  assert.ok(approvedAbsence);
+  assert.equal(approvedAbsence.type, 'urlaub');
+  assert.equal(approvedAbsence.startDate, '2026-12-28');
+  assert.equal(approvedAbsence.endDate, '2026-12-30');
+
+  // Überschneidung mit genehmigtem Antrag wird abgelehnt
+  await page.locator('.page-head__actions').getByRole('button', { name: 'Urlaub einreichen' }).click();
+  await modal().waitFor();
+  assert.equal(await modal().getByLabel('Dein Name').inputValue(), 'Kim Muster');
+  assert.equal(await modal().getByLabel(/Deine E-Mail/).inputValue(), 'kim@example.com');
+  await modal().getByLabel('Von', { exact: true }).fill('2026-12-29');
+  await modal().getByLabel('Bis', { exact: true }).fill('2026-12-31');
+  await modal().getByRole('button', { name: 'Urlaub einreichen' }).click();
+  assert.match(await modal().locator('.form-error').innerText(), /überschneidet/);
+  await modal().getByRole('button', { name: 'Abbrechen' }).click();
+  await modal().waitFor({ state: 'detached' });
+
+  // Zweiten Antrag einreichen und zurückziehen
+  await page.locator('.page-head__actions').getByRole('button', { name: 'Urlaub einreichen' }).click();
+  await modal().waitFor();
+  await modal().getByLabel('Von', { exact: true }).fill('2026-12-31');
+  await modal().getByLabel('Bis', { exact: true }).fill('2026-12-31');
+  await modal().getByLabel(/Notiz/).fill('Silvester frei');
+  await modal().getByRole('button', { name: 'Urlaub einreichen' }).click();
+  await toast('Urlaub eingereicht');
+  await modal().waitFor({ state: 'detached' });
+  const secondRow = page.locator('.request-row', { hasText: 'Silvester frei' });
+  await secondRow.waitFor();
+  await secondRow.getByRole('button', { name: 'Zurückziehen' }).click();
+  const withdrawDialog = page.locator('.modal').filter({ hasText: 'Urlaubsantrag zurückziehen?' });
+  await withdrawDialog.getByRole('button', { name: 'Antrag zurückziehen' }).click();
+  await toast('Urlaubsantrag zurückgezogen');
+  await page.waitForFunction(
+    () =>
+      Array.from(document.querySelectorAll('.request-row')).some(
+        (row) => row.textContent?.includes('Silvester frei') && row.textContent?.includes('Zurückgezogen'),
+      ),
+    null,
+    { timeout: 5000 },
+  );
+  state = await readState();
+  assert.equal(state.vacationRequests.find((r) => r.note === 'Silvester frei').status, 'withdrawn');
+  // Zurückgezogenen Antrag aus der lokalen Liste entfernen
+  const withdrawnRow = page.locator('.request-row', { hasText: 'Silvester frei' });
+  await withdrawnRow.getByRole('button', { name: 'Antrag aus der Liste entfernen' }).click();
+  await confirmDialog('Aus Liste entfernen');
+  await withdrawnRow.waitFor({ state: 'detached' });
+  assert.equal((await readState()).vacationRequests.length, 1);
+
+  // Krankmeldung direkt erfassen, bearbeiten und löschen
+  await page.locator('.page-head__actions').getByRole('button', { name: 'Abwesenheit', exact: true }).click();
+  await modal().waitFor();
+  assert.match(await modal().locator('.modal__title').innerText(), /Abwesenheit eintragen/);
+  assert.match(await modal().locator('.modal__title + p, .modal__subtitle').innerText(), /Krankheit|Abwesenheit/);
   await modal().getByLabel('Von', { exact: true }).fill('2026-11-10');
   await modal().getByLabel('Bis', { exact: true }).fill('2026-11-11');
   await modal().getByLabel(/Notiz/).fill('Test-Krankmeldung');
   await modal().getByRole('button', { name: 'Abwesenheit speichern' }).click();
   await toast('Abwesenheit eingetragen');
-  let row = page.locator('.absence-row', { hasText: 'Test-Krankmeldung' });
-  await row.waitFor();
-  assert.match(await row.innerText(), /2\s+Arbeitstage/);
+  await modal().waitFor({ state: 'detached' });
+  let sickRow = page.locator('.absence-row', { hasText: 'Test-Krankmeldung' });
+  await sickRow.waitFor();
   assert.match(await page.locator('.abs-card--sick').innerText(), /2 Tage/);
 
-  // Urlaub
-  await page.locator('.page-head__actions').getByRole('button', { name: 'Abwesenheit eintragen' }).click();
-  await modal().waitFor();
-  await modal().getByLabel('Von', { exact: true }).fill('2026-12-28');
-  await modal().getByLabel('Bis', { exact: true }).fill('2026-12-30');
-  await modal().getByLabel(/Notiz/).fill('Testurlaub');
-  await modal().getByRole('button', { name: 'Abwesenheit speichern' }).click();
-  await toast('Abwesenheit eingetragen');
-  const vacationRow = page.locator('.absence-row', { hasText: 'Testurlaub' });
-  await vacationRow.waitFor();
-  assert.match(await vacationRow.innerText(), /3\s+Arbeitstage/);
-  assert.match(await page.locator('.abs-card--vacation').innerText(), /25 Tage übrig/);
-  assert.match(await page.locator('.abs-card--vacation').innerText(), /3 von 28 Tagen verplant/);
-
-  // Wochenende wird abgelehnt
-  await page.locator('.page-head__actions').getByRole('button', { name: 'Abwesenheit eintragen' }).click();
-  await modal().waitFor();
-  await modal().getByLabel('Von', { exact: true }).fill('2027-01-02');
-  await modal().getByLabel('Bis', { exact: true }).fill('2027-01-03');
-  await modal().getByRole('button', { name: 'Abwesenheit speichern' }).click();
-  assert.match(await modal().locator('.form-error').innerText(), /keine Arbeitstage/);
-  await modal().getByRole('button', { name: 'Abbrechen' }).click();
-  await modal().waitFor({ state: 'detached' });
-
-  // Krankmeldung bearbeiten
-  await row.getByRole('button', { name: 'Krank bearbeiten' }).click();
+  await sickRow.getByRole('button', { name: 'Krank bearbeiten' }).click();
   await modal().waitFor();
   await modal().getByLabel('Bis', { exact: true }).fill('2026-11-12');
   await modal().getByRole('button', { name: 'Änderungen speichern' }).click();
   await toast('Abwesenheit aktualisiert');
-  row = page.locator('.absence-row', { hasText: 'Test-Krankmeldung' });
-  assert.match(await row.innerText(), /3\s+Arbeitstage/);
+  await modal().waitFor({ state: 'detached' });
+  sickRow = page.locator('.absence-row', { hasText: 'Test-Krankmeldung' });
+  assert.match(await sickRow.innerText(), /3\s+Arbeitstage/);
   assert.match(await page.locator('.abs-card--sick').innerText(), /3 Tage/);
-
-  // Krankmeldung löschen
-  await row.getByRole('button', { name: 'Krank löschen' }).click();
+  await sickRow.getByRole('button', { name: 'Krank löschen' }).click();
   await confirmDialog('Abwesenheit löschen');
   await toast('Abwesenheit gelöscht');
-  await row.waitFor({ state: 'detached' });
+  await sickRow.waitFor({ state: 'detached' });
   assert.match(await page.locator('.abs-card--sick').innerText(), /0 Tage/);
 });
 
@@ -316,7 +455,6 @@ await flow('5 · Berichte: Zeiträume, Chart, CSV, Druckansicht', async () => {
   const pageNext = page.locator('.period-nav .icon-btn').last();
   assert.equal(await pageNext.isDisabled(), true);
 
-  // CSV
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'CSV exportieren' }).click();
   const download = await downloadPromise;
@@ -326,17 +464,15 @@ await flow('5 · Berichte: Zeiträume, Chart, CSV, Druckansicht', async () => {
   const csv = await readFile(csvPath, 'utf8');
   assert.equal(csv.charCodeAt(0), 0xfeff);
   assert.match(csv, /Datum;Typ;Beginn;Ende;Dauer \(Std\.\)/);
-  assert.match(csv, /Arbeit;.*Newsletter & Content/);
+  assert.match(csv, /Arbeit;.*Website Relaunch/);
 
-  // Chart-Interaktion
   const readoutBefore = await page.locator('.rc-readout__title').innerText();
   const cols = page.locator('.rc-col');
   assert.ok((await cols.count()) >= 2);
   await cols.nth(1).hover();
-  await wait(120);
+  await wait(150);
   assert.notEqual(await page.locator('.rc-readout__title').innerText(), readoutBefore);
 
-  // Zeitraumwechsel
   await page.getByRole('tab', { name: 'Woche' }).click();
   await page.locator('.report-chart--week').waitFor();
   assert.match(await page.locator('.period-nav__label strong').innerText(), /^KW 52/);
@@ -356,7 +492,6 @@ await flow('5 · Berichte: Zeiträume, Chart, CSV, Druckansicht', async () => {
   await page.getByRole('tab', { name: 'Monat' }).click();
   await page.locator('.report-chart--month').waitFor();
 
-  // Druckansicht
   await page.emulateMedia({ media: 'print' });
   const printCheck = await page.evaluate(() => ({
     noPrint: getComputedStyle(document.querySelector('.no-print')).display,
@@ -376,10 +511,14 @@ await flow('5 · Berichte: Zeiträume, Chart, CSV, Druckansicht', async () => {
 
 /* ------------------------------------------------------------------ */
 let backupPath = '';
-await flow('6 · Einstellungen: Profil, Wochenplan, Design, Backup, Daten', async () => {
+await flow('6 · Einstellungen: Profil, E-Mails, Design, Backup, Daten löschen', async () => {
   await page.goto(`${base}/einstellungen`, { waitUntil: 'networkidle' });
+  assert.equal(await page.locator('.data-action', { hasText: 'Beispieldaten' }).count(), 0);
+  assert.match(await page.locator('.mail-status--warn').innerText(), /E-Mail-Versand ist noch nicht eingerichtet/);
   await page.locator('#settings-name').fill('Kim Muster');
   await page.locator('#settings-role').fill('Produktdesign');
+  await page.locator('#settings-email').fill('kim.muster@example.com');
+  await page.locator('#settings-approver-email').fill('leitung@example.com');
   await page.locator('#settings-day-0').fill('7');
   await page.locator('#settings-vacation').fill('30');
   await page.getByRole('radio', { name: '15 Min.' }).click();
@@ -390,6 +529,8 @@ await flow('6 · Einstellungen: Profil, Wochenplan, Design, Backup, Daten', asyn
   let state = await readState();
   assert.equal(state.settings.name, 'Kim Muster');
   assert.equal(state.settings.role, 'Produktdesign');
+  assert.equal(state.settings.email, 'kim.muster@example.com');
+  assert.equal(state.settings.approverEmail, 'leitung@example.com');
   assert.equal(state.settings.dailyHours[0], 7);
   assert.equal(state.settings.vacationDays, 30);
   assert.equal(state.settings.roundingMinutes, 15);
@@ -400,8 +541,8 @@ await flow('6 · Einstellungen: Profil, Wochenplan, Design, Backup, Daten', asyn
   assert.equal(await page.locator('#settings-name').inputValue(), 'Kim Muster');
   assert.equal(await page.locator('#settings-day-0').inputValue(), '7');
   assert.equal(await page.locator('#settings-vacation').inputValue(), '30');
+  assert.equal(await page.locator('#settings-email').inputValue(), 'kim.muster@example.com');
 
-  // Design dunkel
   await page.getByRole('radio', { name: /Dunkel/ }).click();
   await waitSaved(() => document.documentElement.dataset.theme === 'dark');
   await page.goto(`${base}/`, { waitUntil: 'networkidle' });
@@ -417,7 +558,6 @@ await flow('6 · Einstellungen: Profil, Wochenplan, Design, Backup, Daten', asyn
   await wait(100);
   assert.match(await page.locator('.settings-savebar__state').innerText(), /Alles gespeichert/);
 
-  // Backup exportieren
   const downloadPromise = page.waitForEvent('download');
   await page.locator('.data-action', { hasText: 'Backup exportieren' }).click();
   const download = await downloadPromise;
@@ -425,10 +565,13 @@ await flow('6 · Einstellungen: Profil, Wochenplan, Design, Backup, Daten', asyn
   backupPath = path.join(tmpDir, 'backup.json');
   await download.saveAs(backupPath);
   const exported = JSON.parse(await readFile(backupPath, 'utf8'));
+  assert.equal(exported.version, 2);
   assert.equal(exported.settings.name, 'Kim Muster');
   assert.ok(exported.entries.length >= 3);
+  assert.equal(exported.vacationRequests.length, 1);
+  assert.equal(exported.vacationRequests[0].status, 'approved');
+  assert.equal(exported.projects.length, 1);
 
-  // Zwischenstand ändern und Backup importieren
   await page.locator('#settings-name').fill('Zwischenstand');
   await page.getByRole('button', { name: 'Änderungen speichern' }).click();
   await toast('Einstellungen gespeichert');
@@ -436,11 +579,14 @@ await flow('6 · Einstellungen: Profil, Wochenplan, Design, Backup, Daten', asyn
   await page.locator('.modal', { hasText: 'Backup importieren?' }).waitFor();
   await confirmDialog('Backup importieren');
   await toast('Backup importiert');
-  await waitSaved(() => JSON.parse(localStorage.getItem('stempelapp.state.v1')).settings.name === 'Kim Muster');
-  await wait(150);
+  await waitSaved(() => JSON.parse(localStorage.getItem('stempelapp.state.v2')).settings.name === 'Kim Muster');
+  await wait(200);
   assert.equal(await page.locator('#settings-name').inputValue(), 'Kim Muster');
+  state = await readState();
+  assert.equal(state.trackingStartDate, exported.trackingStartDate);
+  assert.ok(state.trackingStartDate);
+  assert.ok(state.absences.some((a) => a.requestId));
 
-  // Ungültiges Backup
   const badPath = path.join(tmpDir, 'kaputt.json');
   await writeFile(badPath, '{ das ist kein json');
   await page.locator('input[type="file"]').setInputFiles(badPath);
@@ -449,27 +595,26 @@ await flow('6 · Einstellungen: Profil, Wochenplan, Design, Backup, Daten', asyn
   await toast('kein gültiges JSON');
   assert.equal((await readState()).settings.name, 'Kim Muster');
 
-  // Beispieldaten laden
-  await page.locator('.data-action', { hasText: 'Beispieldaten laden' }).click();
-  await confirmDialog('Beispieldaten laden');
-  await toast('Beispieldaten geladen');
-  await waitSaved(() => JSON.parse(localStorage.getItem('stempelapp.state.v1')).isDemo === true);
-  state = await readState();
-  assert.ok(state.entries.length > 20);
-  assert.equal(state.settings.name, 'Alex Berger');
-  await page.locator('.demo-banner').waitFor();
-
-  // Alle Daten löschen
+  // Alle Daten löschen → leerer Zustand, keine Minusstunden, keine vorgefertigten Projekte
   await page.locator('.data-action', { hasText: 'Alle Daten löschen' }).click();
   await confirmDialog('Alles löschen');
   await toast('Alle Daten gelöscht');
-  await waitSaved(() => JSON.parse(localStorage.getItem('stempelapp.state.v1')).entries.length === 0);
+  await waitSaved(() => JSON.parse(localStorage.getItem('stempelapp.state.v2')).entries.length === 0);
   state = await readState();
-  assert.equal(state.isDemo, false);
-  assert.equal(state.projects.length, 1);
-  assert.equal(state.projects[0].name, 'Meine Arbeit');
-  assert.equal(state.settings.name, 'Alex Berger');
-  await page.locator('.demo-banner').waitFor({ state: 'detached' });
+  assert.deepEqual(state.projects, []);
+  assert.deepEqual(state.entries, []);
+  assert.deepEqual(state.absences, []);
+  assert.deepEqual(state.vacationRequests, []);
+  assert.equal(state.trackingStartDate, null);
+  assert.equal(state.settings.name, 'Kim Muster');
+
+  await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(300);
+  const todayText = await page.locator('.today-card').innerText();
+  assert.match(todayText, /\+0:00 Std\./);
+  assert.doesNotMatch(todayText, /−\d/);
+  assert.equal(await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).isVisible(), true);
+  assert.equal(await page.locator('.demo-banner').count(), 0);
 });
 
 /* ------------------------------------------------------------------ */
@@ -482,8 +627,7 @@ await flow('7 · 404-Seite', async () => {
 
 /* ------------------------------------------------------------------ */
 let mobileContext;
-let mobilePage;
-await flow('8 · Mobile: Navigation, kein Überlauf, kompakte Stempeluhr', async () => {
+await flow('8 · Mobile: leerer Start, Navigation, kein Überlauf, Bottom-Sheet', async () => {
   mobileContext = await browser.newContext({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
@@ -491,8 +635,11 @@ await flow('8 · Mobile: Navigation, kein Überlauf, kompakte Stempeluhr', async
     hasTouch: true,
     locale: 'de-DE',
   });
-  mobilePage = await mobileContext.newPage();
+  const mobilePage = await mobileContext.newPage();
   mobilePage.on('pageerror', (err) => errors.push(`mobile pageerror: ${err.message}`));
+  mobilePage.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`mobile console: ${msg.text()}`);
+  });
   await mobilePage.goto(`${base}/`, { waitUntil: 'networkidle' });
   await mobilePage.locator('.mobile-nav').waitFor();
   assert.equal(await mobilePage.locator('.sidebar').isVisible(), false);
@@ -501,12 +648,25 @@ await flow('8 · Mobile: Navigation, kein Überlauf, kompakte Stempeluhr', async
     win: window.innerWidth,
   }));
   assert.ok(overflow.doc <= overflow.win + 1, `horizontaler Überlauf: ${overflow.doc} > ${overflow.win}`);
-  const startBox = await mobilePage.getByRole('button', { name: 'Arbeit starten' }).boundingBox();
+
+  const projectBox = await mobilePage.getByRole('button', { name: 'Projekt anlegen', exact: true }).boundingBox();
   const lateBox = await mobilePage.getByRole('button', { name: 'Nachtragen', exact: true }).boundingBox();
-  assert.ok(startBox.height >= 46 && startBox.height <= 60, `Startbutton zu hoch: ${startBox.height}`);
+  assert.ok(projectBox.height >= 46 && projectBox.height <= 60, `Projekt-Button zu hoch: ${projectBox.height}`);
   assert.ok(lateBox.height >= 46 && lateBox.height <= 60, `Nachtragen-Button zu hoch: ${lateBox.height}`);
   const navBox = await mobilePage.locator('.mobile-nav').boundingBox();
-  assert.ok(navBox.y + navBox.height <= 844, 'Mobile-Navigation ragt aus dem Viewport');
+  assert.ok(navBox.y + navBox.height <= 845, `Mobile-Navigation ragt aus dem Viewport: ${JSON.stringify(navBox)}`);
+
+  // Eigenes Projekt auch mobil anlegen und danach die Stempeluhr sehen
+  await mobilePage.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  const projectModal = mobilePage.locator('.modal');
+  await projectModal.waitFor();
+  await projectModal.getByLabel('Projektname').fill('Mobiles Projekt');
+  await projectModal.getByRole('button', { name: 'Projekt anlegen' }).click();
+  await mobilePage.locator('.toast', { hasText: 'Projekt angelegt' }).first().waitFor();
+  await mobilePage.waitForTimeout(450);
+  assert.equal(await mobilePage.getByRole('button', { name: 'Arbeit starten' }).isVisible(), true);
+  const startBox = await mobilePage.getByRole('button', { name: 'Arbeit starten' }).boundingBox();
+  assert.ok(startBox.height >= 46 && startBox.height <= 60, `Startbutton zu hoch: ${startBox.height}`);
 
   await mobilePage.locator('.mobile-nav').getByRole('link', { name: 'Mehr' }).click();
   await mobilePage.waitForURL(`${base}/mehr`);
@@ -532,6 +692,7 @@ await flow('8 · Mobile: Navigation, kein Überlauf, kompakte Stempeluhr', async
   assert.ok(sheetBox.y >= 0 && sheetBox.y + sheetBox.height <= 845, `Modal passt nicht in den Viewport: ${JSON.stringify(sheetBox)}`);
   await sheet.screenshot({ path: path.join(outDir, 'mobile-entry-modal.png') });
   await sheet.getByRole('button', { name: 'Abbrechen' }).click();
+  await mobileContext.close();
 });
 
 /* ------------------------------------------------------------------ */

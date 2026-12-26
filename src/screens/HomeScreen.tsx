@@ -19,7 +19,6 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import { AbsenceModal } from '../components/AbsenceModal';
 import { AbsenceBadge } from '../components/AbsenceBadge';
 import { EntryModal } from '../components/EntryModal';
 import { EmptyState } from '../components/EmptyState';
@@ -69,7 +68,6 @@ export function HomeScreen() {
 
   const [entryModalOpen, setEntryModalOpen] = useState(false);
   const [editEntry, setEditEntry] = useState<TimeEntry | null>(null);
-  const [absenceModalOpen, setAbsenceModalOpen] = useState(false);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [manualProjectId, setManualProjectId] = useState<string | null>(null);
 
@@ -722,14 +720,13 @@ export function HomeScreen() {
               <p className="card-kicker">Freie Tage</p>
               <h2 className="card-title">Demnächst</h2>
             </div>
-            <button
-              type="button"
+            <Link
+              to="/abwesenheiten"
               className="icon-btn icon-btn--soft"
-              onClick={() => setAbsenceModalOpen(true)}
               aria-label="Urlaub einreichen"
             >
               <Plus size={17} aria-hidden="true" />
-            </button>
+            </Link>
           </header>
 
           {nextAbsence ? (
@@ -760,9 +757,9 @@ export function HomeScreen() {
               <CalendarDays size={15} aria-hidden="true" />
               Alle Abwesenheiten
             </Link>
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setAbsenceModalOpen(true)}>
+            <Link to="/abwesenheiten" className="btn btn--ghost btn--sm">
               <Plus size={15} aria-hidden="true" /> Urlaub einreichen
-            </button>
+            </Link>
           </div>
         </section>
       </div>
@@ -776,7 +773,6 @@ export function HomeScreen() {
         entry={editEntry}
         defaultProjectId={selectedProjectId || null}
       />
-      <AbsenceModal open={absenceModalOpen} onClose={() => setAbsenceModalOpen(false)} />
       <ProjectModal
         open={projectModalOpen}
         onClose={() => setProjectModalOpen(false)}

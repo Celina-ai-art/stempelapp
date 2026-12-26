@@ -2,7 +2,9 @@
 
 **Live:** [stempelapp-two.vercel.app](https://stempelapp-two.vercel.app) · **Quellcode:** [github.com/Celina-ai-art/stempelapp](https://github.com/Celina-ai-art/stempelapp)
 
-**Stempel** ist eine komplette deutsche Arbeitserfassungs-App als installierbare PWA: ein- und ausstempeln, Pausen erfassen, Zeiten nachtragen, Projekte mit Stundensatz und Budget pflegen, Berichte auswerten, Abwesenheiten planen und Daten sichern. Die App läuft live auf **Vercel**, der Quellcode liegt auf **GitHub**. Deine erfassten Zeiten bleiben dabei in deinem Browser – ohne Konto und ohne Serverdatenbank.
+**Stempel** ist eine komplette deutsche Arbeitserfassungs-App als installierbare PWA: ein- und ausstempeln, Pausen erfassen, eigene Projekte anlegen, Berichte auswerten, Urlaub einreichen und genehmigen lassen. Die App läuft live auf **Vercel**, der Quellcode liegt auf **GitHub**. Zeiten und Projekte bleiben in deinem Browser; Urlaubsanträge werden für die Genehmigung serverseitig gespeichert.
+
+> Die Bilder in diesem README zeigen eine Beispielbefüllung zur Illustration. Die App selbst startet **komplett leer** – ohne vorgefertigte Projekte, ohne Beispieldaten und ohne Minusstunden.
 
 ![Stempel – Startseite](docs/preview-home.webp)
 
@@ -12,22 +14,66 @@
 | --- | --- | --- |
 | **Heute** | `/` | Stempeluhr mit Live-Timer, Tagesfortschritt, Tageskennzahlen, Wochenbalken mit Soll-Linien, Projektverteilung, letzte Einträge (direkt bearbeitbar) und nächste Abwesenheit |
 | **Zeiten** | `/zeiten` | Alle Einträge nach Tagen gruppiert, Suche, Projekt- und Zeitraumfilter, Kennzahlen, manuelles Nachtragen, Bearbeiten, Löschen, laufende Einträge stoppen |
-| **Projekte** | `/projekte` | Projekte mit Farbe, Kunde, Stundensatz und Stundenbudget; Budgetfortschritt, Monatsumsatz, Archivierung und Löschschutz für Projekte mit Zeiten |
+| **Projekte** | `/projekte` | Eigene Projekte mit Farbe, Kunde, Stundensatz und Stundenbudget; Budgetfortschritt, Monatsumsatz, Archivierung und Löschschutz für Projekte mit Zeiten |
 | **Berichte** | `/berichte` | Auswertung nach Woche, Monat, Quartal oder Jahr; Pastell-Kennzahlen, interaktives Balkendiagramm, Projektaufteilung inkl. Umsatz, Abwesenheiten, Tagesübersicht (Stundenzettel), CSV-Export und Druck-/PDF-Ansicht |
-| **Abwesenheiten** | `/abwesenheiten` | Urlaub, Krankheit, Feiertag, unbezahlt und Sonstiges; Jahresübersicht mit Urlaubsanspruch, Resturlaub, Krankheitstagen und Arbeitstagszählung |
-| **Einstellungen** | `/einstellungen` | Profil, individueller Wochenplan (Mo–So), Urlaubsanspruch, Rundung, Hell/Dunkel/System, Backup exportieren/importieren, Beispieldaten laden, alle Daten löschen, PWA-Installation |
+| **Abwesenheiten** | `/abwesenheiten` | Urlaubsanträge mit Eingangsbestätigung, Genehmigungsseite und E-Mail-Benachrichtigungen; zusätzlich Krankheit, Feiertag, unbezahlt und Sonstiges; Jahresübersicht mit Urlaubsanspruch |
+| **Einstellungen** | `/einstellungen` | Profil, E-Mail-Adressen für Urlaubsbenachrichtigungen, individueller Wochenplan (Mo–So), Urlaubsanspruch, Rundung, Hell/Dunkel/System, Backup exportieren/importieren, alle Daten löschen, PWA-Installation |
 | **Mehr** | `/mehr` | Mobile Schaltzentrale zu Abwesenheiten, Berichten, Einstellungen, Design und Backup |
 
 Weitere Eigenschaften:
 
+- **Leerer, sauberer Start:** Keine Demo-Daten, keine vorgefertigten Projekte, keine „Meine Arbeit“-Vorlage. Beim ersten Öffnen ist alles bei null; Projekte legst du selbst an – direkt auf der Startseite oder unter „Projekte“.
+- **Keine Minusstunden beim Start:** Soll und Saldo werden erst ab dem ersten erfassten Eintrag berechnet. Vorher und nach dem Zurücksetzen sind alle Werte `0:00` bzw. `+0:00 Std.`.
 - **Live & persistent:** Der laufende Timer bleibt beim Neuladen erhalten und wird in allen Tabs synchronisiert.
 - **Responsive:** Desktop mit Seitenleiste, Tablet und Smartphone mit unterer Navigation und Bottom-Sheet-Dialogen.
-- **Dark Mode:** Hell, Dunkel oder Systemeinstellung – für die komplette App inklusive Diagramme und Formulare.
+- **Dark Mode:** Hell, Dunkel oder Systemeinstellung – für die komplette App inklusive Diagramme, Formulare und Genehmigungsseite.
 - **Barrierefrei gedacht:** Fokusfallen in Dialogen, `aria`-Attribute, Tastaturbedienung (Esc schließt Dialoge), sichtbare Fokusringe, `prefers-reduced-motion`.
 - **PWA:** Manifest, Icons, Service Worker und Offline-Cache werden beim Build erzeugt.
-- **Beispieldaten:** Beim ersten Öffnen zeigt Stempel realistische Beispieldaten für den aktuellen Monat. Die erste echte Arbeitszeit (Timer starten oder Zeit nachtragen) entfernt die Beispieldaten automatisch und startet deine echte Zeiterfassung. Alternativ kannst du sie über das Banner oder die Einstellungen sofort löschen.
 
-![Stempel – Berichte](docs/preview-reports.webp)
+![Stempel – Abwesenheiten & Urlaubsanträge](docs/preview-absences.webp)
+
+## Urlaubsanträge & E-Mail-Benachrichtigungen
+
+Der Urlaubsprozess ist als kleiner Genehmigungsworkflow umgesetzt:
+
+1. **Urlaub einreichen:** Unter „Abwesenheiten“ (oder auf der Startseite) öffnet sich der Dialog „Urlaub einreichen“. Neben Zeitraum und Notiz werden Name, eigene E-Mail-Adresse (für Bestätigungen) und die E-Mail-Adresse der genehmigenden Person erfasst.
+2. **Speichern & Bestätigung:** Der Antrag wird über `POST /api/vacations` angenommen und im privaten **Vercel Blob**-Speicher `stempel-vacations` abgelegt. Die App sendet eine **Eingangsbestätigung** an die eigene Adresse und eine **Genehmigungsanfrage mit Link** an die Führungskraft.
+3. **Genehmigen oder ablehnen:** Der Link führt auf die öffentliche, nur über das signierte Token erreichbare Seite `/urlaub/genehmigen`. Dort stehen alle Antragsdaten und die Buttons **Urlaub genehmigen** bzw. **Ablehnen** (mit optionaler Begründung) bereit. Der Link ist 30 Tage gültig; bereits entschiedene oder zurückgezogene Anträge können nicht erneut entschieden werden.
+4. **Bestätigung nach Entscheidung:** Nach der Genehmigung (oder Ablehnung) erhält die antragstellende Person automatisch eine **Entscheidungs-E-Mail**. Gleichzeitig wird der Antrag in der App automatisch synchronisiert: Genehmigter Urlaub wird als bezahlte Abwesenheit angerechnet und vom Urlaubskonto abgezogen. Offene Anträge werden separat als „beantragt“ ausgewiesen und noch nicht angerechnet.
+5. **Zurückziehen:** Solange ein Antrag offen ist, kann er in dem Browser, in dem er eingereicht wurde, zurückgezogen werden. Der Genehmigungslink verliert damit seine Gültigkeit.
+
+![Stempel – Genehmigungsseite](docs/preview-approval.webp)
+
+### E-Mail-Versand mit Resend einrichten
+
+Der Versand ist über [Resend](https://resend.com) implementiert. Dafür werden in Vercel folgende Umgebungsvariablen benötigt:
+
+| Variable | Pflicht | Bedeutung |
+| --- | --- | --- |
+| `RESEND_API_KEY` | ja, für echten Versand | API-Schlüssel aus deinem Resend-Konto |
+| `MAIL_FROM` | empfohlen | Absender, z. B. `Stempel <urlaub@deine-domain.de>`; Standard: `Stempel <onboarding@resend.dev>` |
+| `APP_URL` | nein | Basis-URL für Links in E-Mails; Standard wird aus der Anfrage abgeleitet (z. B. `https://stempelapp-two.vercel.app`) |
+| `VACATION_TOKEN_SECRET` | ja | Secret zum Signieren der Genehmigungslinks (im Projekt bereits gesetzt) |
+| `BLOB_STORE_ID` | ja | Wird beim Verbinden des Vercel-Blob-Stores automatisch gesetzt |
+
+**Aktueller Stand:** `VACATION_TOKEN_SECRET` und der private Blob-Store sind eingerichtet, ein Resend-API-Schlüssel ist noch nicht hinterlegt (`emailConfigured: false` unter `/api/health`). Ohne Schlüssel werden Urlaubsanträge trotzdem gespeichert und können über den in der Antragsliste angezeigten **Genehmigungslink** manuell genehmigt werden; der Versand wird in der App transparent als „nicht eingerichtet“ ausgewiesen. Sobald `RESEND_API_KEY` (und ggf. `MAIL_FROM`) in Vercel gesetzt und neu deployt wurde, werden alle Bestätigungs- und Genehmigungsmails automatisch versendet.
+
+Hinweise zu Resend:
+
+- Mit der Testadresse `onboarding@resend.dev` können ohne eigene Domain meist nur E-Mails an die im Resend-Konto hinterlegte eigene Adresse zugestellt werden. Für echte Genehmigungsanfragen an beliebige Führungskräfte sollte eine eigene Domain in Resend verifiziert und als `MAIL_FROM` gesetzt werden.
+- Du kannst für Bestätigung und Genehmigung dieselbe Adresse eintragen (z. B. als Einzelperson); dann landen beide E-Mails in deinem Postfach.
+- Schlägt der Versand einer einzelnen Mail fehl, bleibt der Antrag gespeichert. Die App zeigt dann den Warnhinweis und – solange die Genehmigungsanfrage nicht zugestellt wurde – den Genehmigungslink als Fallback an.
+
+### API-Endpunkte
+
+| Endpunkt | Methoden | Aufgabe |
+| --- | --- | --- |
+| `/api/vacations` | `POST`, `GET` | Antrag anlegen; Status per `?ids=…` abrufen (ohne interne Tokens) |
+| `/api/vacation-decision` | `GET`, `POST` | Antragsdaten zum signierten Token laden; genehmigen/ablehnen |
+| `/api/vacation-withdraw` | `POST` | Offenen Antrag mit lokalem Management-Token zurückziehen |
+| `/api/health` | `GET` | Status inkl. `emailConfigured` und `storageConfigured` |
+
+Die Anträge liegen als JSON-Dateien unter `vacation-requests/<id>.json` in einem **privaten** Vercel-Blob-Store. Interne Tokens (`manageToken`) werden nie an andere Clients zurückgegeben. Die Genehmigungslinks sind HMAC-signiert und laufen nach 30 Tagen ab.
 
 ## Live-Deployment (GitHub + Vercel)
 
@@ -36,19 +82,25 @@ Weitere Eigenschaften:
 - **Vercel-Projekt:** `stempelapp` (Team `celina23`) – verbunden mit dem Branch `main`. Jeder Push auf `main` startet automatisch ein neues Production-Deployment.
 - **Framework-Preset:** Vite · **Build Command:** `npm run build` · **Output Directory:** `dist`
 - **SPA-Routing, Cache- und Security-Header:** in [`vercel.json`](vercel.json)
-- **Health-Endpunkt auf Vercel:** [`api/health.js`](api/health.js) → <https://stempelapp-two.vercel.app/api/health>
+- **Serverless Functions:** unter `api/` (Urlaubsanträge, Entscheidung, Zurückziehen, Health)
+- **Storage:** Vercel Blob `stempel-vacations` (privat, Region `fra1`), verbunden für Production, Preview und Development.
 - **PWA:** Manifest, Icons, Service Worker und Offline-Cache werden beim Vercel-Build automatisch mit ausgeliefert. Die Seite ist per HTTPS erreichbar und damit direkt auf Android und iPhone installierbar.
+- **Wichtig für Offline:** Zeiten und Projekte funktionieren offline; das Einreichen/Genehmigen von Urlaubsanträgen benötigt Internet.
 
 Eigenes Vercel-Projekt anlegen (falls du das Repo forken und selbst deployen möchtest):
 
 ```bash
 npm install -g vercel
 vercel login
-vercel link          # neues Projekt aus diesem Ordner erstellen
-vercel --prod        # Production-Deployment
+vercel link
+vercel storage create stempel-vacations --type blob --access private --region fra1
+vercel storage connect stempel-vacations
+vercel env add VACATION_TOKEN_SECRET production,preview,development
+vercel env add RESEND_API_KEY production,preview,development
+vercel --prod
 ```
 
-Oder das Repository in der Vercel-Oberfläche importieren – die Einstellungen aus `vercel.json` werden automatisch erkannt. Geheimnisse oder Umgebungsvariablen sind nicht nötig.
+Oder das Repository in der Vercel-Oberfläche importieren – die Einstellungen aus `vercel.json` werden automatisch erkannt. Zusätzlich muss ein privater Blob-Store verbunden und `VACATION_TOKEN_SECRET` (sowie für E-Mails `RESEND_API_KEY`) gesetzt werden.
 
 ## Lokal entwickeln
 
@@ -60,118 +112,109 @@ npm install
 npm run dev
 ```
 
-- App im Entwicklungsmodus: <http://localhost:5190> (fester Port, damit er nicht mit anderen Vite-Projekten kollidiert)
-- Der Dev-Server liefert nur das Frontend; die App braucht keine API.
-
-Für einen lokalen Produktionslauf (dann ist auch der Service Worker aktiv):
-
-```bash
-npm run build
-npm start
-```
-
-- App: <http://localhost:8790>
-- Anderer Port: `PORT=9000 npm start`
-- `npm start` liefert den gebauten Ordner `dist/` inklusive SPA-Fallback und `/api/health` aus – der kleine Express-Server in `server/` ist die lokale Alternative zum Vercel-Hosting.
-- Alternativ: `npm run preview` (Vite-Preview auf Port 5190).
+- App im Entwicklungsmodus: <http://localhost:5190> (fester Port)
+- Der Vite-Dev-Server liefert nur das Frontend. Die Urlaubs-API (Vercel Functions + Blob) läuft dort nicht. Für die komplette Funktion inklusive Urlaubsanträgen lokal `npx vercel dev` (mit verknüpftem Projekt und Umgebungsvariablen) oder die Live-URL verwenden.
+- Für einen lokalen Produktionslauf der Oberfläche: `npm run build && npm start` → <http://localhost:8790> (Express liefert `dist/` und `/api/health`, aber nicht die Urlaubs-API).
 
 ### PWA auf dem Handy installieren
 
-Die PWA wird bei `npm run build` erzeugt (`dist/manifest.webmanifest`, `dist/sw.js`, Icons unter `public/icons/`). Für die Installation auf einem echten Handy muss die App über **HTTPS** erreichbar sein (Ausnahme: `localhost` auf dem Rechner). Die Live-App unter <https://stempelapp-two.vercel.app> erfüllt das bereits.
-
 - **Android/Chrome:** Browser-Menü → „App installieren“ (oder die Schaltfläche in den Einstellungen, sobald Chrome die App als installierbar erkennt).
 - **iPhone/Safari:** Teilen-Symbol → „Zum Home-Bildschirm“ → „Hinzufügen“.
-- Nach dem ersten Laden funktionieren Oberfläche, Zeiterfassung, Projekte, Berichte und Einstellungen auch offline. Die Daten bleiben lokal auf dem Gerät.
-
-Für einen schnellen Test im Netzwerk kann man den Produktionsserver hinter einem HTTPS-Tunnel starten (z. B. mit `cloudflared tunnel --url http://localhost:8790`) oder die App auf einem Static-Host mit HTTPS deployen.
+- Die Live-App unter <https://stempelapp-two.vercel.app> ist bereits per HTTPS erreichbar.
 
 ## Arbeitsweise & Rechenlogik
 
-Damit Zahlen nachvollziehbar bleiben, hier die Regeln im Detail:
-
 ### Stempeluhr
 
-- **Arbeit starten** legt einen laufenden Arbeitseintrag an (mit dem in der Stempeluhr gewählten Projekt). Während der Arbeit kann das Projekt gewechselt werden.
+- **Arbeit starten** legt einen laufenden Arbeitseintrag mit dem gewählten Projekt an. Während der Arbeit kann das Projekt gewechselt werden.
 - **Pause beginnen** beendet den laufenden Arbeitsblock und startet einen Pauseneintrag. Pausen zählen nicht zur Arbeitszeit.
-- **Weiterarbeiten** beendet die Pause und startet einen neuen Arbeitsblock mit dem gewählten Projekt.
+- **Weiterarbeiten** beendet die Pause und startet einen neuen Arbeitsblock.
 - **Ausstempeln** beendet den laufenden Eintrag – auch während einer Pause.
-- Es kann immer nur ein Eintrag gleichzeitig laufen. Ein Eintrag gehört zu dem Tag, an dem er begonnen hat (ein Einsatz über Mitternacht wird also dem Starttag zugerechnet).
+- Es kann immer nur ein Eintrag gleichzeitig laufen. Ein Eintrag gehört zu dem Tag, an dem er begonnen hat (ein Einsatz über Mitternacht wird dem Starttag zugerechnet).
 
-### Soll, Saldo und Abwesenheiten
+### Soll, Saldo, Minusstunden und Abwesenheiten
 
+- **Erfassungsbeginn:** `trackingStartDate` ist der früheste Tag mit einem erfassten Eintrag. An Tagen davor (und solange noch kein Eintrag existiert) werden **kein Soll und kein Saldo** berechnet. Deshalb zeigt ein frischer oder zurückgesetzter Zustand überall `0:00` und `+0:00 Std.` statt rückwirkender Minusstunden.
 - Das **Tagessoll** ergibt sich aus dem Wochenplan in den Einstellungen (Standard: Mo–Fr 8 Std., Sa/So 0 Std.).
-- **Saldo = Arbeitszeit + anerkannte Abwesenheit − Soll.**
-- **Urlaub, Krankheit und Feiertag** sind bezahlte Abwesenheiten: Das Tagessoll bleibt bestehen und wird als erfüllt angerechnet (`creditSeconds`). Wer an einem Urlaubstag trotzdem arbeitet, baut Plusstunden auf.
-- **Unbezahlt und Sonstiges** setzen das Soll für den Tag aus (Soll = 0) und werden nicht angerechnet.
+- **Saldo = Arbeitszeit + anerkannte Abwesenheit − Soll** ab dem Erfassungsbeginn.
 - **Aktuelle Zeiträume** (laufende Woche, laufender Monat, laufendes Quartal/Jahr) werden für Soll und Saldo nur **bis einschließlich heute** berechnet. Vergangene Zeiträume zählen vollständig.
-- **Abwesenheitstage** werden als Arbeitstage laut Wochenplan gezählt (Tage mit mehr als 0 Soll-Stunden). Reine Wochenendzeiträume werden daher abgelehnt.
-- Der **Urlaubsanspruch** gilt pro Kalenderjahr. Die Urlaubsübersicht zeigt verplanten und verbleibenden Urlaub; eine Überschreitung wird als „überzogen“ markiert.
+- **Urlaub** wird erst nach der Genehmigung als bezahlte Abwesenheit angerechnet: Das Tagessoll bleibt bestehen und gilt als erfüllt. Offene oder abgelehnte Anträge werden nicht angerechnet.
+- **Krankheit und Feiertag** sind bezahlte Abwesenheiten: Das Tagessoll bleibt bestehen und wird als erfüllt angerechnet. Wer an einem solchen Tag trotzdem arbeitet, baut Plusstunden auf.
+- **Unbezahlt und Sonstiges** setzen das Soll für den Tag aus (Soll = 0) und werden nicht angerechnet.
+- **Abwesenheitstage** werden als Arbeitstage laut Wochenplan gezählt (Tage mit mehr als 0 Soll-Stunden). Reine Wochenendzeiträume werden abgelehnt.
+- Der **Urlaubsanspruch** gilt pro Kalenderjahr. Die Urlaubsübersicht zeigt genehmigte und verbleibende Tage sowie offene beantragte Tage separat.
 - **Rundung (optional):** Abgeschlossene Arbeitsblöcke werden auf 5, 10 oder 15 Minuten gerundet. Pausen und laufende Einträge bleiben sekundengenau. Standard ist „Keine“.
 - **Projektumsatz** = gerundete Projektstunden × Stundensatz. Nur Projekte mit hinterlegtem Stundensatz fließen in den Umsatz ein.
 
 ### Einträge, Projekte und Daten
 
-- **Manuelles Nachtragen:** Arbeitszeit oder Pause mit Datum, Beginn, Ende, Projekt und Notiz. Endet die Uhrzeit vor dem Beginn, wird der Eintrag automatisch als „endet am Folgetag“ interpretiert. Einträge in der Zukunft, mit identischem Beginn/Ende, länger als 24 Stunden oder mit Überschneidung zu anderen Einträgen werden abgelehnt.
+- **Manuelles Nachtragen:** Arbeitszeit oder Pause mit Datum, Beginn, Ende, Projekt und Notiz. Endet die Uhrzeit vor dem Beginn, wird der Eintrag als „endet am Folgetag“ interpretiert. Einträge in der Zukunft, mit identischem Beginn/Ende, länger als 24 Stunden oder mit Überschneidung zu anderen Einträgen werden abgelehnt.
 - **Bearbeiten:** Bei abgeschlossenen Einträgen lassen sich Art, Datum, Zeiten, Projekt und Notiz ändern; laufende Einträge können in Beginn, Projekt und Notiz angepasst werden. Der laufende Eintrag bleibt dabei aktiv.
-- **Löschen:** Einzelne Einträge werden nach Bestätigung dauerhaft entfernt – auch ein laufender Eintrag.
-- **Projekte archivieren:** Archivierte Projekte verschwinden aus der Auswahl für neue Stempelvorgänge, ihre Zeiten und Auswertungen bleiben aber erhalten. Ein laufendes Projekt kann nicht archiviert werden. Löschen ist nur möglich, solange keine Zeiten auf das Projekt verweisen.
-- **Import/Export:** Backups enthalten Einstellungen, Projekte, Einträge und Abwesenheiten als JSON. Beim Import werden Struktur, Typen, Datumsangaben und projektbezogene Verweise geprüft und normalisiert; ungültige Dateien werden mit einer verständlichen Meldung abgelehnt.
+- **Projekte:** Neue Projekte legst du selbst an (Name erforderlich, Kunde, Farbe, Stundensatz und Stundenbudget optional). Es gibt keine vorgefertigten Projekte. Archivierte Projekte verschwinden aus der Auswahl für neue Stempelvorgänge, ihre Zeiten bleiben aber erhalten. Ein laufendes Projekt kann nicht archiviert werden; Löschen ist nur ohne Zeiten möglich.
+- **Zurücksetzen:** „Alle Daten löschen“ entfernt Zeiten, Projekte, Abwesenheiten und Urlaubsanträge aus dem Browser, zieht offene Urlaubsanträge zurück und setzt den Erfassungsbeginn auf null. Profil, E-Mail-Adressen, Wochenplan und Design bleiben erhalten.
+- **Import/Export:** Backups enthalten Einstellungen, Projekte, Einträge, Abwesenheiten und Urlaubsanträge als JSON. Beim Import werden Struktur, Typen, Datumsangaben und projektbezogene Verweise geprüft und normalisiert; ältere Backups ohne Erfassungsbeginn oder Urlaubsanträge werden automatisch auf das aktuelle Schema gehoben.
 
 ## Datenhaltung & Datenschutz
 
-- Alle erfassten Daten liegen ausschließlich im **`localStorage`** dieses Browsers unter dem Schlüssel `stempelapp.state.v1`.
-- Es gibt **kein Konto, keine Serverdatenbank und kein Tracking**. Vercel liefert nur die statischen Dateien und den zustandslosen Health-Endpunkt `/api/health` aus; die lokale Express-Variante tut dasselbe. Deine Zeiten, Projekte und Abwesenheiten werden niemals an Vercel oder GitHub übertragen.
-- Daten werden **nicht** zwischen Geräten oder Browsern synchronisiert. Für Umzüge oder Backups dient der JSON-Export in den Einstellungen.
-- Wie bei jedem Webhosting fallen beim Aufruf der Seite technische Zugriffsdaten (z. B. IP-Adresse, Zeitpunkt, User-Agent) in den Server-Logs von Vercel an. Die App selbst setzt keine Cookies und kein Analytics.
-- Geöffnete Tabs synchronisieren sich untereinander über das `storage`-Event.
-- **Alle Daten löschen** entfernt Zeiten, Projekte und Abwesenheiten, behält aber Profil, Wochenplan und Design. Ein laufender Eintrag wird dabei beendet.
-- **Hinweis:** Browserdaten können durch den Nutzer oder Browser-Einstellungen gelöscht werden. Regelmäßige Backups werden empfohlen.
+- **Lokal im Browser:** Zeiten, Projekte, Abwesenheiten, Einstellungen und die lokale Antragsliste liegen im **`localStorage`** unter `stempelapp.state.v2`. Es gibt kein Nutzerkonto und keine Serverdatenbank für Zeiten.
+- **Serverseitig für Urlaub:** Beim Einreichen eines Urlaubsantrags werden Name, E-Mail-Adressen, Zeitraum, Arbeitstage und Notiz an `/api/vacations` gesendet und im privaten Vercel-Blob-Store gespeichert, damit die Genehmigung über den E-Mail-Link funktioniert. Die Antrags-ID und das Management-Token werden zusätzlich lokal gespeichert.
+- **E-Mail:** Bei eingerichtetem Resend-Schlüssel werden die Antragsdaten für die Bestätigungs- und Genehmigungs-E-Mails an Resend übermittelt. Ohne Schlüssel verlassen sie den Server nicht.
+- **Hosting:** Vercel liefert die statischen Dateien und betreibt die API-Funktionen; wie bei jedem Webhosting fallen technische Zugriffsdaten in Server-Logs an. Die App setzt keine Cookies und kein Analytics.
+- **Keine Synchronisation der Zeiten:** Zeiten werden nicht zwischen Geräten oder Browsern abgeglichen. Für Umzüge oder Backups dient der JSON-Export. Urlaubsanträge werden dagegen über die Antrags-ID mit dem Server synchronisiert.
+- **Löschen:** „Alle Daten löschen“ entfernt die lokalen Daten. Offene Anträge werden vorher zurückgezogen; bereits entschiedene Anträge und deren Einträge im Blob-Store bleiben serverseitig bestehen.
 
 ## Technik & Projektstruktur
 
 - **Vite 8**, **React 19**, **TypeScript 7** (strict)
-- **React Router 7** für die Seiten
+- **React Router 7** für die Seiten (inkl. öffentlicher Genehmigungsseite)
 - **date-fns** (deutsche Lokalisierung) für Datum und Kalenderlogik
 - **lucide-react** für Icons
-- **@fontsource-variable/fraunces** (Display-Serif) und **@fontsource-variable/manrope** (UI-Schrift) – lokal gebündelt, keine externen Font-Aufrufe
+- **@fontsource-variable/fraunces** (Display-Serif) und **@fontsource-variable/manrope** (UI-Schrift) – lokal gebündelt
 - **vite-plugin-pwa** (Workbox) für Manifest, Icons und Offline-Cache
-- **Express 5** als schlanker Produktionsserver
-- **Vitest** für Unit-Tests, **playwright-core** für die optionalen Browser-Flows
+- **Vercel Functions** (Node.js, ESM) für die Urlaubs-API
+- **@vercel/blob** für den privaten Antragsspeicher
+- **Resend** (HTTP-API) für transaktionale E-Mails
+- **Express 5** als lokale Alternative zur Auslieferung von `dist/`
+- **Vitest** für Unit-Tests, **playwright-core** für die Browser-Flows
 
 ```
 stempelapp/
 ├── api/
-│   └── health.js              # Vercel-Serverless-Funktion für /api/health
+│   ├── _lib/                  # Konfiguration, HTTP-Helfer, Tokens, Blob-Store, E-Mails, Fachlogik
+│   ├── health.js              # /api/health (Version, E-Mail-/Storage-Status)
+│   ├── vacations.js           # /api/vacations (POST anlegen, GET Status)
+│   ├── vacation-decision.js   # /api/vacation-decision (Vorschau, Genehmigen/Ablehnen)
+│   └── vacation-withdraw.js   # /api/vacation-withdraw (Zurückziehen)
 ├── docs/                      # Vorschaubilder für dieses README
 ├── public/
 │   ├── favicon.svg
 │   └── icons/                 # PWA-Icons (192, 512, maskable, Apple Touch)
 ├── scripts/
 │   ├── generate-icons.mjs     # erzeugt die PWA-Icons aus dem Marken-SVG
-│   ├── qa.mjs                 # Desktop-Screenshots aller Seiten
+│   ├── qa.mjs                 # Desktop-Screenshots
 │   ├── qa-mobile.mjs          # Mobile-Screenshots
-│   └── qa-flows.mjs           # Ende-zu-Ende-Prüfung der Kernfunktionen
+│   └── qa-flows.mjs           # Ende-zu-Ende-Prüfung gegen die Live-URL
 ├── server/
-│   └── index.mjs              # Express: statische Auslieferung, SPA-Fallback, /api/health
+│   └── index.mjs              # lokaler Express-Server (dist, SPA-Fallback, /api/health)
 ├── src/
 │   ├── components/            # AppShell, Sidebar, Mobile-Navigation, Dialoge, Charts, Banner …
 │   ├── context/
-│   │   ├── AppContext.tsx     # zentraler Zustand, Validierung, Persistenz, Aktionen
+│   │   ├── AppContext.tsx     # Zustand, Validierung, Persistenz, Stempel-/Projekt-/Urlaubsaktionen
 │   │   └── ToastContext.tsx   # Hinweise
 │   ├── hooks/                 # useNow, useInstallPrompt
 │   ├── lib/
-│   │   ├── time.ts            # Tag/Woche/Monat/Quartal/Jahr, Saldo, Buckets, Projektauswertung
-│   │   ├── validation.ts      # Eintrags-, Projekt- und Abwesenheitsvalidierung
-│   │   ├── backup.ts          # JSON-Backup prüfen/normalisieren
+│   │   ├── time.ts            # Tag/Woche/Monat/Quartal/Jahr, Saldo, Erfassungsbeginn, Buckets
+│   │   ├── validation.ts      # Eintrags-, Projekt-, Abwesenheits- und Urlaubsantragsvalidierung
+│   │   ├── backup.ts          # JSON-Backup prüfen/normalisieren (inkl. v1→v2)
 │   │   ├── csv.ts             # CSV-Stundenzettel
-│   │   ├── seed.ts            # Beispieldaten & Standardzustand
+│   │   ├── seed.ts            # leerer Startzustand & Standardeinstellungen
 │   │   ├── format.ts          # deutsche Formatierung (Dauer, Währung, Datum)
 │   │   ├── palette.ts         # Projektfarben
 │   │   ├── catalog.ts         # Abwesenheitsarten & Regeln
 │   │   └── theme.ts           # Design-Auflösung
-│   ├── screens/               # Home, Times, Projects, Reports, Absences, Settings, More, NotFound
+│   ├── screens/               # Home, Times, Projects, Reports, Absences, Approval, Settings, More, NotFound
 │   ├── styles/                # tokens.css, base.css, layout.css, components.css, pages.css
-│   ├── test/                  # Unit-Tests für Rechenlogik, Validierung, CSV, Backup, Seed
+│   ├── test/                  # Unit-Tests (Zeitlogik, Validierung, CSV, Backup, Startzustand)
 │   ├── App.tsx
 │   ├── main.tsx
 │   └── types.ts
@@ -200,7 +243,7 @@ interface TimeEntry {
 
 interface Project {
   id: string;
-  name: string;
+  name: string;         // selbst vergeben – keine Vorlagen
   client: string;
   color: 'coral' | 'sage' | 'sun' | 'sky' | 'lilac' | 'rose' | 'teal' | 'slate';
   hourlyRate: number | null;
@@ -209,14 +252,33 @@ interface Project {
   createdAt: string;
 }
 
-interface Absence {
+interface VacationRequest {
   id: string;
-  type: 'urlaub' | 'krank' | 'feiertag' | 'unbezahlt' | 'sonstiges';
   startDate: string;    // YYYY-MM-DD
   endDate: string;      // YYYY-MM-DD
   note: string;
+  employeeName: string;
+  employeeEmail: string;
+  approverEmail: string;
+  workingDays: number;
+  status: 'pending' | 'approved' | 'rejected' | 'withdrawn';
   createdAt: string;
   updatedAt: string;
+  decidedAt?: string | null;
+  rejectionReason?: string | null;
+  emailStatus?: { submitted?: DeliveryStatus; approvalRequested?: DeliveryStatus; decision?: DeliveryStatus };
+  approvalUrl?: string; // nur lokal als Fallback
+  manageToken?: string; // nur lokal zum Zurückziehen
+}
+
+interface AppState {
+  version: 2;
+  settings: Settings;             // inkl. email, approverEmail
+  projects: Project[];
+  entries: TimeEntry[];
+  absences: Absence[];            // genehmigter Urlaub trägt requestId
+  vacationRequests: VacationRequest[];
+  trackingStartDate: string | null; // frühester Eintragstag; davor kein Soll/Saldo
 }
 ```
 
@@ -224,44 +286,44 @@ interface Absence {
 
 ```bash
 npm run typecheck   # TypeScript strict
-npm test            # 36 Unit-Tests (Vitest)
+npm test            # 40 Unit-Tests (Vitest)
 npm run build       # Typprüfung + Produktionsbuild inkl. PWA
 ```
 
 Die Unit-Tests prüfen unter anderem:
 
 - Rundung und Dauerberechnung (inkl. laufender Einträge),
-- Tages- und Zeitraumkennzahlen inkl. Urlaubs-/Krankheitsanrechnung und Kürzung bis heute,
+- Tages- und Zeitraumkennzahlen inkl. Erfassungsbeginn (keine Minusstunden vor dem ersten Eintrag), Urlaubs-/Krankheitsanrechnung und Kürzung bis heute,
 - Perioden- und Bucket-Bildung für Woche, Monat, Quartal und Jahr,
 - Projektzeiten, Umsatz und Aufteilung inklusive „Ohne Projekt“,
 - Überschneidungs-, Zukunfts-, 24-Stunden- und Wochenendvalidierung,
+- Validierung von Urlaubsanträgen (E-Mails, Arbeitstage, Überschneidungen mit Abwesenheiten und Anträgen),
 - CSV-Export mit Escaping, BOM und Rundung,
-- Backup-Import (gültig, ungültig, Normalisierung, mehrere laufende Einträge),
-- Beispieldaten (deterministisch, keine Zukunfts- oder Wochenend-Einträge, stimmiger Monatssaldo).
+- Backup-Import (gültig, ungültig, v1→v2-Migration, laufende Einträge, Urlaubsanträge),
+- frischen Startzustand ohne Projekte, Einträge oder Soll-Stunden.
 
-### Optionale Browser-Flows
+### Browser-Flows
 
-Zusätzlich gibt es eine Ende-zu-Ende-Prüfung mit echtem Chrome. Sie benötigt den laufenden Produktionsserver:
+Die Ende-zu-Ende-Prüfung läuft standardmäßig gegen die Live-URL (und legt dort echte Test-Urlaubsanträge im Blob-Store an):
 
 ```bash
-# Terminal 1
-npm run build && npm start
-
-# Terminal 2 (Google Chrome unter macOS; anderer Pfad via CHROME_PATH)
 npm run qa:flows
+# oder gegen eine andere Instanz:
+BASE_URL=https://stempelapp-two.vercel.app npm run qa:flows
 ```
 
-Die Flows prüfen: Stempeluhr (Einstempeln → Pause → Weiterarbeiten → Ausstempeln), manuelles Nachtragen inkl. Überschneidung/Bearbeiten/Löschen/Pause, Projekte (anlegen, validieren, bearbeiten, archivieren, löschen), Abwesenheiten, Berichte (Zeitraumwechsel, Chart-Interaktion, CSV-Download, Druckansicht), Einstellungen (Profil, Wochenplan, Rundung, Theme, Backup-Export/-Import, ungültiges Backup, Beispieldaten, Daten löschen), 404-Seite sowie mobile Navigation, Viewport-Überlauf und Bottom-Sheet-Dialoge. Screenshots landen im ignorierten Ordner `screenshots/`.
+Geprüft werden: leerer Start ohne Minusstunden, eigenes Projekt anlegen, Stempeluhr (Einstempeln → Pause → Weiterarbeiten → Ausstempeln), manuelles Nachtragen inkl. Überschneidung/Bearbeiten/Löschen/Pause, Projekte (anlegen, validieren, bearbeiten, archivieren, löschen), Urlaub einreichen → E-Mail-Status → Genehmigungslink → Genehmigung → automatische Anrechnung → Zurückziehen, Krankmeldung, Berichte (Zeitraumwechsel, Chart-Interaktion, CSV-Download, Druckansicht), Einstellungen (Profil, E-Mails, Wochenplan, Rundung, Theme, Backup-Export/-Import, ungültiges Backup, Daten löschen), 404-Seite sowie mobile Navigation, Viewport-Überlauf und Bottom-Sheet-Dialoge. Screenshots landen im ignorierten Ordner `screenshots/`.
 
-`npm run qa:shots` und `npm run qa:mobile` erzeugen Screenshots aller Seiten (Desktop bzw. Mobilansicht).
+`npm run qa:shots` und `npm run qa:mobile` erzeugen Screenshots aller Seiten (Desktop bzw. Mobilansicht) gegen `BASE_URL` (Standard: `http://localhost:8790`).
 
 ## Bewusste Entscheidungen & Grenzen
 
-- **Local-first statt Benutzerkonten:** Die App wird über Vercel ausgeliefert, speichert deine Zeiten aber nur im Browser. Mehrgeräte-Synchronisation, Teamverwaltung oder Login sind daher nicht enthalten.
-- **Beispieldaten:** Sie werden für den aktuellen Monat (plus laufende Woche) relativ zum heutigen Tag erzeugt und enthalten keine laufenden Einträge.
+- **Local-first für Zeiten, Server für Urlaub:** Zeiten und Projekte bleiben im Browser; nur Urlaubsanträge werden für Genehmigung und Benachrichtigungen serverseitig gespeichert. Mehrgeräte-Synchronisation der Zeiten, Teamverwaltung oder Login sind nicht enthalten.
+- **Urlaubsgenehmigung per E-Mail-Link:** Es gibt keine separaten Manager-Konten. Die Genehmigung erfolgt über den signierten Link in der Genehmigungsanfrage; solange kein E-Mail-Versand eingerichtet ist, wird der Link in der Antragsliste angezeigt.
+- **E-Mail-Dienst:** Für den echten Versand wird ein Resend-API-Schlüssel benötigt. Ohne ihn bleiben Anträge funktionsfähig, aber der Versandstatus ist „nicht eingerichtet“.
 - **Feiertage:** Gesetzliche Feiertage werden nicht automatisch nach Bundesland erkannt; du trägst sie bei Bedarf als Abwesenheit vom Typ „Feiertag“ ein.
 - **Über Mitternacht:** Einträge werden dem Starttag zugeordnet; die Tagesübersicht zeigt sie dort vollständig an.
-- **Keine Datenbank:** Weder der Express-Server noch die Vercel-Deployment speichern Nutzerdaten; alles liegt im Browser.
+- **Keine Zeiten-Datenbank:** Der Express-Server ist rein statisch; auf Vercel werden nur Urlaubsanträge im Blob-Store gespeichert.
 - **Sprache:** Die Oberfläche ist durchgehend deutsch (de-DE, EUR, deutsches Datums- und Zahlenformat).
 
 Viel Freude beim Stempeln!

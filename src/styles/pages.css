@@ -2574,6 +2574,24 @@
   color: var(--pastel-butter-ink);
 }
 
+.more-tile--mint {
+  background: var(--pastel-mint);
+  border-color: transparent;
+}
+
+.more-tile--mint .more-tile__icon {
+  color: var(--pastel-mint-ink);
+}
+
+.more-tile--mint.is-installed {
+  background: var(--lime-soft);
+}
+
+.more-tile--mint.is-installed .more-tile__icon,
+.more-tile--mint.is-installed > svg {
+  color: var(--lime-ink);
+}
+
 .more-tile--wide {
   grid-column: 1 / -1;
 }

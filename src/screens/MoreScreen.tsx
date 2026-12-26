@@ -1,24 +1,32 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BarChart3,
   CalendarDays,
+  CheckCircle2,
   ChevronRight,
   Database,
+  Download,
   LogIn,
   MessageCircle,
   Monitor,
   Moon,
   Settings2,
+  Share,
+  Smartphone,
   Sun,
   UserRound,
   UsersRound,
 } from 'lucide-react';
+import { Modal } from '../components/Modal';
 import { PageHeader } from '../components/PageHeader';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { downloadBackup } from '../lib/backup';
 import { initialsOf } from '../lib/format';
+import { APP_RELEASE } from '../lib/seed';
 import { cycleTheme } from '../lib/theme';
 import type { ThemeMode } from '../types';
 
@@ -32,6 +40,8 @@ export function MoreScreen() {
   const { state, setTheme } = useApp();
   const { user, unreadMessages } = useAuth();
   const { toast } = useToast();
+  const { canInstall, installed, isIos, isAndroid, promptInstall } = useInstallPrompt();
+  const [installHelpOpen, setInstallHelpOpen] = useState(false);
   const nextTheme = cycleTheme(state.settings.theme);
   const ThemeIcon = state.settings.theme === 'light' ? Sun : state.settings.theme === 'dark' ? Moon : Monitor;
 
@@ -39,6 +49,34 @@ export function MoreScreen() {
     downloadBackup(state);
     toast('Backup exportiert – bewahre die Datei gut auf.');
   };
+
+  const handleInstall = async () => {
+    if (installed) {
+      toast('Stempel ist auf diesem Gerät bereits installiert.', 'info');
+      return;
+    }
+    if (canInstall) {
+      const outcome = await promptInstall();
+      if (outcome === 'accepted') toast('Stempel wird installiert – viel Spaß mit der App!');
+      else if (outcome === 'dismissed') toast('Installation abgebrochen.', 'info');
+      return;
+    }
+    setInstallHelpOpen(true);
+  };
+
+  const installHint = installed
+    ? 'Stempel läuft bereits als App auf diesem Gerät'
+    : isIos
+      ? 'iPhone: Teilen-Symbol → „Zum Home-Bildschirm“'
+      : isAndroid
+        ? 'Android: Chrome-Menü → „App installieren“'
+        : 'Auf iPhone, iPad und Android-Geräten installierbar';
+
+  const installModalTitle = isIos
+    ? 'Auf dem iPhone installieren'
+    : isAndroid
+      ? 'Auf Android installieren'
+      : 'Stempel als App installieren';
 
   return (
     <div className="page page--more">
@@ -150,6 +188,20 @@ export function MoreScreen() {
           </span>
           <ChevronRight size={18} aria-hidden="true" />
         </button>
+        <button
+          type="button"
+          className={`card more-tile more-tile--mint more-tile--wide ${installed ? 'is-installed' : ''}`}
+          onClick={() => void handleInstall()}
+        >
+          <span className="more-tile__icon" aria-hidden="true">
+            {installed ? <CheckCircle2 size={21} /> : <Smartphone size={21} />}
+          </span>
+          <span className="more-tile__text">
+            <strong>{installed ? 'Stempel ist als App installiert' : 'App installieren – iOS & Android'}</strong>
+            <small>{installHint}</small>
+          </span>
+          {installed ? <CheckCircle2 size={18} aria-hidden="true" /> : <Download size={18} aria-hidden="true" />}
+        </button>
         <button type="button" className="card more-tile more-tile--butter more-tile--wide" onClick={handleExport}>
           <span className="more-tile__icon" aria-hidden="true">
             <Database size={21} />
@@ -163,9 +215,87 @@ export function MoreScreen() {
       </div>
 
       <p className="more-foot">
-        Stempel Studio 1.3 · Deine Zeiten bleiben lokal in diesem Browser. Import und weitere Datenoptionen findest du
-        in den <Link to="/einstellungen">Einstellungen</Link>.
+        Stempel Studio {APP_RELEASE} · Deine Zeiten bleiben lokal in diesem Browser. Import und weitere Datenoptionen
+        findest du in den <Link to="/einstellungen">Einstellungen</Link>.
       </p>
+
+      <Modal
+        open={installHelpOpen}
+        onClose={() => setInstallHelpOpen(false)}
+        title={installModalTitle}
+        subtitle="Stempel läuft nach der Installation im Vollbild wie eine native App – mit eigenem Icon auf dem Home-Bildschirm und Offline-Zugriff auf deine Zeiten."
+        icon={<Smartphone size={20} />}
+        size="sm"
+      >
+        <div className="install-guide">
+          {isIos ? (
+            <ol className="install-steps">
+              <li>
+                <span className="install-steps__num">1</span>
+                <span>
+                  Öffne Stempel in <strong>Safari</strong> auf dem iPhone oder iPad.
+                </span>
+              </li>
+              <li>
+                <span className="install-steps__num">2</span>
+                <span>
+                  Tippe unten auf das <Share size={15} aria-hidden="true" /> <strong>Teilen-Symbol</strong>.
+                </span>
+              </li>
+              <li>
+                <span className="install-steps__num">3</span>
+                <span>
+                  Wähle <strong>„Zum Home-Bildschirm“</strong> und bestätige mit <strong>„Hinzufügen“</strong>.
+                </span>
+              </li>
+            </ol>
+          ) : isAndroid ? (
+            <ol className="install-steps">
+              <li>
+                <span className="install-steps__num">1</span>
+                <span>
+                  Öffne Stempel in <strong>Chrome</strong> auf deinem Android-Gerät.
+                </span>
+              </li>
+              <li>
+                <span className="install-steps__num">2</span>
+                <span>
+                  Tippe oben rechts auf das <strong>Dreipunkt-Menü</strong>.
+                </span>
+              </li>
+              <li>
+                <span className="install-steps__num">3</span>
+                <span>
+                  Wähle <strong>„App installieren“</strong> oder <strong>„Zum Startbildschirm hinzufügen“</strong>.
+                </span>
+              </li>
+            </ol>
+          ) : (
+            <>
+              <p className="install-guide__lead">
+                <strong>iPhone / iPad (Safari):</strong> Teilen-Symbol → „Zum Home-Bildschirm“ → „Hinzufügen“.
+              </p>
+              <p className="install-guide__lead">
+                <strong>Android (Chrome):</strong> Dreipunkt-Menü → „App installieren“ oder „Zum Startbildschirm
+                hinzufügen“.
+              </p>
+              <p className="install-guide__lead">
+                <strong>Desktop (Chrome / Edge):</strong> Symbol in der Adressleiste oder Browser-Menü → „App
+                installieren“.
+              </p>
+            </>
+          )}
+          <p className="install-guide__note">
+            Die App ist eine PWA – sie wird direkt aus dem Browser installiert und muss nicht über App Store oder Play
+            Store geladen werden.
+          </p>
+        </div>
+        <div className="modal__footer">
+          <button type="button" className="btn btn--primary" onClick={() => setInstallHelpOpen(false)}>
+            Verstanden
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

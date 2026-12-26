@@ -1902,3 +1902,12 @@
   color: var(--mint-ink);
   background: var(--mint);
 }
+
+/* Auf Touch-Geräten und kleinen Displays gibt es kein Hover – die Tooltips
+   würden sonst unsichtbar über den linken Rand hinausragen und die Seite
+   horizontal verbreitern. */
+@media (hover: none), (max-width: 720px) {
+  .chart-tip {
+    display: none;
+  }
+}

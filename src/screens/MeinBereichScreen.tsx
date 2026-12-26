@@ -1,15 +1,21 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { format, startOfWeek } from 'date-fns';
 import { de } from 'date-fns/locale';
 import {
   AlertCircle,
   ArrowRight,
+  Briefcase,
   CalendarDays,
+  ClipboardList,
+  Coffee,
   KeyRound,
   LogOut,
   MessageCircle,
+  Palmtree,
   Send,
+  StickyNote,
+  Thermometer,
   Timer,
   TrendingUp,
   UserPlus,
@@ -23,7 +29,20 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useNow } from '../hooks/useNow';
-import { formatDateMedium, formatDuration, formatSignedDuration, initialsOf } from '../lib/format';
+import {
+  formatDateMedium,
+  formatDuration,
+  formatSignedDuration,
+  initialsOf,
+  pluralize,
+} from '../lib/format';
+import {
+  buildActivityLog,
+  getPersonalStats,
+  getVacationSummary,
+  type ActivityEvent,
+  type ActivityKind,
+} from '../lib/personal';
 import { getDayStats, getRangeStats, toDateKey, todayKey } from '../lib/time';
 import type { MessagesOverview, UserRole } from '../types';
 
@@ -38,9 +57,27 @@ function chatTime(iso: string): string {
   return format(date, 'd. MMM', { locale: de });
 }
 
+function activityIcon(kind: ActivityKind) {
+  switch (kind) {
+    case 'work':
+      return <Timer size={15} aria-hidden="true" />;
+    case 'break':
+      return <Coffee size={15} aria-hidden="true" />;
+    case 'project':
+      return <Briefcase size={15} aria-hidden="true" />;
+    case 'absence':
+      return <CalendarDays size={15} aria-hidden="true" />;
+    case 'vacation':
+      return <Palmtree size={15} aria-hidden="true" />;
+    case 'message':
+      return <MessageCircle size={15} aria-hidden="true" />;
+  }
+}
+
 export function MeinBereichScreen() {
   const { state, syncVacationRequests } = useApp();
-  const { user, unreadMessages, changePassword, logout, refreshAuth, notifyMessagesChanged } = useAuth();
+  const { user, unreadMessages, changePassword, logout, refreshAuth, refreshUnread, notifyMessagesChanged } =
+    useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const now = useNow(30000);
@@ -53,6 +90,11 @@ export function MeinBereichScreen() {
   const [repeatPassword, setRepeatPassword] = useState('');
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [savingPassword, setSavingPassword] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  const [notePeerId, setNotePeerId] = useState('');
+  const [noteText, setNoteText] = useState('');
+  const [noteSending, setNoteSending] = useState(false);
+  const [noteError, setNoteError] = useState<string | null>(null);
 
   const loadOverview = useCallback(async () => {
     try {
@@ -83,6 +125,17 @@ export function MeinBereichScreen() {
     };
   }, [loadOverview, syncVacationRequests]);
 
+  useEffect(() => {
+    if (!user) return;
+    const selectable = (overview?.directory ?? []).filter(
+      (person) => person.id !== user.id && person.active !== false,
+    );
+    if (notePeerId && selectable.some((person) => person.id === notePeerId)) return;
+    const preferred = selectable.find((person) => person.role === 'chef') ?? selectable[0];
+    if (preferred) setNotePeerId(preferred.id);
+    else if (notePeerId) setNotePeerId('');
+  }, [overview, user, notePeerId]);
+
   if (!user) return null;
 
   const today = new Date(nowMs);
@@ -95,8 +148,86 @@ export function MeinBereichScreen() {
 
   const firstName = user.name.trim().split(/\s+/)[0] || user.name;
   const recentChats = (overview?.conversations ?? []).filter((item) => item.lastMessage).slice(0, 4);
-  const colleagues = overview?.directory ?? [];
+  const directory = overview?.directory ?? [];
+  const colleagues = directory.filter((person) => person.id !== user.id);
   const isChef = user.role === 'chef';
+  const year = today.getFullYear();
+  const vacation = getVacationSummary(state, year);
+  const stats = getPersonalStats(state, year, nowMs);
+  const localEvents = useMemo(() => buildActivityLog(state), [state]);
+  const messageEvents: ActivityEvent[] = (overview?.conversations ?? [])
+    .filter((item) => item.lastMessage?.from === user.id)
+    .map((item) => ({
+      id: `message-${item.peer.id}-${item.lastMessage!.id}`,
+      at: item.lastMessage!.createdAt,
+      kind: 'message',
+      title: `Nachricht an ${item.peer.name}`,
+      detail: item.lastMessage!.text,
+    }));
+  const activity = [...localEvents, ...messageEvents].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const recentActivity = activity.slice(0, 4);
+  const sentChats = (overview?.conversations ?? [])
+    .filter((item) => item.lastMessage?.from === user.id)
+    .slice(0, 3);
+
+  const handleNoteSubmit = async (event?: FormEvent<HTMLFormElement>) => {
+    event?.preventDefault();
+    if (noteSending) return;
+    const target = colleagues.find((person) => person.id === notePeerId);
+    const text = noteText.trim();
+    if (!target || target.active === false) {
+      setNoteError('Bitte wähle eine aktive Person aus.');
+      return;
+    }
+    if (!text) {
+      setNoteError('Schreibe zuerst eine kurze Nachricht.');
+      return;
+    }
+    if (text.length > 2000) {
+      setNoteError('Eine Nachricht darf höchstens 2.000 Zeichen lang sein.');
+      return;
+    }
+    setNoteSending(true);
+    setNoteError(null);
+    try {
+      const response = await fetch('/api/messages', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: target.id, text }),
+      });
+      let data: { ok?: boolean; error?: string } | null = null;
+      try {
+        data = (await response.json()) as { ok?: boolean; error?: string };
+      } catch {
+        data = null;
+      }
+      if (response.status === 401) {
+        await refreshAuth();
+        return;
+      }
+      if (!response.ok || !data?.ok) {
+        setNoteError(data?.error || 'Die Kurznotiz konnte nicht gesendet werden.');
+        return;
+      }
+      setNoteText('');
+      toast(`Kurznotiz an ${target.name} gesendet.`);
+      await loadOverview();
+      await refreshUnread();
+      notifyMessagesChanged();
+    } catch {
+      setNoteError('Der Server ist gerade nicht erreichbar. Bitte prüfe deine Verbindung.');
+    } finally {
+      setNoteSending(false);
+    }
+  };
+
+  const handleNoteKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      void handleNoteSubmit();
+    }
+  };
 
   const openPasswordModal = () => {
     setCurrentPassword('');
@@ -250,6 +381,288 @@ export function MeinBereichScreen() {
             </span>
           </Link>
         </div>
+      </div>
+
+      <div className="me-row">
+        <section className="card me-card me-vacation" aria-label="Persönliche Urlaubsübersicht">
+          <header className="me-vacation__head">
+            <div>
+              <p className="card-kicker">Mein Urlaub {year}</p>
+              <h2 className="card-title">Persönliche Urlaubsübersicht</h2>
+              <p className="me-vacation__sub">
+                Nur für dich sichtbar – dieselbe Berechnung wie im Abwesenheitsbereich.
+              </p>
+            </div>
+            <span className="me-vacation__icon" aria-hidden="true">
+              <Palmtree size={20} />
+            </span>
+          </header>
+
+          <div className="me-vacation__grid">
+            <div className="me-vacation__cell">
+              <span>Gesamt</span>
+              <strong>
+                {vacation.entitlement} {pluralize(vacation.entitlement, 'Tag', 'Tage')}
+              </strong>
+            </div>
+            <div className="me-vacation__cell">
+              <span>Genommen</span>
+              <strong>
+                {vacation.used} {pluralize(vacation.used, 'Tag', 'Tage')}
+              </strong>
+            </div>
+            <div className="me-vacation__cell">
+              <span>Geplant</span>
+              <strong>
+                {vacation.planned} {pluralize(vacation.planned, 'Tag', 'Tage')}
+              </strong>
+            </div>
+            <div className="me-vacation__cell me-vacation__cell--open">
+              <span>Noch offen</span>
+              <strong>
+                {vacation.open} {pluralize(vacation.open, 'Tag', 'Tage')}
+              </strong>
+            </div>
+          </div>
+
+          <div
+            className="me-vacation__progress"
+            role="progressbar"
+            aria-label="Genutzter und geplanter Urlaub"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={vacation.progress}
+          >
+            <span style={{ width: `${vacation.progress}%` }} />
+          </div>
+          <p className="me-vacation__hint">
+            {vacation.planned > 0
+              ? `${vacation.planned} ${pluralize(vacation.planned, 'Tag', 'Tage')} aus offenen Anträgen sind reserviert – genehmigt werden sie erst nach Freigabe angerechnet.`
+              : vacation.entitlement > 0
+                ? 'Genehmigter Urlaub wird direkt angerechnet; offene Anträge erscheinen als „Geplant“.'
+                : 'Lege deinen Jahresurlaub in den Einstellungen fest, um dein Urlaubskonto zu sehen.'}
+          </p>
+
+          <div className="me-actions">
+            <Link to="/abwesenheiten?neu=urlaub" className="me-action">
+              <span className="me-action__icon me-action__icon--vacation" aria-hidden="true">
+                <Palmtree size={18} />
+              </span>
+              <span className="me-action__text">
+                <small>Urlaub</small>
+                <strong>Urlaub anfragen</strong>
+                <span>Zeitraum auswählen und zur Genehmigung senden.</span>
+              </span>
+              <span className="me-action__cta">
+                Anfragen <ArrowRight size={14} aria-hidden="true" />
+              </span>
+            </Link>
+            <Link to="/abwesenheiten?neu=krank" className="me-action">
+              <span className="me-action__icon me-action__icon--sick" aria-hidden="true">
+                <Thermometer size={18} />
+              </span>
+              <span className="me-action__text">
+                <small>Krankheit</small>
+                <strong>Krank melden</strong>
+                <span>Abwesenheit direkt als Krankmeldung erfassen.</span>
+              </span>
+              <span className="me-action__cta">
+                Melden <ArrowRight size={14} aria-hidden="true" />
+              </span>
+            </Link>
+          </div>
+        </section>
+
+        <section className="card me-card me-note" aria-label="Kurz notiert">
+          <header className="card-head">
+            <div>
+              <p className="card-kicker">Kurz notiert</p>
+              <h2 className="card-title">Schnell an Kolleg:innen</h2>
+            </div>
+            <Link to="/nachrichten" className="text-link">
+              Postfach <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          </header>
+
+          <form className="me-note__form" onSubmit={(event) => void handleNoteSubmit(event)} noValidate>
+            <div className="form-field">
+              <label className="form-label" htmlFor="me-note-peer">
+                An
+              </label>
+              <select
+                id="me-note-peer"
+                className="input select"
+                value={notePeerId}
+                onChange={(event) => {
+                  setNotePeerId(event.target.value);
+                  setNoteError(null);
+                }}
+                disabled={noteSending || colleagues.length === 0}
+              >
+                {colleagues.length === 0 && <option value="">Keine Kolleg:innen verfügbar</option>}
+                {colleagues.map((person) => (
+                  <option key={person.id} value={person.id} disabled={person.active === false}>
+                    {person.name}
+                    {person.role === 'chef' ? ' · Studioleitung' : ''}
+                    {person.active === false ? ' (deaktiviert)' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="form-field">
+              <label className="form-label" htmlFor="me-note-text">
+                <StickyNote size={13} aria-hidden="true" /> Nachricht
+              </label>
+              <textarea
+                id="me-note-text"
+                className="input textarea"
+                rows={3}
+                maxLength={2000}
+                placeholder={
+                  colleagues.length === 0
+                    ? 'Sobald Kolleg:innen angelegt sind, kannst du hier schreiben.'
+                    : 'Kurz Hallo sagen, nachfragen oder eine Idee teilen …'
+                }
+                value={noteText}
+                onChange={(event) => {
+                  setNoteText(event.target.value);
+                  setNoteError(null);
+                }}
+                onKeyDown={handleNoteKeyDown}
+                disabled={noteSending || colleagues.length === 0}
+              />
+            </div>
+            {noteError && (
+              <div className="form-error" role="alert">
+                <AlertCircle size={16} aria-hidden="true" />
+                <span>{noteError}</span>
+              </div>
+            )}
+            <div className="me-note__foot">
+              <span className="me-note__hint">Privat · nur du und die Empfänger:in · Enter sendet</span>
+              <button
+                type="submit"
+                className="btn btn--primary btn--sm"
+                disabled={noteSending || noteText.trim().length === 0 || !notePeerId}
+              >
+                <Send size={15} aria-hidden="true" /> {noteSending ? 'Wird gesendet …' : 'Senden'}
+              </button>
+            </div>
+          </form>
+
+          {sentChats.length > 0 && (
+            <div className="me-note__sent">
+              <span className="me-note__label">Zuletzt gesendet</span>
+              {sentChats.map((item) => (
+                <Link key={item.peer.id} to={`/nachrichten?mit=${item.peer.id}`} className="me-sent">
+                  <span className="me-sent__body">
+                    <strong>An {item.peer.name}</strong>
+                    <small>{item.lastMessage?.text}</small>
+                  </span>
+                  <em>{item.lastMessage ? chatTime(item.lastMessage.createdAt) : ''}</em>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      <div className="me-row">
+        <section className="card me-card" aria-label="Meine Statistik">
+          <header className="card-head">
+            <div>
+              <p className="card-kicker">Mein Jahr {year}</p>
+              <h2 className="card-title">Meine Statistik</h2>
+            </div>
+            <Link to="/berichte" className="text-link">
+              Berichte <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          </header>
+          <div className="me-stats">
+            <div className="me-stat">
+              <span>Arbeitsstunden</span>
+              <strong>{formatDuration(stats.workSeconds)}</strong>
+              <small>bis heute</small>
+            </div>
+            <div className="me-stat">
+              <span>Sollzeit</span>
+              <strong>{formatDuration(stats.targetSeconds)}</strong>
+              <small>laut Wochenplan</small>
+            </div>
+            <div className="me-stat">
+              <span>Saldo</span>
+              <strong
+                className={
+                  stats.saldoSeconds > 0 ? 'is-pos' : stats.saldoSeconds < 0 ? 'is-neg' : ''
+                }
+              >
+                {formatSignedDuration(stats.saldoSeconds)}
+              </strong>
+              <small>Arbeitszeit + Abwesenheit − Soll</small>
+            </div>
+            <div className="me-stat">
+              <span>Top-Projekt</span>
+              <strong className="me-stat__name">{stats.topProject ? stats.topProject.name : '–'}</strong>
+              <small>{stats.topProject ? formatDuration(stats.topProject.seconds) : 'Noch keine Zeiten'}</small>
+            </div>
+            <div className="me-stat">
+              <span>Urlaub genommen</span>
+              <strong>
+                {stats.vacationDays} {pluralize(stats.vacationDays, 'Tag', 'Tage')}
+              </strong>
+              <small>{year}</small>
+            </div>
+            <div className="me-stat">
+              <span>Krank</span>
+              <strong>
+                {stats.sickDays} {pluralize(stats.sickDays, 'Tag', 'Tage')}
+              </strong>
+              <small>{year}</small>
+            </div>
+          </div>
+        </section>
+
+        <section className="card me-card" aria-label="Protokoll">
+          <header className="card-head">
+            <div>
+              <p className="card-kicker">Meine Aktionen</p>
+              <h2 className="card-title">Protokoll</h2>
+            </div>
+            <button
+              type="button"
+              className="text-link me-log-open"
+              onClick={() => setLogOpen(true)}
+              disabled={activity.length === 0}
+            >
+              Alle ansehen <ArrowRight size={15} aria-hidden="true" />
+            </button>
+          </header>
+          {recentActivity.length > 0 ? (
+            <ul className="me-log">
+              {recentActivity.map((event) => (
+                <li key={event.id} className="me-log__item">
+                  <span className={`me-log__icon me-log__icon--${event.kind}`} aria-hidden="true">
+                    {activityIcon(event.kind)}
+                  </span>
+                  <span className="me-log__body">
+                    <strong>{event.title}</strong>
+                    <small>{event.detail}</small>
+                  </span>
+                  <time className="me-log__time" dateTime={event.at}>
+                    {format(new Date(event.at), 'dd.MM., HH:mm', { locale: de })}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState
+              compact
+              icon={<ClipboardList size={22} />}
+              title="Noch keine Aktionen"
+              description="Sobald du Zeiten, Projekte, Abwesenheiten oder Nachrichten erfasst, erscheinen sie hier."
+            />
+          )}
+        </section>
       </div>
 
       <div className="me-row">
@@ -452,6 +865,49 @@ export function MeinBereichScreen() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={logOpen}
+        onClose={() => setLogOpen(false)}
+        title="Protokoll"
+        subtitle="Deine Aktionen mit Datum und Uhrzeit – neueste zuerst."
+        icon={<ClipboardList size={20} />}
+        size="md"
+      >
+        {activity.length > 0 ? (
+          <ul className="me-log me-log--full">
+            {activity.slice(0, 80).map((event) => (
+              <li key={event.id} className="me-log__item">
+                <span className={`me-log__icon me-log__icon--${event.kind}`} aria-hidden="true">
+                  {activityIcon(event.kind)}
+                </span>
+                <span className="me-log__body">
+                  <strong>{event.title}</strong>
+                  <small>{event.detail}</small>
+                </span>
+                <time className="me-log__time" dateTime={event.at}>
+                  {format(new Date(event.at), 'dd.MM.yyyy, HH:mm', { locale: de })}
+                </time>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState
+            compact
+            icon={<ClipboardList size={22} />}
+            title="Noch keine Aktionen"
+            description="Sobald du Zeiten, Projekte, Abwesenheiten oder Nachrichten erfasst, erscheinen sie hier."
+          />
+        )}
+        {activity.length > 80 && (
+          <p className="me-log__more">Die neuesten 80 Aktionen werden angezeigt.</p>
+        )}
+        <div className="modal__footer">
+          <button type="button" className="btn btn--primary" onClick={() => setLogOpen(false)}>
+            Schließen
+          </button>
+        </div>
       </Modal>
     </div>
   );

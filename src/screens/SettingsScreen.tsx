@@ -26,6 +26,7 @@ import { useToast } from '../context/ToastContext';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { downloadBackup } from '../lib/backup';
 import { formatNumber, initialsOf, parseDecimalInput } from '../lib/format';
+import { APP_RELEASE } from '../lib/seed';
 import { isValidEmail } from '../lib/validation';
 import type { RoundingMinutes, Settings, ThemeMode } from '../types';
 
@@ -53,7 +54,7 @@ interface PendingImport {
 export function SettingsScreen() {
   const { state, updateSettings, setTheme, clearAllData, importBackup, withdrawVacationRequest } = useApp();
   const { toast } = useToast();
-  const { canInstall, installed, promptInstall } = useInstallPrompt();
+  const { canInstall, installed, isIos, isAndroid, promptInstall } = useInstallPrompt();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState<Settings>(state.settings);
@@ -592,13 +593,27 @@ export function SettingsScreen() {
               <p className="settings-note">
                 <Info size={16} aria-hidden="true" />
                 <span>
-                  Öffne das Browser-Menü und wähle <strong>„App installieren“</strong>. Auf dem iPhone: Teilen-Symbol
-                  → <strong>„Zum Home-Bildschirm“</strong>.
+                  {isIos ? (
+                    <>
+                      Auf dem iPhone/iPad: Tippe in <strong>Safari</strong> auf das Teilen-Symbol und wähle{' '}
+                      <strong>„Zum Home-Bildschirm“</strong> → <strong>„Hinzufügen“</strong>.
+                    </>
+                  ) : isAndroid ? (
+                    <>
+                      Auf Android: Öffne das <strong>Chrome-Menü (⋮)</strong> und wähle{' '}
+                      <strong>„App installieren“</strong> oder <strong>„Zum Startbildschirm hinzufügen“</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Öffne das Browser-Menü und wähle <strong>„App installieren“</strong>. Auf dem iPhone: in Safari
+                      Teilen-Symbol → <strong>„Zum Home-Bildschirm“</strong>.
+                    </>
+                  )}
                 </span>
               </p>
             )}
             <p className="settings-about">
-              Stempel Studio 1.3 · Zeiten lokal, Team &amp; Nachrichten sicher auf Vercel.
+              Stempel Studio {APP_RELEASE} · Zeiten lokal, Team &amp; Nachrichten sicher auf Vercel.
             </p>
           </section>
         </aside>

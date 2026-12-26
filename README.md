@@ -2,7 +2,7 @@
 
 **Live:** [stempelapp-two.vercel.app](https://stempelapp-two.vercel.app) · **Quellcode:** [github.com/Celina-ai-art/stempelapp](https://github.com/Celina-ai-art/stempelapp)
 
-**Stempel Studio** ist die Team-App für Designagenturen, Kreativstudios und Freelancer: ein- und ausstempeln, Pausen erfassen, eigene Kundenprojekte anlegen, Berichte auswerten, Urlaub einreichen und genehmigen lassen – und sich mit Kolleg:innen und der Studioleitung **wie in einem privaten Messenger** unterhalten. Die App läuft live auf **Vercel**, der Quellcode liegt auf **GitHub**. Zeiten und Projekte bleiben in deinem Browser; Teamkonten, Urlaubsanträge und private Nachrichten werden serverseitig gespeichert.
+**Stempel Studio** ist die Team-App für Designagenturen, Kreativstudios und Freelancer: ein- und ausstempeln, Pausen erfassen, eigene Kundenprojekte anlegen, Berichte auswerten, Urlaub einreichen und genehmigen lassen – und sich mit Kolleg:innen und der Studioleitung **wie in einem privaten Messenger** unterhalten. Die App läuft live auf **Vercel**, der Quellcode liegt auf **GitHub**. Zeiten und Projekte bleiben in deinem Browser; Teamkonten, Urlaubsanträge und private Nachrichten werden serverseitig gespeichert. Als **PWA** lässt sich Stempel auf dem Smartphone installieren – auf dem **iPhone/iPad über Safari** und auf **Android über Chrome** – und läuft dann im Vollbild mit eigenem Icon wie eine native App.
 
 Das Erscheinungsbild ist wie ein Studio-Produkt gestaltet: Graphit-Papier mit feinem Raster, Kobaltblau als Leitfarbe, Limette für Aktionen und Koralle für Akzente, große editoriale Typografie (Bricolage Grotesque plus Instrument Serif Italic), gebogene Bento-Kacheln mit kräftigen Farben und ein dunkles Tinten-Seitenmenü. Der Dark Mode ist kein Anhängsel, sondern eigenständig durchgestaltet – inklusive PWA-Icons und Genehmigungsseite.
 
@@ -18,23 +18,23 @@ Das Erscheinungsbild ist wie ein Studio-Produkt gestaltet: Graphit-Papier mit fe
 | **Zeiten** | `/zeiten` | Alle Einträge nach Tagen gruppiert, Suche, Projekt- und Zeitraumfilter, Kennzahlen, manuelles Nachtragen von **Arbeitszeit & Pause in einer Maske** (mit Schnellwahl und Netto-Vorschau), Bearbeiten, Löschen, laufende Einträge stoppen |
 | **Projekte** | `/projekte` | Eigene Projekte mit Farbe, Kunde, Stundensatz und Stundenbudget; Budgetfortschritt, Monatsumsatz, Archivierung und Löschschutz für Projekte mit Zeiten |
 | **Berichte** | `/berichte` | Auswertung nach Woche, Monat, Quartal oder Jahr; Pastell-Kennzahlen, interaktives Balkendiagramm, Projektaufteilung inkl. Umsatz, Abwesenheiten, Tagesübersicht (Stundenzettel), CSV-Export und Druck-/PDF-Ansicht |
-| **Abwesenheiten** | `/abwesenheiten` | Urlaubsanträge mit Eingangsbestätigung, Genehmigungsseite und E-Mail-Benachrichtigungen; zusätzlich Krankheit, Feiertag, unbezahlt und Sonstiges; Jahresübersicht mit Urlaubsanspruch |
-| **Mein Bereich** | `/mein-bereich` | Persönliche Seite für jede:n Mitarbeiter:in und die Studioleitung: Profilkarte, eigene Zeit- und Urlaubskennzahlen, ungelesene Nachrichten, letzte Chats, Kolleg:innenliste, Passwort ändern, Abmelden |
+| **Abwesenheiten** | `/abwesenheiten` | Urlaubsanträge mit Eingangsbestätigung, Genehmigungsseite und E-Mail-Benachrichtigungen; zusätzlich Krankheit, Feiertag, unbezahlt und Sonstiges; Jahresübersicht mit Urlaubsanspruch. Schnellaktionen aus „Mein Bereich“ öffnen die Maske direkt passend vorausgewählt (`?neu=urlaub` bzw. `?neu=krank`) |
+| **Mein Bereich** | `/mein-bereich` | Persönliche Seite für jede:n Mitarbeiter:in und die Studioleitung: Profilkarte, **persönliche Urlaubsübersicht** (Gesamt, Genommen, Geplant, Noch offen), Schnellaktionen **Urlaub anfragen** / **Krank melden**, **Kurznotiz** an Kolleg:innen, **Meine Statistik**, **Protokoll** der eigenen Aktionen, letzte Chats, Kolleg:innenliste, Passwort ändern, Abmelden |
 | **Nachrichten** | `/nachrichten` | Privater 1:1-Messenger mit Chatliste, Suche, Blasen, Tages-Trennern, Ungelesen-Zählern, Lesebestätigungen („Gesendet“ / „Gelesen“), Live-Aktualisierung und mobiler Listen-/Chat-Ansicht |
 | **Team** | `/team` | Nur für die Studioleitung: Mitarbeiter:innen anlegen, Startpasswörter generieren, Rollen und Kontostatus verwalten, Passwörter zurücksetzen |
 | **Login** | `/login` | Erster Start richtet die Studioleitung ein; danach Anmeldung für alle Teammitglieder. Zeiterfassung bleibt auch ohne Anmeldung nutzbar |
-| **Einstellungen** | `/einstellungen` | Profil, E-Mail-Adressen für Urlaubsbenachrichtigungen, individueller Wochenplan (Mo–So), Urlaubsanspruch, Rundung, Hell/Dunkel/System, Backup exportieren/importieren, alle Daten löschen, PWA-Installation |
-| **Mehr** | `/mehr` | Mobile Schaltzentrale zu Mein Bereich, Nachrichten, Team, Abwesenheiten, Berichten, Einstellungen, Design und Backup |
+| **Einstellungen** | `/einstellungen` | Profil, E-Mail-Adressen für Urlaubsbenachrichtigungen, individueller Wochenplan (Mo–So), Urlaubsanspruch, Rundung, Hell/Dunkel/System, Backup exportieren/importieren, alle Daten löschen, PWA-Installation mit iOS-/Android-Hinweis |
+| **Mehr** | `/mehr` | Mobile Schaltzentrale zu Mein Bereich, Nachrichten, Team, Abwesenheiten, Berichten, Einstellungen, Design, Backup und **App installieren** (iOS-/Android-Anleitung) |
 
 Weitere Eigenschaften:
 
 - **Leerer, sauberer Start:** Keine Demo-Daten, keine vorgefertigten Projekte, keine „Meine Arbeit“-Vorlage. Beim ersten Öffnen ist alles bei null; Projekte legst du selbst an – direkt auf der Startseite oder unter „Projekte“.
 - **Keine Minusstunden beim Start:** Soll und Saldo werden erst ab dem ersten erfassten Eintrag berechnet. Vorher und nach dem Zurücksetzen sind alle Werte `0:00` bzw. `+0:00 Std.`.
 - **Live & persistent:** Der laufende Timer bleibt beim Neuladen erhalten und wird in allen Tabs synchronisiert.
-- **Responsive:** Desktop mit Seitenleiste, Tablet und Smartphone mit unterer Navigation und Bottom-Sheet-Dialogen.
+- **Mobil optimiert:** Desktop mit Seitenleiste, Tablet und Smartphone mit unterer Navigation und Bottom-Sheet-Dialogen. Das Layout ist für Bildschirmbreiten ab 320 px optimiert (u. a. iPhone 390×844 und Android 360×800): kein horizontales Scrollen, Safe-Area-Abstände für Notch und Home-Indicator, Tooltips werden auf Touch-Geräten ausgeblendet.
 - **Dark Mode:** Hell, Dunkel oder Systemeinstellung – für die komplette App inklusive Diagramme, Formulare und Genehmigungsseite.
 - **Barrierefrei gedacht:** Fokusfallen in Dialogen, `aria`-Attribute, Tastaturbedienung (Esc schließt Dialoge), sichtbare Fokusringe, `prefers-reduced-motion`.
-- **PWA:** Manifest, Icons, Service Worker und Offline-Cache werden beim Build erzeugt.
+- **PWA für iOS & Android:** Manifest mit `id`, `display: standalone`, Icons (192, 512, maskable), Apple-Touch-Icon (180), iOS-Meta-Tags, Theme-Color für Hell und Dunkel, App-Shortcuts (Heute, Zeiten, Nachrichten, Mein Bereich), Service Worker und Offline-Cache werden beim Build erzeugt. Installationsanleitung je Plattform direkt in der App unter **Mehr → App installieren** und in den Einstellungen.
 
 ![Stempel – Abwesenheiten & Urlaubsanträge](docs/preview-absences.webp)
 
@@ -57,7 +57,12 @@ Jede angemeldete Person – egal ob Mitarbeiter:in oder Studioleitung – hat un
 
 - Profilkarte mit Avatar, Name, Rolle, E-Mail, „Dabei seit“ und Abmelden.
 - Bento-Kacheln: **Heute** und **Diese Woche** (aus der lokalen Zeiterfassung), **Offene Anträge** (Urlaubsanträge) und **Nachrichten** (ungelesen).
-- **Letzte Nachrichten** mit Direktlink in den Chat sowie **Deine Kolleg:innen** mit Ein-Klick-Kontaktaufnahme.
+- **Persönliche Urlaubsübersicht:** Gesamtanspruch, **Genommen**, **Geplant** (reserviert aus offenen Anträgen) und **Noch offen** mit Fortschrittsbalken – dieselbe Berechnung wie im Abwesenheitsbereich. Nur die Person selbst sieht ihr Urlaubskonto.
+- **Schnellaktionen:** „Urlaub anfragen“ öffnet direkt die Urlaubsmaske unter `/abwesenheiten?neu=urlaub`, „Krank melden“ die Abwesenheitsmaske mit vorausgewählter Krankmeldung unter `/abwesenheiten?neu=krank`. Nach dem Öffnen wird der Parameter aus der Adresse entfernt.
+- **Kurznotiz an Kolleg:innen:** Empfänger:in aus dem Team auswählen, kurz schreiben, **Enter sendet** (Shift + Enter für eine neue Zeile). Die Notiz wird als normale private 1:1-Nachricht über `/api/messages` verschickt – mit denselben Privatsphäre-Regeln wie im Messenger (keine Gruppen, keine Anhänge, für die Studioleitung nicht mitlesbar). Zuletzt gesendete Notizen erscheinen mit Link in den Chat.
+- **Meine Statistik:** Arbeitsstunden (bis heute), Sollzeit laut Wochenplan, Saldo, Top-Projekt, genommene Urlaubstage und Krankheitstage des laufenden Jahres.
+- **Protokoll:** die letzten eigenen Aktionen auf einen Blick (zuletzt gesendete Nachrichten, Projektanlage, erfasste oder bearbeitete Arbeitszeit/Pausen, Abwesenheiten, Urlaubsanträge inkl. Statuswechsel). Über **Alle ansehen** öffnet sich das vollständige Protokoll (bis zu 80 Einträge, neueste zuerst). Es wird aus den vorhandenen lokalen Daten und den letzten gesendeten Nachrichten abgeleitet – kein zusätzliches Tracking.
+- **Letzte Nachrichten** mit Direktlink in den Chat sowie **Deine Kolleg:innen** (ohne die eigene Person) mit Ein-Klick-Kontaktaufnahme.
 - **Passwort ändern** (aktuelle Prüfung, mindestens 8 Zeichen) und Abmelden.
 - Die Studioleitung sieht zusätzlich den Link zur Teamverwaltung. Mitarbeiter:innen haben keinen Zugriff auf `/team`.
 
@@ -138,7 +143,7 @@ Die Anträge liegen als JSON-Dateien unter `vacation-requests/<id>.json` in eine
 - **Vercel-Projekt:** `stempelapp` (Team `celina23`) – verbunden mit dem Branch `main`. Jeder Push auf `main` startet automatisch ein neues Production-Deployment.
 - **Framework-Preset:** Vite · **Build Command:** `npm run build` · **Output Directory:** `dist`
 - **SPA-Routing, Cache- und Security-Header:** in [`vercel.json`](vercel.json)
-- **Serverless Functions:** unter `api/` (Urlaubsanträge, Entscheidung, Zurückziehen, Health)
+- **Serverless Functions:** unter `api/` (Auth/Session, Team, Nachrichten, Urlaubsanträge, Entscheidung, Zurückziehen, Health)
 - **Storage:** Vercel Blob `stempel-vacations` (privat, Region `fra1`), verbunden für Production, Preview und Development.
 - **PWA:** Manifest, Icons, Service Worker und Offline-Cache werden beim Vercel-Build automatisch mit ausgeliefert. Die Seite ist per HTTPS erreichbar und damit direkt auf Android und iPhone installierbar.
 - **Wichtig für Offline:** Zeiten und Projekte funktionieren offline; das Einreichen/Genehmigen von Urlaubsanträgen benötigt Internet.
@@ -173,11 +178,34 @@ npm run dev
 - Der Vite-Dev-Server liefert nur das Frontend. Die APIs für Urlaub, Anmeldung, Team und Nachrichten (Vercel Functions + Blob) laufen dort nicht. Für die komplette Funktion inklusive Login, Messenger und Urlaubsanträgen lokal `npx vercel dev` (mit verknüpftem Projekt und Umgebungsvariablen; `vercel env pull .env.local`) oder die Live-URL verwenden.
 - Für einen lokalen Produktionslauf der Oberfläche: `npm run build && npm start` → <http://localhost:8790> (Express liefert `dist/` und `/api/health`, aber nicht die Urlaubs-API).
 
-### PWA auf dem Handy installieren
+### PWA auf dem Handy installieren (iOS & Android)
 
-- **Android/Chrome:** Browser-Menü → „App installieren“ (oder die Schaltfläche in den Einstellungen, sobald Chrome die App als installierbar erkennt).
-- **iPhone/Safari:** Teilen-Symbol → „Zum Home-Bildschirm“ → „Hinzufügen“.
-- Die Live-App unter <https://stempelapp-two.vercel.app> ist bereits per HTTPS erreichbar.
+Stempel ist eine **Progressive Web App (PWA)**. Sie wird direkt aus dem Browser installiert – kein App Store, kein Play Store, keine Developer-Accounts nötig. Die Live-App unter <https://stempelapp-two.vercel.app> ist per HTTPS erreichbar und erfüllt damit die Installationsvoraussetzungen.
+
+**iPhone / iPad (Safari):**
+
+1. Die Live-Adresse in **Safari** öffnen (auf dem iPhone/iPad, nicht in Chrome oder In-App-Browsern).
+2. Unten auf das **Teilen-Symbol** tippen.
+3. **„Zum Home-Bildschirm“** wählen und mit **„Hinzufügen“** bestätigen.
+4. Stempel erscheint mit eigenem Icon auf dem Home-Bildschirm und startet im Vollbild (Standalone-Modus).
+
+**Android (Chrome):**
+
+1. Die Live-Adresse in **Chrome** öffnen.
+2. Oben rechts das **Dreipunkt-Menü (⋮)** antippen.
+3. **„App installieren“** wählen – oder, falls nicht angeboten, **„Zum Startbildschirm hinzufügen“**.
+4. Bestätigen; Stempel liegt danach als App-Icon auf dem Startbildschirm bzw. in der App-Übersicht.
+
+**In der App:** Unter **Mehr → App installieren – iOS & Android** zeigt Stempel die passende Anleitung für das erkannte Gerät (iPhone, Android oder Desktop). Auf Android und Desktop erscheint bei Verfügbarkeit direkt der native Installationsdialog von Chrome/Edge; auf iOS gibt es keinen solchen Browser-Dialog, daher die Schritt-für-Schritt-Anleitung. In den **Einstellungen** steht derselbe plattformspezifische Hinweis.
+
+**Nach der Installation:**
+
+- **Vollbild & eigenes Icon:** `display: standalone`, Theme-Color für Hell und Dunkel, Safe-Area-Abstände für Notch und Home-Indicator.
+- **Shortcuts:** Langes Drücken auf das App-Icon zeigt Abkürzungen zu **Heute**, **Zeiten**, **Nachrichten** und **Mein Bereich**.
+- **Offline:** Der Service Worker cached die Oberfläche; Zeiterfassung funktioniert weiter offline. Anmeldung, Messenger und Urlaubsanträge brauchen Internet.
+- **Daten:** Zeiten und Projekte bleiben lokal im Browser des jeweiligen Geräts – eine Synchronisation zwischen Handy und Desktop gibt es nicht (dafür Backup exportieren/importieren). Für Team- und Nachrichtenfunktionen meldet sich jedes Gerät separat an.
+
+> **Hinweis zur Verfügbarkeit:** Damit ist Stempel auf iPhone, iPad und Android installierbar und wie eine App nutzbar. Eine Veröffentlichung in Apples App Store oder Googles Play Store ist damit nicht verbunden – dafür wären native Builds und kostenpflichtige Developer-Konten nötig.
 
 ## Arbeitsweise & Rechenlogik
 
@@ -276,12 +304,13 @@ stempelapp/
 │   │   ├── csv.ts             # CSV-Stundenzettel
 │   │   ├── seed.ts            # leerer Startzustand & Standardeinstellungen
 │   │   ├── format.ts          # deutsche Formatierung (Dauer, Währung, Datum)
+│   │   ├── personal.ts        # Mein Bereich: Urlaubsübersicht, persönliche Statistik, Protokoll
 │   │   ├── palette.ts         # Projektfarben
 │   │   ├── catalog.ts         # Abwesenheitsarten & Regeln
 │   │   └── theme.ts           # Design-Auflösung
 │   ├── screens/               # Home, Times, Projects, Reports, Absences, Approval, Settings, More, Login, MeinBereich, Messages, Team, NotFound
 │   ├── styles/                # tokens.css, base.css, layout.css, components.css, pages.css, redesign.css, team.css
-│   ├── test/                  # Unit-Tests (Zeitlogik, Validierung, CSV, Backup, Startzustand)
+│   ├── test/                  # Unit-Tests (Zeitlogik, Validierung, CSV, Backup, Startzustand, Mein Bereich)
 │   ├── App.tsx
 │   ├── main.tsx
 │   └── types.ts
@@ -353,12 +382,13 @@ interface AppState {
 
 ```bash
 npm run typecheck   # TypeScript strict
-npm test            # 40 Unit-Tests (Vitest)
+npm test            # 52 Unit-Tests (Vitest)
 npm run build       # Typprüfung + Produktionsbuild inkl. PWA
 ```
 
 Die Unit-Tests prüfen unter anderem:
 
+- **Mein Bereich:** persönliche Urlaubsübersicht (genehmigt, reserviert, abgelehnt/ignoriert, Jahresrand, 0 Anspruch), persönliche Statistik (Netto-Arbeitszeit inkl. verknüpfter Pausen, Soll, Saldo, Top-Projekt, Urlaubs-/Krankheitstage) und Protokoll (chronologische Reihenfolge, Statuswechsel von Anträgen, leeres Protokoll),
 - Rundung und Dauerberechnung (inkl. laufender Einträge),
 - Tages- und Zeitraumkennzahlen inkl. Erfassungsbeginn (keine Minusstunden vor dem ersten Eintrag), Urlaubs-/Krankheitsanrechnung und Kürzung bis heute,
 - Perioden- und Bucket-Bildung für Woche, Monat, Quartal und Jahr,
@@ -391,6 +421,8 @@ npm run qa:team
 
 Prüft gegen die Live-Umgebung: Studio über `/login` einrichten, Mitarbeiter:innen über die Team-Seite anlegen (inkl. generierter Startpasswörter und Zugangsdaten-Dialog), Anmeldung als Mitarbeiterin, persönliche Seite „Mein Bereich“, 1:1-Nachrichten an Chef und Kollegen, Lesebestätigungen („Gesendet“ → „Gelesen“), Ungelesen-Zähler, Sichtschutz (Chef sieht keine fremden Chats), Passwortwechsel mit neuer Anmeldung sowie Deaktivierung eines Kontos.
 
+Für die Handy- und PWA-Prüfung (Version 1.5.0) wurden die Ansichten „Mein Bereich“ (Urlaubsübersicht, Schnellaktionen, Kurznotiz mit Enter-Versand, Statistik, Protokoll inkl. Modal), „Abwesenheiten“ (`?neu=urlaub` / `?neu=krank`), „Mehr“ (Installationskachel + plattformspezifische Anleitung) und „Einstellungen“ auf **iPhone 390×844**, **Android 360×800** und **Android 320×640** (hell und dunkel) geprüft – inklusive Manifest, Icons, Theme-Color, Apple-Meta-Tags, Service Worker und horizontalem Überlauf.
+
 > **Hinweis:** Der Test erwartet einen frischen Blob-Store (`setupRequired: true`) und legt echte Testkonten an. Danach den Store wieder leeren (`vercel blob empty-store --confirm-name <STORE_ID>`), damit die eigene Studio-Einrichtung wieder über `/login` möglich ist. Die Screenshots landen in `screenshots/` und wurden für die Vorschaubilder in `docs/` verwendet.
 
 ## Bewusste Entscheidungen & Grenzen
@@ -402,7 +434,8 @@ Prüft gegen die Live-Umgebung: Studio über `/login` einrichten, Mitarbeiter:in
 - **E-Mail-Dienst:** Für den echten Versand wird ein Resend-API-Schlüssel benötigt. Ohne ihn bleiben Anträge funktionsfähig, aber der Versandstatus ist „nicht eingerichtet“.
 - **Feiertage:** Gesetzliche Feiertage werden nicht automatisch nach Bundesland erkannt; du trägst sie bei Bedarf als Abwesenheit vom Typ „Feiertag“ ein.
 - **Über Mitternacht:** Einträge werden dem Starttag zugeordnet; die Tagesübersicht zeigt sie dort vollständig an.
-- **Keine Zeiten-Datenbank:** Der Express-Server ist rein statisch; auf Vercel werden nur Urlaubsanträge im Blob-Store gespeichert.
+- **Keine Zeiten-Datenbank:** Der Express-Server ist rein statisch; auf Vercel werden Teamkonten, Chats und Urlaubsanträge im privaten Blob-Store gespeichert – Arbeitszeiten, Projekte und Einstellungen bleiben lokal im Browser.
+- **PWA statt App Store:** Stempel ist als PWA für iOS und Android installierbar (Home-Bildschirm, Vollbild, Offline-Cache, Shortcuts). Eine native Veröffentlichung in App Store oder Play Store ist nicht Teil des Projekts.
 - **Designsprache:** Das Studio-Redesign ist als eigenes Layer in `src/styles/redesign.css` über den Tokens aufgebaut. Farben, Radien, Schatten und Kacheln liegen zentral in `tokens.css` und funktionieren in Hell und Dunkel. Die App ist damit ohne Framework-Wechsel neu gestaltet; Funktionslogik und Datenmodell blieben unverändert.
 - **Sprache:** Die Oberfläche ist durchgehend deutsch (de-DE, EUR, deutsches Datums- und Zahlenformat).
 

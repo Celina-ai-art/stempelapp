@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   CalendarDays,
   ChevronLeft,
@@ -136,6 +137,7 @@ export function AbsencesScreen() {
     forgetVacationRequest,
   } = useApp();
   const { toast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
   const now = useNow(30000);
   const todayK = todayKey(now);
   const currentYear = now.getFullYear();
@@ -163,6 +165,18 @@ export function AbsencesScreen() {
   useEffect(() => {
     void syncVacationRequests();
   }, [syncVacationRequests]);
+
+  // Direktaufrufe aus „Mein Bereich“: /abwesenheiten?neu=urlaub bzw. ?neu=krank
+  useEffect(() => {
+    const neu = searchParams.get('neu');
+    if (neu === 'urlaub' || neu === 'krank') {
+      setEditAbsence(null);
+      setInitialType(neu);
+      setModalOpen(true);
+      setYear(currentYear);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams, currentYear]);
 
   const handleSync = async () => {
     if (syncing) return;

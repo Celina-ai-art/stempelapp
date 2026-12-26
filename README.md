@@ -1,6 +1,8 @@
 # Stempel – Zeiterfassung, die sich leicht anfühlt
 
-**Stempel** ist eine komplette deutsche Arbeitserfassungs-App als installierbare PWA: ein- und ausstempeln, Pausen erfassen, Zeiten nachtragen, Projekte mit Stundensatz und Budget pflegen, Berichte auswerten, Abwesenheiten planen und Daten sichern. Alles läuft lokal in deinem Browser – ohne Konto, ohne Cloud und ohne Backend-Zwang.
+**Live:** [stempelapp-two.vercel.app](https://stempelapp-two.vercel.app) · **Quellcode:** [github.com/Celina-ai-art/stempelapp](https://github.com/Celina-ai-art/stempelapp)
+
+**Stempel** ist eine komplette deutsche Arbeitserfassungs-App als installierbare PWA: ein- und ausstempeln, Pausen erfassen, Zeiten nachtragen, Projekte mit Stundensatz und Budget pflegen, Berichte auswerten, Abwesenheiten planen und Daten sichern. Die App läuft live auf **Vercel**, der Quellcode liegt auf **GitHub**. Deine erfassten Zeiten bleiben dabei in deinem Browser – ohne Konto und ohne Serverdatenbank.
 
 ![Stempel – Startseite](docs/preview-home.webp)
 
@@ -27,9 +29,30 @@ Weitere Eigenschaften:
 
 ![Stempel – Berichte](docs/preview-reports.webp)
 
-## Schnellstart
+## Live-Deployment (GitHub + Vercel)
 
-Voraussetzungen: **Node.js 20 oder neuer** und **npm**.
+- **Live-App:** <https://stempelapp-two.vercel.app>
+- **GitHub-Repository:** <https://github.com/Celina-ai-art/stempelapp>
+- **Vercel-Projekt:** `stempelapp` (Team `celina23`) – verbunden mit dem Branch `main`. Jeder Push auf `main` startet automatisch ein neues Production-Deployment.
+- **Framework-Preset:** Vite · **Build Command:** `npm run build` · **Output Directory:** `dist`
+- **SPA-Routing, Cache- und Security-Header:** in [`vercel.json`](vercel.json)
+- **Health-Endpunkt auf Vercel:** [`api/health.js`](api/health.js) → <https://stempelapp-two.vercel.app/api/health>
+- **PWA:** Manifest, Icons, Service Worker und Offline-Cache werden beim Vercel-Build automatisch mit ausgeliefert. Die Seite ist per HTTPS erreichbar und damit direkt auf Android und iPhone installierbar.
+
+Eigenes Vercel-Projekt anlegen (falls du das Repo forken und selbst deployen möchtest):
+
+```bash
+npm install -g vercel
+vercel login
+vercel link          # neues Projekt aus diesem Ordner erstellen
+vercel --prod        # Production-Deployment
+```
+
+Oder das Repository in der Vercel-Oberfläche importieren – die Einstellungen aus `vercel.json` werden automatisch erkannt. Geheimnisse oder Umgebungsvariablen sind nicht nötig.
+
+## Lokal entwickeln
+
+Voraussetzungen: **Node.js 22.12 oder neuer** (empfohlen: Node 24/26) und **npm**.
 
 ```bash
 cd stempelapp
@@ -40,7 +63,7 @@ npm run dev
 - App im Entwicklungsmodus: <http://localhost:5190> (fester Port, damit er nicht mit anderen Vite-Projekten kollidiert)
 - Der Dev-Server liefert nur das Frontend; die App braucht keine API.
 
-Für den Produktionsbetrieb (empfohlen, weil dann auch der Service Worker aktiv ist):
+Für einen lokalen Produktionslauf (dann ist auch der Service Worker aktiv):
 
 ```bash
 npm run build
@@ -49,12 +72,12 @@ npm start
 
 - App: <http://localhost:8790>
 - Anderer Port: `PORT=9000 npm start`
-- `npm start` liefert den gebauten Ordner `dist/` inklusive SPA-Fallback und `/api/health` aus.
+- `npm start` liefert den gebauten Ordner `dist/` inklusive SPA-Fallback und `/api/health` aus – der kleine Express-Server in `server/` ist die lokale Alternative zum Vercel-Hosting.
 - Alternativ: `npm run preview` (Vite-Preview auf Port 5190).
 
 ### PWA auf dem Handy installieren
 
-Die PWA wird bei `npm run build` erzeugt (`dist/manifest.webmanifest`, `dist/sw.js`, Icons unter `public/icons/`). Für die Installation auf einem echten Handy muss die App über **HTTPS** erreichbar sein (Ausnahme: `localhost` auf dem Rechner).
+Die PWA wird bei `npm run build` erzeugt (`dist/manifest.webmanifest`, `dist/sw.js`, Icons unter `public/icons/`). Für die Installation auf einem echten Handy muss die App über **HTTPS** erreichbar sein (Ausnahme: `localhost` auf dem Rechner). Die Live-App unter <https://stempelapp-two.vercel.app> erfüllt das bereits.
 
 - **Android/Chrome:** Browser-Menü → „App installieren“ (oder die Schaltfläche in den Einstellungen, sobald Chrome die App als installierbar erkennt).
 - **iPhone/Safari:** Teilen-Symbol → „Zum Home-Bildschirm“ → „Hinzufügen“.
@@ -96,9 +119,10 @@ Damit Zahlen nachvollziehbar bleiben, hier die Regeln im Detail:
 
 ## Datenhaltung & Datenschutz
 
-- Alle Daten liegen ausschließlich im **`localStorage`** dieses Browsers unter dem Schlüssel `stempelapp.state.v1`.
-- Es gibt **kein Konto, keine Cloud, keine Serverdatenbank und kein Tracking**. Der Express-Server liefert nur die statischen Dateien aus.
+- Alle erfassten Daten liegen ausschließlich im **`localStorage`** dieses Browsers unter dem Schlüssel `stempelapp.state.v1`.
+- Es gibt **kein Konto, keine Serverdatenbank und kein Tracking**. Vercel liefert nur die statischen Dateien und den zustandslosen Health-Endpunkt `/api/health` aus; die lokale Express-Variante tut dasselbe. Deine Zeiten, Projekte und Abwesenheiten werden niemals an Vercel oder GitHub übertragen.
 - Daten werden **nicht** zwischen Geräten oder Browsern synchronisiert. Für Umzüge oder Backups dient der JSON-Export in den Einstellungen.
+- Wie bei jedem Webhosting fallen beim Aufruf der Seite technische Zugriffsdaten (z. B. IP-Adresse, Zeitpunkt, User-Agent) in den Server-Logs von Vercel an. Die App selbst setzt keine Cookies und kein Analytics.
 - Geöffnete Tabs synchronisieren sich untereinander über das `storage`-Event.
 - **Alle Daten löschen** entfernt Zeiten, Projekte und Abwesenheiten, behält aber Profil, Wochenplan und Design. Ein laufender Eintrag wird dabei beendet.
 - **Hinweis:** Browserdaten können durch den Nutzer oder Browser-Einstellungen gelöscht werden. Regelmäßige Backups werden empfohlen.
@@ -116,6 +140,8 @@ Damit Zahlen nachvollziehbar bleiben, hier die Regeln im Detail:
 
 ```
 stempelapp/
+├── api/
+│   └── health.js              # Vercel-Serverless-Funktion für /api/health
 ├── docs/                      # Vorschaubilder für dieses README
 ├── public/
 │   ├── favicon.svg
@@ -152,6 +178,7 @@ stempelapp/
 ├── index.html
 ├── package.json
 ├── tsconfig.json
+├── vercel.json                # Vercel-Build, SPA-Rewrites, Cache- & Security-Header
 ├── vite.config.ts
 ├── vitest.config.ts
 └── README.md
@@ -230,11 +257,11 @@ Die Flows prüfen: Stempeluhr (Einstempeln → Pause → Weiterarbeiten → Auss
 
 ## Bewusste Entscheidungen & Grenzen
 
-- **Lokal statt Cloud:** Stempel ist als persönliche Zeiterfassung für einen Browser gedacht. Mehrgeräte-Synchronisation, Teamverwaltung oder Login sind nicht enthalten.
+- **Local-first statt Benutzerkonten:** Die App wird über Vercel ausgeliefert, speichert deine Zeiten aber nur im Browser. Mehrgeräte-Synchronisation, Teamverwaltung oder Login sind daher nicht enthalten.
 - **Beispieldaten:** Sie werden für den aktuellen Monat (plus laufende Woche) relativ zum heutigen Tag erzeugt und enthalten keine laufenden Einträge.
 - **Feiertage:** Gesetzliche Feiertage werden nicht automatisch nach Bundesland erkannt; du trägst sie bei Bedarf als Abwesenheit vom Typ „Feiertag“ ein.
 - **Über Mitternacht:** Einträge werden dem Starttag zugeordnet; die Tagesübersicht zeigt sie dort vollständig an.
-- **Keine Datenbank:** Der Express-Server ist rein statisch und speichert nichts.
+- **Keine Datenbank:** Weder der Express-Server noch die Vercel-Deployment speichern Nutzerdaten; alles liegt im Browser.
 - **Sprache:** Die Oberfläche ist durchgehend deutsch (de-DE, EUR, deutsches Datums- und Zahlenformat).
 
 Viel Freude beim Stempeln!

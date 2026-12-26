@@ -5,7 +5,7 @@
   "description": "Stempel – die komplette Zeiterfassung als installierbare PWA mit Vite, React und TypeScript.",
   "type": "module",
   "engines": {
-    "node": "24.x"
+    "node": ">=22.12"
   },
   "scripts": {
     "dev": "vite",

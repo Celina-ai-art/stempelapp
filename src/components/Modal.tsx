@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
@@ -18,15 +18,16 @@ export function Modal({ open, onClose, title, subtitle, children, size = 'md', i
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    const focusTimer = window.setTimeout(() => {
-      const dialog = dialogRef.current;
-      if (!dialog) return;
+    // Fokus synchron nach dem Rendern setzen – so gibt es kein Zeitfenster,
+    // in dem Eingaben noch vom fokussierenden Dialog überschrieben werden können.
+    const dialog = dialogRef.current;
+    if (dialog) {
       const target =
         dialog.querySelector<HTMLElement>('[data-autofocus]') ??
         dialog.querySelector<HTMLElement>(
@@ -34,7 +35,7 @@ export function Modal({ open, onClose, title, subtitle, children, size = 'md', i
         ) ??
         dialog;
       target.focus({ preventScroll: true });
-    }, 30);
+    }
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -64,7 +65,6 @@ export function Modal({ open, onClose, title, subtitle, children, size = 'md', i
 
     document.addEventListener('keydown', onKeyDown);
     return () => {
-      window.clearTimeout(focusTimer);
       document.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = previousOverflow;
       previousFocus?.focus({ preventScroll: true });

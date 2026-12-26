@@ -24,7 +24,7 @@ function ThemeSync() {
       document.documentElement.dataset.theme = resolved;
       document.documentElement.style.colorScheme = resolved;
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0f1612' : '#16271f');
+      if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0c0d11' : '#111218');
     };
     apply();
     if (state.settings.theme !== 'system') return;

@@ -1,8 +1,10 @@
-# Stempel – Zeiterfassung, die sich leicht anfühlt
+# Stempel Studio – Zeiterfassung für Designagenturen
 
 **Live:** [stempelapp-two.vercel.app](https://stempelapp-two.vercel.app) · **Quellcode:** [github.com/Celina-ai-art/stempelapp](https://github.com/Celina-ai-art/stempelapp)
 
-**Stempel** ist eine komplette deutsche Arbeitserfassungs-App als installierbare PWA: ein- und ausstempeln, Pausen erfassen, eigene Projekte anlegen, Berichte auswerten, Urlaub einreichen und genehmigen lassen. Die App läuft live auf **Vercel**, der Quellcode liegt auf **GitHub**. Zeiten und Projekte bleiben in deinem Browser; Urlaubsanträge werden für die Genehmigung serverseitig gespeichert.
+**Stempel Studio** ist die Zeiterfassungs-App für Designagenturen, Kreativstudios und Freelancer: ein- und ausstempeln, Pausen erfassen, eigene Kundenprojekte anlegen, Berichte auswerten, Urlaub einreichen und genehmigen lassen. Die App läuft live auf **Vercel**, der Quellcode liegt auf **GitHub**. Zeiten und Projekte bleiben in deinem Browser; Urlaubsanträge werden für die Genehmigung serverseitig gespeichert.
+
+Das Erscheinungsbild ist wie ein Studio-Produkt gestaltet: Graphit-Papier mit feinem Raster, Kobaltblau als Leitfarbe, Limette für Aktionen und Koralle für Akzente, große editoriale Typografie (Bricolage Grotesque plus Instrument Serif Italic), gebogene Bento-Kacheln mit kräftigen Farben und ein dunkles Tinten-Seitenmenü. Der Dark Mode ist kein Anhängsel, sondern eigenständig durchgestaltet – inklusive PWA-Icons und Genehmigungsseite.
 
 > Die Bilder in diesem README zeigen eine Beispielbefüllung zur Illustration. Die App selbst startet **komplett leer** – ohne vorgefertigte Projekte, ohne Beispieldaten und ohne Minusstunden.
 
@@ -169,7 +171,7 @@ npm run dev
 - **React Router 7** für die Seiten (inkl. öffentlicher Genehmigungsseite)
 - **date-fns** (deutsche Lokalisierung) für Datum und Kalenderlogik
 - **lucide-react** für Icons
-- **@fontsource-variable/fraunces** (Display-Serif) und **@fontsource-variable/manrope** (UI-Schrift) – lokal gebündelt
+- **Bricolage Grotesque Variable** (Display & Zahlen), **Instrument Sans Variable** (UI) und **Instrument Serif Italic** (editoriale Akzente) – über @fontsource lokal gebündelt, keine externen Font-Aufrufe
 - **vite-plugin-pwa** (Workbox) für Manifest, Icons und Offline-Cache
 - **Vercel Functions** (Node.js, ESM) für die Urlaubs-API
 - **@vercel/blob** für den privaten Antragsspeicher
@@ -193,6 +195,7 @@ stempelapp/
 │   ├── generate-icons.mjs     # erzeugt die PWA-Icons aus dem Marken-SVG
 │   ├── qa.mjs                 # Desktop-Screenshots
 │   ├── qa-mobile.mjs          # Mobile-Screenshots
+│   ├── make-previews.mjs      # README-Vorschaubilder mit Beispielbefüllung
 │   └── qa-flows.mjs           # Ende-zu-Ende-Prüfung gegen die Live-URL
 ├── server/
 │   └── index.mjs              # lokaler Express-Server (dist, SPA-Fallback, /api/health)
@@ -213,7 +216,7 @@ stempelapp/
 │   │   ├── catalog.ts         # Abwesenheitsarten & Regeln
 │   │   └── theme.ts           # Design-Auflösung
 │   ├── screens/               # Home, Times, Projects, Reports, Absences, Approval, Settings, More, NotFound
-│   ├── styles/                # tokens.css, base.css, layout.css, components.css, pages.css
+│   ├── styles/                # tokens.css, base.css, layout.css, components.css, pages.css, redesign.css
 │   ├── test/                  # Unit-Tests (Zeitlogik, Validierung, CSV, Backup, Startzustand)
 │   ├── App.tsx
 │   ├── main.tsx
@@ -314,7 +317,7 @@ BASE_URL=https://stempelapp-two.vercel.app npm run qa:flows
 
 Geprüft werden: leerer Start ohne Minusstunden, eigenes Projekt anlegen, Stempeluhr (Einstempeln → Pause → Weiterarbeiten → Ausstempeln), manuelles Nachtragen inkl. Überschneidung/Bearbeiten/Löschen/Pause, Projekte (anlegen, validieren, bearbeiten, archivieren, löschen), Urlaub einreichen → E-Mail-Status → Genehmigungslink → Genehmigung → automatische Anrechnung → Zurückziehen, Krankmeldung, Berichte (Zeitraumwechsel, Chart-Interaktion, CSV-Download, Druckansicht), Einstellungen (Profil, E-Mails, Wochenplan, Rundung, Theme, Backup-Export/-Import, ungültiges Backup, Daten löschen), 404-Seite sowie mobile Navigation, Viewport-Überlauf und Bottom-Sheet-Dialoge. Screenshots landen im ignorierten Ordner `screenshots/`.
 
-`npm run qa:shots` und `npm run qa:mobile` erzeugen Screenshots aller Seiten (Desktop bzw. Mobilansicht) gegen `BASE_URL` (Standard: `http://localhost:8790`).
+`npm run qa:shots` und `npm run qa:mobile` erzeugen Screenshots aller Seiten (Desktop bzw. Mobilansicht) gegen `BASE_URL` (Standard: `http://localhost:8790`). `npm run previews` erzeugt die README-Vorschaubilder mit einer injizierten Beispielbefüllung (die App selbst bleibt leer).
 
 ## Bewusste Entscheidungen & Grenzen
 
@@ -324,6 +327,7 @@ Geprüft werden: leerer Start ohne Minusstunden, eigenes Projekt anlegen, Stempe
 - **Feiertage:** Gesetzliche Feiertage werden nicht automatisch nach Bundesland erkannt; du trägst sie bei Bedarf als Abwesenheit vom Typ „Feiertag“ ein.
 - **Über Mitternacht:** Einträge werden dem Starttag zugeordnet; die Tagesübersicht zeigt sie dort vollständig an.
 - **Keine Zeiten-Datenbank:** Der Express-Server ist rein statisch; auf Vercel werden nur Urlaubsanträge im Blob-Store gespeichert.
+- **Designsprache:** Das Studio-Redesign ist als eigenes Layer in `src/styles/redesign.css` über den Tokens aufgebaut. Farben, Radien, Schatten und Kacheln liegen zentral in `tokens.css` und funktionieren in Hell und Dunkel. Die App ist damit ohne Framework-Wechsel neu gestaltet; Funktionslogik und Datenmodell blieben unverändert.
 - **Sprache:** Die Oberfläche ist durchgehend deutsch (de-DE, EUR, deutsches Datums- und Zahlenformat).
 
 Viel Freude beim Stempeln!

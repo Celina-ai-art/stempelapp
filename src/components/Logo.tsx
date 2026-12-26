@@ -8,17 +8,17 @@ export function BrandMark({ size = 38 }: { size?: number }) {
       aria-hidden="true"
       className="brand-mark"
     >
-      <rect width="40" height="40" rx="11.5" fill="#203A2E" />
-      <circle cx="20" cy="22" r="10.5" stroke="#FF6A3D" strokeWidth="3.2" />
+      <rect width="40" height="40" rx="12" fill="#D8FF4F" />
+      <circle cx="20" cy="22" r="10.5" fill="#121318" />
       <path
-        d="M20 16.2V22L24.1 24.4"
-        stroke="#F7F2E7"
-        strokeWidth="3"
+        d="M20 16.2V22L24.2 24.4"
+        stroke="#F7F5EF"
+        strokeWidth="2.8"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <rect x="15.6" y="5.8" width="8.8" height="4.6" rx="2.3" fill="#C9F26B" />
-      <rect x="29" y="6.8" width="5.4" height="5.4" rx="2" fill="#FF6A3D" />
+      <rect x="15.6" y="5.8" width="8.8" height="4.6" rx="2.3" fill="#2B3BFF" />
+      <circle cx="32.5" cy="9.4" r="3.2" fill="#FF5C35" />
     </svg>
   );
 }

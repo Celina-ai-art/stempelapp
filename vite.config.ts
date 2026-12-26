@@ -9,18 +9,18 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
-        name: 'Stempel – Zeiterfassung',
+        name: 'Stempel – Studio-Zeiterfassung',
         short_name: 'Stempel',
         description:
-          'Zeiterfassung, die sich leicht anfühlt: ein- und ausstempeln, Pausen, Projekte, Berichte und Abwesenheiten – alles an einem Ort.',
+          'Studio-Zeiterfassung für Designagenturen: ein- und ausstempeln, Pausen, Kundenprojekte, Berichte und Urlaubsanträge – alles an einem Ort.',
         lang: 'de',
         dir: 'ltr',
         start_url: '/',
         scope: '/',
         display: 'standalone',
         orientation: 'any',
-        theme_color: '#16271f',
-        background_color: '#f3efe6',
+        theme_color: '#111218',
+        background_color: '#f2f0ea',
         categories: ['productivity', 'business', 'utilities'],
         icons: [
           {

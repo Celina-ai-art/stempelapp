@@ -271,7 +271,7 @@ export function HomeScreen() {
             </>
           ) : (
             <>
-              {greeting}, <em>schön, dass du da bist.</em>
+              {greeting}, <em>willkommen.</em>
             </>
           )
         }
@@ -456,7 +456,7 @@ export function HomeScreen() {
               progress={progress}
               size={138}
               stroke={11}
-              color="var(--accent)"
+              color="var(--cobalt)"
               ariaLabel={`Tagesfortschritt: ${percent} Prozent`}
             >
               <span className="ring__value">{ringMain}</span>

@@ -1,7 +1,7 @@
 {
   "name": "stempelapp",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Stempel – die komplette Zeiterfassung als installierbare PWA mit Vite, React und TypeScript.",
   "type": "module",
   "engines": {
@@ -18,11 +18,13 @@
     "qa:flows": "node scripts/qa-flows.mjs",
     "qa:shots": "node scripts/qa.mjs",
     "qa:mobile": "node scripts/qa-mobile.mjs",
+    "previews": "node scripts/make-previews.mjs",
     "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/fraunces": "^6.0.0",
-    "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource-variable/bricolage-grotesque": "^6.0.0",
+    "@fontsource-variable/instrument-sans": "^6.0.0",
+    "@fontsource/instrument-serif": "^6.0.0",
     "@vercel/blob": "^3.0.1",
     "date-fns": "^4.4.0",
     "express": "^5.3.0",

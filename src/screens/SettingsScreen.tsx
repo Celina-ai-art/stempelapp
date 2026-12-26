@@ -239,14 +239,14 @@ export function SettingsScreen() {
                   className="input"
                   value={form.role}
                   maxLength={80}
-                  placeholder="z. B. Freelance Design"
+                  placeholder="z. B. Art Direction & Design"
                   onChange={(event) => updateField('role', event.target.value)}
                 />
               </div>
             </div>
             <p className="settings-preview">
               <span className="avatar avatar--lime avatar--sm">{initialsOf(form.name || 'Du')}</span>
-              Vorschau: „{form.name.trim() ? `Hallo, ${namePreview}.` : 'Hallo, schön dass du da bist.'}“
+              Vorschau: „{form.name.trim() ? `Hallo, ${namePreview}.` : 'Hallo, willkommen.'}“
             </p>
           </div>
 
@@ -598,7 +598,7 @@ export function SettingsScreen() {
               </p>
             )}
             <p className="settings-about">
-              Stempel 1.1 · Deine Zeiten bleiben in diesem Browser · Kein Konto.
+              Stempel Studio 1.2 · Deine Zeiten bleiben in diesem Browser · Kein Konto.
             </p>
           </section>
         </aside>

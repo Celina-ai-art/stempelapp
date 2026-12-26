@@ -56,7 +56,7 @@ export function Sidebar() {
           <Brand />
         </Link>
       </div>
-      <p className="sidebar__tagline">Zeiterfassung, die sich leicht anfühlt.</p>
+      <p className="sidebar__tagline">Studio-Zeiterfassung für Designagenturen.</p>
 
       <nav className="sidebar__nav" aria-label="Hauptnavigation">
         <p className="sidebar__nav-label">Arbeiten</p>
@@ -131,7 +131,7 @@ export function Sidebar() {
           <span className="avatar avatar--lime">{initialsOf(state.settings.name)}</span>
           <span className="sidebar__profile-text">
             <strong>{state.settings.name || 'Dein Profil'}</strong>
-            <small>{state.settings.role || 'Persönliche Zeiterfassung'}</small>
+            <small>{state.settings.role || 'Dein Studio'}</small>
           </span>
         </Link>
         <button

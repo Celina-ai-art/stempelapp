@@ -598,7 +598,7 @@ export function SettingsScreen() {
               </p>
             )}
             <p className="settings-about">
-              Stempel Studio 1.2 · Deine Zeiten bleiben in diesem Browser · Kein Konto.
+              Stempel Studio 1.3 · Zeiten lokal, Team &amp; Nachrichten sicher auf Vercel.
             </p>
           </section>
         </aside>

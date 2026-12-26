@@ -1,5 +1,5 @@
 export const APP_NAME = 'Stempel';
-export const APP_RELEASE = '1.2.0';
+export const APP_RELEASE = '1.3.0';
 export const APPROVAL_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export function getBaseUrl(request) {
@@ -18,6 +18,13 @@ export function getTokenSecret() {
   // Lokale Entwicklung ohne Vercel-Umgebung erlauben; in Produktion muss das Secret gesetzt sein.
   if (process.env.VERCEL_ENV === 'production') return null;
   return 'stempel-local-development-secret';
+}
+
+export function getAuthSecret() {
+  const secret = process.env.AUTH_SECRET?.trim() || process.env.VACATION_TOKEN_SECRET?.trim();
+  if (secret) return secret;
+  if (process.env.VERCEL_ENV === 'production') return null;
+  return 'stempel-local-auth-secret';
 }
 
 export function getMailFrom() {

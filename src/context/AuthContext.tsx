@@ -1,0 +1,217 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import type { MessagesOverview, Result, SessionUser } from '../types';
+
+interface AuthResponse {
+  ok: boolean;
+  user?: SessionUser | null;
+  setupRequired?: boolean;
+  error?: string;
+}
+
+interface AuthContextValue {
+  user: SessionUser | null;
+  loading: boolean;
+  setupRequired: boolean;
+  apiAvailable: boolean;
+  login: (email: string, password: string) => Promise<Result<SessionUser>>;
+  setupStudio: (name: string, email: string, password: string) => Promise<Result<SessionUser>>;
+  logout: () => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<Result<SessionUser>>;
+  refreshAuth: () => Promise<void>;
+  unreadMessages: number;
+  refreshUnread: () => Promise<void>;
+  notifyMessagesChanged: () => void;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+async function requestJson<T>(path: string, init?: RequestInit): Promise<{ status: number; data: T | null; networkError: boolean }> {
+  try {
+    const response = await fetch(path, {
+      ...init,
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(init?.headers ?? {}),
+      },
+    });
+    let data: T | null = null;
+    try {
+      data = (await response.json()) as T;
+    } catch {
+      data = null;
+    }
+    return { status: response.status, data, networkError: false };
+  } catch {
+    return { status: 0, data: null, networkError: true };
+  }
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [setupRequired, setSetupRequired] = useState(false);
+  const [apiAvailable, setApiAvailable] = useState(true);
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  const userRef = useRef<SessionUser | null>(null);
+  userRef.current = user;
+
+  const refreshAuth = useCallback(async () => {
+    const result = await requestJson<AuthResponse>('/api/auth', { method: 'GET' });
+    if (result.networkError || result.status === 404 || result.status >= 500) {
+      setApiAvailable(false);
+      setLoading(false);
+      return;
+    }
+    setApiAvailable(true);
+    if (result.data?.ok) {
+      setUser(result.data.user ?? null);
+      setSetupRequired(Boolean(result.data.setupRequired));
+    } else {
+      setUser(null);
+    }
+    setLoading(false);
+  }, []);
+
+  const refreshUnread = useCallback(async () => {
+    if (!userRef.current) {
+      setUnreadMessages(0);
+      return;
+    }
+    const result = await requestJson<{ ok?: boolean } & MessagesOverview>('/api/messages', { method: 'GET' });
+    if (result.data?.ok && Array.isArray(result.data.conversations)) {
+      setUnreadMessages(result.data.conversations.reduce((sum, item) => sum + (item.unreadCount || 0), 0));
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshAuth();
+  }, [refreshAuth]);
+
+  useEffect(() => {
+    if (!user) {
+      setUnreadMessages(0);
+      return;
+    }
+    void refreshUnread();
+    const timer = window.setInterval(() => {
+      void refreshUnread();
+    }, 15000);
+    const onFocus = () => {
+      void refreshUnread();
+    };
+    const onMessagesChanged = () => {
+      void refreshUnread();
+    };
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('stempel:messages-updated', onMessagesChanged);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('stempel:messages-updated', onMessagesChanged);
+    };
+  }, [user, refreshUnread]);
+
+  const notifyMessagesChanged = useCallback(() => {
+    window.dispatchEvent(new Event('stempel:messages-updated'));
+  }, []);
+
+  const login = useCallback(async (email: string, password: string): Promise<Result<SessionUser>> => {
+    const result = await requestJson<AuthResponse>('/api/auth', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'login', email, password }),
+    });
+    if (result.networkError || result.status === 0) {
+      return { ok: false, error: 'Der Server ist gerade nicht erreichbar. Bitte versuche es erneut.' };
+    }
+    if (result.data?.ok && result.data.user) {
+      setUser(result.data.user);
+      setSetupRequired(false);
+      setApiAvailable(true);
+      return { ok: true, data: result.data.user };
+    }
+    return { ok: false, error: result.data?.error || 'Die Anmeldung ist fehlgeschlagen.' };
+  }, []);
+
+  const setupStudio = useCallback(async (name: string, email: string, password: string): Promise<Result<SessionUser>> => {
+    const result = await requestJson<AuthResponse>('/api/auth', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'setup', name, email, password }),
+    });
+    if (result.networkError || result.status === 0) {
+      return { ok: false, error: 'Der Server ist gerade nicht erreichbar. Bitte versuche es erneut.' };
+    }
+    if (result.data?.ok && result.data.user) {
+      setUser(result.data.user);
+      setSetupRequired(false);
+      setApiAvailable(true);
+      return { ok: true, data: result.data.user };
+    }
+    return { ok: false, error: result.data?.error || 'Das Studio konnte nicht eingerichtet werden.' };
+  }, []);
+
+  const logout = useCallback(async () => {
+    await requestJson('/api/auth', { method: 'POST', body: JSON.stringify({ action: 'logout' }) });
+    setUser(null);
+    setUnreadMessages(0);
+    setSetupRequired(false);
+  }, []);
+
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string): Promise<Result<SessionUser>> => {
+      const result = await requestJson<AuthResponse>('/api/auth', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'change-password', currentPassword, newPassword }),
+      });
+      if (result.networkError || result.status === 0) {
+        return { ok: false, error: 'Der Server ist gerade nicht erreichbar. Bitte versuche es erneut.' };
+      }
+      if (result.data?.ok && result.data.user) {
+        setUser(result.data.user);
+        return { ok: true, data: result.data.user };
+      }
+      if (result.status === 401) {
+        setUser(null);
+        return { ok: false, error: 'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.' };
+      }
+      return { ok: false, error: result.data?.error || 'Das Passwort konnte nicht geändert werden.' };
+    },
+    [],
+  );
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user,
+      loading,
+      setupRequired,
+      apiAvailable,
+      login,
+      setupStudio,
+      logout,
+      changePassword,
+      refreshAuth,
+      unreadMessages,
+      refreshUnread,
+      notifyMessagesChanged,
+    }),
+    [user, loading, setupRequired, apiAvailable, login, setupStudio, logout, changePassword, refreshAuth, unreadMessages, refreshUnread, notifyMessagesChanged],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error('useAuth muss innerhalb von AuthProvider verwendet werden.');
+  return context;
+}

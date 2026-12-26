@@ -27,6 +27,7 @@ import { ProjectModal } from '../components/ProjectModal';
 import { ProgressRing } from '../components/ProgressRing';
 import { WeekBars } from '../components/WeekBars';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useNow } from '../hooks/useNow';
 import { ABSENCE_LABELS } from '../lib/catalog';
@@ -59,6 +60,7 @@ import type { TimeEntry } from '../types';
 
 export function HomeScreen() {
   const { state, clockIn, startBreak, resumeWork, clockOut, updateActiveProject } = useApp();
+  const { user } = useAuth();
   const { toast } = useToast();
   const active = getActiveEntry(state.entries);
   const now = useNow(active ? 250 : 1000);
@@ -244,7 +246,7 @@ export function HomeScreen() {
       : { label: 'Pause läuft', tone: 'pause' }
     : { label: format(today, 'EEEE', { locale: de }), tone: 'idle' };
 
-  const firstName = firstNameOf(state.settings.name);
+  const firstName = firstNameOf(state.settings.name || user?.name || '');
   const greeting = greetingFor(today);
   const nextAbsence = upcomingAbsences[0] ?? null;
   const nextAbsenceDays = nextAbsence ? workingDaysBetween(nextAbsence.startDate, nextAbsence.endDate, state.settings) : 0;

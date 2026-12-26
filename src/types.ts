@@ -145,3 +145,52 @@ export interface AbsenceInput {
 }
 
 export type Result<T = void> = { ok: true; data: T } | { ok: false; error: string };
+
+/* ---------- Team, Anmeldung & private Nachrichten ---------- */
+export type UserRole = 'chef' | 'mitarbeiter';
+
+export interface SessionUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  color: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface DirectoryUser {
+  id: string;
+  name: string;
+  role: UserRole;
+  color: string;
+  active: boolean;
+}
+
+export interface AdminUser extends DirectoryUser {
+  email: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  from: string;
+  to: string;
+  text: string;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export interface ConversationSummary {
+  peer: DirectoryUser;
+  lastMessage: ChatMessage | null;
+  unreadCount: number;
+  messageCount: number;
+  updatedAt: string | null;
+}
+
+export interface MessagesOverview {
+  conversations: ConversationSummary[];
+  directory: DirectoryUser[];
+}

@@ -4,13 +4,18 @@ import {
   CalendarDays,
   ChevronRight,
   Database,
+  LogIn,
+  MessageCircle,
   Monitor,
   Moon,
   Settings2,
   Sun,
+  UserRound,
+  UsersRound,
 } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { downloadBackup } from '../lib/backup';
 import { initialsOf } from '../lib/format';
@@ -25,6 +30,7 @@ const THEME_LABELS: Record<ThemeMode, string> = {
 
 export function MoreScreen() {
   const { state, setTheme } = useApp();
+  const { user, unreadMessages } = useAuth();
   const { toast } = useToast();
   const nextTheme = cycleTheme(state.settings.theme);
   const ThemeIcon = state.settings.theme === 'light' ? Sun : state.settings.theme === 'dark' ? Moon : Monitor;
@@ -43,20 +49,68 @@ export function MoreScreen() {
             Alles an <em>einem Ort.</em>
           </>
         }
-        subtitle="Profil, freie Tage, Einstellungen und Backup – schnell erreichbar."
+        subtitle="Dein Bereich, private Nachrichten, Team, freie Tage und Einstellungen – schnell erreichbar."
       />
 
-      <Link to="/einstellungen" className="card more-profile">
-        <span className="avatar avatar--lime avatar--lg">{initialsOf(state.settings.name)}</span>
-        <span className="more-profile__text">
-          <strong>{state.settings.name}</strong>
-          <small>{state.settings.role || 'Persönliche Zeiterfassung'}</small>
-        </span>
-        <ChevronRight size={19} aria-hidden="true" />
-      </Link>
+      {user ? (
+        <Link to="/mein-bereich" className="card more-profile">
+          <span className="avatar avatar--lg" style={{ backgroundColor: user.color, color: '#fff' }} aria-hidden="true">
+            {initialsOf(user.name)}
+          </span>
+          <span className="more-profile__text">
+            <strong>{user.name}</strong>
+            <small>{user.role === 'chef' ? 'Studioleitung' : 'Mitarbeiter:in'} · Angemeldet</small>
+          </span>
+          <ChevronRight size={19} aria-hidden="true" />
+        </Link>
+      ) : (
+        <Link to="/login" className="card more-profile">
+          <span className="avatar avatar--lime avatar--lg" aria-hidden="true">
+            <LogIn size={22} />
+          </span>
+          <span className="more-profile__text">
+            <strong>Team-Login</strong>
+            <small>Anmelden für Mein Bereich, Team &amp; private Nachrichten</small>
+          </span>
+          <ChevronRight size={19} aria-hidden="true" />
+        </Link>
+      )}
 
       <div className="more-grid">
-        <Link to="/abwesenheiten" className="card more-tile more-tile--coral">
+        <Link to={user ? '/mein-bereich' : '/login'} className="card more-tile more-tile--sky">
+          <span className="more-tile__icon" aria-hidden="true">
+            <UserRound size={21} />
+          </span>
+          <span className="more-tile__text">
+            <strong>Mein Bereich</strong>
+            <small>Deine persönliche Seite mit Zeiten, Urlaub &amp; Postfach</small>
+          </span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </Link>
+        <Link to="/nachrichten" className="card more-tile more-tile--coral">
+          <span className="more-tile__icon" aria-hidden="true">
+            <MessageCircle size={21} />
+          </span>
+          {unreadMessages > 0 && <span className="more-tile__badge">{unreadMessages > 99 ? '99+' : unreadMessages}</span>}
+          <span className="more-tile__text">
+            <strong>Nachrichten</strong>
+            <small>Privat schreiben mit Kolleg:innen &amp; Chef:in</small>
+          </span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </Link>
+        {user?.role === 'chef' && (
+          <Link to="/team" className="card more-tile more-tile--lilac">
+            <span className="more-tile__icon" aria-hidden="true">
+              <UsersRound size={21} />
+            </span>
+            <span className="more-tile__text">
+              <strong>Team</strong>
+              <small>Zugänge, Rollen &amp; Passwörter verwalten</small>
+            </span>
+            <ChevronRight size={18} aria-hidden="true" />
+          </Link>
+        )}
+        <Link to="/abwesenheiten" className="card more-tile more-tile--butter">
           <span className="more-tile__icon" aria-hidden="true">
             <CalendarDays size={21} />
           </span>
@@ -109,8 +163,8 @@ export function MoreScreen() {
       </div>
 
       <p className="more-foot">
-        Stempel 1.0 · Deine Daten bleiben lokal in diesem Browser. Import und weitere Datenoptionen findest du in den{' '}
-        <Link to="/einstellungen">Einstellungen</Link>.
+        Stempel Studio 1.3 · Deine Zeiten bleiben lokal in diesem Browser. Import und weitere Datenoptionen findest du
+        in den <Link to="/einstellungen">Einstellungen</Link>.
       </p>
     </div>
   );

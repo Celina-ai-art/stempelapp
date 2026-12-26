@@ -10,6 +10,7 @@ import {
   Thermometer,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { ABSENCE_DESCRIPTIONS, ABSENCE_LABELS, ABSENCE_TYPES } from '../lib/catalog';
 import { formatDateMedium } from '../lib/format';
@@ -45,6 +46,7 @@ export function AbsenceModal({
   onRequestSubmitted,
 }: AbsenceModalProps) {
   const { state, addAbsence, updateAbsence, updateSettings, submitVacationRequest } = useApp();
+  const { user } = useAuth();
   const { toast } = useToast();
   const formId = useId();
   const [type, setType] = useState<AbsenceType>(initialType ?? 'urlaub');
@@ -61,8 +63,8 @@ export function AbsenceModal({
     if (!open) return;
     setError(null);
     setSaving(false);
-    setEmployeeName(state.settings.name);
-    setEmployeeEmail(state.settings.email);
+    setEmployeeName(state.settings.name || user?.name || '');
+    setEmployeeEmail(state.settings.email || user?.email || '');
     setApproverEmail(state.settings.approverEmail);
     if (absence) {
       setType(absence.type);

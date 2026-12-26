@@ -10,6 +10,7 @@ import './styles/layout.css';
 import './styles/components.css';
 import './styles/pages.css';
 import './styles/redesign.css';
+import './styles/team.css';
 import App from './App';
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

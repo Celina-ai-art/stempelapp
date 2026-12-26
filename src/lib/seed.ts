@@ -1,7 +1,7 @@
 import type { AppState, Settings, ThemeMode } from '../types';
 
 export const APP_VERSION = 2 as const;
-export const APP_RELEASE = '1.2.0';
+export const APP_RELEASE = '1.3.0';
 export const STORAGE_KEY = 'stempelapp.state.v2';
 
 export const DEFAULT_SETTINGS: Settings = {

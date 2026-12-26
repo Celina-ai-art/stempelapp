@@ -1,17 +1,23 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
+import { RequireAuth } from './components/RequireAuth';
 import { AppProvider, useApp } from './context/AppContext';
+import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { resolveTheme } from './lib/theme';
 import { AbsencesScreen } from './screens/AbsencesScreen';
 import { ApprovalScreen } from './screens/ApprovalScreen';
 import { HomeScreen } from './screens/HomeScreen';
+import { LoginScreen } from './screens/LoginScreen';
+import { MeinBereichScreen } from './screens/MeinBereichScreen';
+import { MessagesScreen } from './screens/MessagesScreen';
 import { MoreScreen } from './screens/MoreScreen';
 import { NotFoundScreen } from './screens/NotFoundScreen';
 import { ProjectsScreen } from './screens/ProjectsScreen';
 import { ReportsScreen } from './screens/ReportsScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { TeamScreen } from './screens/TeamScreen';
 import { TimesScreen } from './screens/TimesScreen';
 
 function ThemeSync() {
@@ -38,24 +44,51 @@ function ThemeSync() {
 export default function App() {
   return (
     <ToastProvider>
-      <AppProvider>
-        <BrowserRouter>
-          <ThemeSync />
-          <Routes>
-            <Route path="/urlaub/genehmigen" element={<ApprovalScreen />} />
-            <Route element={<AppShell />}>
-              <Route path="/" element={<HomeScreen />} />
-              <Route path="/zeiten" element={<TimesScreen />} />
-              <Route path="/projekte" element={<ProjectsScreen />} />
-              <Route path="/berichte" element={<ReportsScreen />} />
-              <Route path="/abwesenheiten" element={<AbsencesScreen />} />
-              <Route path="/einstellungen" element={<SettingsScreen />} />
-              <Route path="/mehr" element={<MoreScreen />} />
-              <Route path="*" element={<NotFoundScreen />} />
-            </Route>
-          </Routes>
-        </BrowserRouter>
-      </AppProvider>
+      <AuthProvider>
+        <AppProvider>
+          <BrowserRouter>
+            <ThemeSync />
+            <Routes>
+              <Route path="/login" element={<LoginScreen />} />
+              <Route path="/urlaub/genehmigen" element={<ApprovalScreen />} />
+              <Route element={<AppShell />}>
+                <Route path="/" element={<HomeScreen />} />
+                <Route path="/zeiten" element={<TimesScreen />} />
+                <Route path="/projekte" element={<ProjectsScreen />} />
+                <Route path="/berichte" element={<ReportsScreen />} />
+                <Route path="/abwesenheiten" element={<AbsencesScreen />} />
+                <Route path="/einstellungen" element={<SettingsScreen />} />
+                <Route path="/mehr" element={<MoreScreen />} />
+                <Route
+                  path="/mein-bereich"
+                  element={
+                    <RequireAuth>
+                      <MeinBereichScreen />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/nachrichten"
+                  element={
+                    <RequireAuth>
+                      <MessagesScreen />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/team"
+                  element={
+                    <RequireAuth>
+                      <TeamScreen />
+                    </RequireAuth>
+                  }
+                />
+                <Route path="*" element={<NotFoundScreen />} />
+              </Route>
+            </Routes>
+          </BrowserRouter>
+        </AppProvider>
+      </AuthProvider>
     </ToastProvider>
   );
 }

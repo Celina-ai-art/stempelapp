@@ -5,12 +5,17 @@ import {
   Clock,
   FolderKanban,
   LayoutDashboard,
+  LogIn,
+  MessageCircle,
   Monitor,
   Moon,
   Settings2,
   Sun,
+  UserRound,
+  UsersRound,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { useNow } from '../hooks/useNow';
 import { formatTimer, initialsOf } from '../lib/format';
 import { getProjectColor } from '../lib/palette';
@@ -38,6 +43,7 @@ const themeLabels = {
 
 export function Sidebar() {
   const { state, setTheme } = useApp();
+  const { user, unreadMessages } = useAuth();
   const active = getActiveEntry(state.entries);
   const now = useNow(active ? 250 : 1000);
   const nowMs = now.getTime();
@@ -74,6 +80,34 @@ export function Sidebar() {
             </NavLink>
           );
         })}
+
+        <p className="sidebar__nav-label sidebar__nav-label--spaced">Studio</p>
+        <NavLink
+          to="/mein-bereich"
+          className={({ isActive }) => `nav-item ${isActive ? 'is-active' : ''}`}
+        >
+          <UserRound size={19} strokeWidth={2} aria-hidden="true" />
+          <span>Mein Bereich</span>
+        </NavLink>
+        <NavLink
+          to="/nachrichten"
+          className={({ isActive }) => `nav-item ${isActive ? 'is-active' : ''}`}
+        >
+          <MessageCircle size={19} strokeWidth={2} aria-hidden="true" />
+          <span>Nachrichten</span>
+          {user && unreadMessages > 0 && (
+            <span className="nav-badge" aria-label={`${unreadMessages} ungelesene Nachrichten`}>
+              {unreadMessages > 99 ? '99+' : unreadMessages}
+            </span>
+          )}
+        </NavLink>
+        {user?.role === 'chef' && (
+          <NavLink to="/team" className={({ isActive }) => `nav-item ${isActive ? 'is-active' : ''}`}>
+            <UsersRound size={19} strokeWidth={2} aria-hidden="true" />
+            <span>Team</span>
+          </NavLink>
+        )}
+
         <p className="sidebar__nav-label sidebar__nav-label--spaced">Organisieren</p>
         {secondaryItems.map((item) => {
           const Icon = item.icon;
@@ -95,7 +129,10 @@ export function Sidebar() {
 
       <Link to="/" className={`side-live ${active ? 'is-running' : ''}`} aria-label="Aktueller Status – zur Übersicht">
         <div className="side-live__top">
-          <span className={`status-dot ${active ? (active.type === 'work' ? 'status-dot--live' : 'status-dot--pause') : ''}`} aria-hidden="true" />
+          <span
+            className={`status-dot ${active ? (active.type === 'work' ? 'status-dot--live' : 'status-dot--pause') : ''}`}
+            aria-hidden="true"
+          />
           <span className="side-live__label">
             {active ? (active.type === 'work' ? 'Arbeit läuft' : 'Pause läuft') : 'Bereit zum Einstempeln'}
           </span>
@@ -127,12 +164,29 @@ export function Sidebar() {
       </Link>
 
       <div className="sidebar__user">
-        <Link to="/einstellungen" className="sidebar__profile">
-          <span className="avatar avatar--lime">{initialsOf(state.settings.name)}</span>
-          <span className="sidebar__profile-text">
-            <strong>{state.settings.name || 'Dein Profil'}</strong>
-            <small>{state.settings.role || 'Dein Studio'}</small>
-          </span>
+        <Link to={user ? '/mein-bereich' : '/login'} className="sidebar__profile">
+          {user ? (
+            <>
+              <span className="avatar sidebar__avatar" style={{ backgroundColor: user.color }} aria-hidden="true">
+                {initialsOf(user.name)}
+              </span>
+              <span className="sidebar__profile-text">
+                <strong>{user.name}</strong>
+                <small>{user.role === 'chef' ? 'Studioleitung' : 'Mitarbeiter:in'} · Angemeldet</small>
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="avatar avatar--lime" aria-hidden="true">
+                {initialsOf(state.settings.name || 'S')}
+              </span>
+              <span className="sidebar__profile-text">
+                <strong>{state.settings.name || 'Team-Login'}</strong>
+                <small>{state.settings.name ? 'Profil & Einstellungen' : 'Anmelden für Team & Nachrichten'}</small>
+              </span>
+              <LogIn size={16} className="sidebar__login-icon" aria-hidden="true" />
+            </>
+          )}
         </Link>
         <button
           type="button"

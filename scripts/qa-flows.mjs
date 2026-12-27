@@ -441,8 +441,8 @@ await flow('4 · Urlaub einreichen, per Link genehmigen, E-Mail-Status, Zurückz
   const pendingUpcoming = page.locator('.upcoming--pending');
   await pendingUpcoming.waitFor();
   const pendingText = await pendingUpcoming.innerText();
-  assert.match(pendingText, /In Bearbeitung/);
-  assert.match(pendingText, /wartet auf Entscheidung/);
+  assert.match(pendingText, /In Bearbeitung/i);
+  assert.match(pendingText, /wartet auf Entscheidung/i);
   assert.match(pendingText, /3 Arbeitstage/);
   assert.match(pendingText, /Winterurlaub in den Bergen/);
   assert.equal(

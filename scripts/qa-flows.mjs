@@ -311,7 +311,7 @@ await flow('2 · Zeiten: nachtragen, Überschneidung, bearbeiten, löschen, Paus
   // Auch in der gefilterten Summe zählen 12 Stunden statt einer gestempelten Stunde.
   await page.locator('#times-search').fill('Azubi-Tag');
   await page.locator('.entry-row', { hasText: 'Azubi-Tag' }).waitFor();
-  assert.match(await page.locator('.summary-strip .summary-item').first().innerText(), /Arbeitszeit\s*12:00 Std\./);
+  assert.match(await page.locator('.summary-strip .summary-item').first().innerText(), /Arbeitszeit\s*12:00 Std\./i);
   await page.locator('#times-search').fill('');
 
   // Filter

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Absence, AppState, Project, Settings, TimeEntry } from '../types';
 import { DEFAULT_SETTINGS, cloneDefaultSettings } from '../lib/seed';
+import { AZUBISPOT_SECONDS, getCategoryCreditSeconds } from '../lib/categories';
 import {
   canShiftPeriodForward,
   entrySeconds,
@@ -404,5 +405,91 @@ describe('Pausen im Arbeitsblock', () => {
     const breakdown = getProjectBreakdown(range, state, now);
     expect(breakdown.totalSeconds).toBe(7.5 * 3600);
     expect(breakdown.rows[0].seconds).toBe(7.5 * 3600);
+  });
+});
+
+describe('Azubispot: automatisch 12 Stunden pro Eintrag', () => {
+  const now = Date.parse(at('2026-12-22', '18:00'));
+  const azubispot = project('azubi', { name: 'Azubispot' });
+  const normal = project('p1', { name: 'PowerPoint' });
+
+  it('zählt jeden Arbeitszeit-Eintrag mit 12 Stunden – unabhängig von Dauer, Pause, Rundung und laufendem Status', () => {
+    const work = entry({
+      id: 'w1',
+      start: at('2026-12-21', '09:00'),
+      end: at('2026-12-21', '10:00'),
+      projectId: 'azubi',
+    });
+    const pause = entry({
+      id: 'b1',
+      type: 'break',
+      start: at('2026-12-21', '09:20'),
+      end: at('2026-12-21', '09:40'),
+      linkedWorkId: 'w1',
+    });
+    const running = entry({
+      id: 'w2',
+      start: at('2026-12-22', '09:00'),
+      end: null,
+      projectId: 'azubi',
+    });
+
+    expect(AZUBISPOT_SECONDS).toBe(12 * 3600);
+    expect(workEntrySeconds(work, [work, pause], now, 15, [azubispot])).toBe(12 * 3600);
+    expect(workEntrySeconds(running, [running], now, 15, [azubispot])).toBe(12 * 3600);
+    expect(entrySeconds(work, now, 15, [azubispot])).toBe(12 * 3600);
+    // Pausen bleiben Pausen und bekommen keine Gutschrift.
+    expect(workEntrySeconds(pause, [work, pause], now, 0, [azubispot])).toBe(20 * 60);
+    // Andere Kategorien zählen weiterhin die tatsächliche Zeit.
+    expect(workEntrySeconds(running, [running], now, 0, [normal])).toBe(9 * 3600);
+    expect(entrySeconds(work, now, 0, [normal])).toBe(3600);
+     });
+
+  it('erkennt die Kategorie unabhängig von Schreibweise, Leerzeichen und Bindestrichen', () => {
+    for (const name of ['Azubispot', 'azubispot', ' AZUBISPOT ', 'Azubi-Spot', 'Azubi Spot']) {
+      expect(getCategoryCreditSeconds(name)).toBe(12 * 3600);
+    }
+    for (const name of ['Azubispot 2026', 'PowerPoint', 'Schulen', 'Vertrieb', 'Studenten', '', null, undefined]) {
+      expect(getCategoryCreditSeconds(name)).toBeNull();
+    }
+  });
+
+  it('wirkt in Tages-, Zeitraum-, Projekt- und Aufteilungsauswertung', () => {
+    const state = makeState({
+      projects: [azubispot, normal],
+      entries: [
+        entry({
+          id: 'w1',
+          start: at('2026-12-21', '09:00'),
+          end: at('2026-12-21', '10:00'),
+          projectId: 'azubi',
+        }),
+        entry({
+          id: 'w2',
+          start: at('2026-12-21', '11:00'),
+          end: at('2026-12-21', '13:00'),
+          projectId: 'p1',
+        }),
+      ],
+    });
+
+    const day = getDayStats('2026-12-21', state, now);
+    expect(day.workSeconds).toBe(14 * 3600);
+    expect(day.saldoSeconds).toBe(6 * 3600);
+
+    const range = getRangeStats('2026-12-21', '2026-12-21', state, now, true);
+    expect(range.workSeconds).toBe(14 * 3600);
+    const breakdown = getProjectBreakdown(range, state, now);
+    expect(breakdown.totalSeconds).toBe(14 * 3600);
+    expect(breakdown.rows[0]).toMatchObject({
+      projectId: 'azubi',
+      name: 'Azubispot',
+      seconds: 12 * 3600,
+    });
+
+    const totals = getProjectTotals(state, now);
+    expect(totals.azubi.totalSeconds).toBe(12 * 3600);
+    expect(totals.azubi.entryCount).toBe(1);
+    expect(totals.p1.totalSeconds).toBe(2 * 3600);
   });
 });

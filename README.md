@@ -6,7 +6,7 @@
 
 Das Erscheinungsbild ist wie ein Studio-Produkt gestaltet: Graphit-Papier mit feinem Raster, Kobaltblau als Leitfarbe, Limette für Aktionen und Koralle für Akzente, große editoriale Typografie (Bricolage Grotesque plus Instrument Serif Italic), gebogene Bento-Kacheln mit kräftigen Farben und ein dunkles Tinten-Seitenmenü. Der Dark Mode ist kein Anhängsel, sondern eigenständig durchgestaltet – inklusive PWA-Icons und Genehmigungsseite.
 
-> Die Bilder in diesem README zeigen eine Beispielbefüllung zur Illustration. Die App selbst startet **komplett leer** – ohne vorgefertigte Projekte, ohne Beispieldaten und ohne Minusstunden.
+> Die Bilder in diesem README zeigen eine Beispielbefüllung zur Illustration. Die App selbst startet **ohne Beispieldaten und ohne Minusstunden** – nur mit den fünf Standard-Kategorien **Azubispot, PowerPoint, Schulen, Vertrieb und Studenten**, die du umbenennen, archivieren, löschen oder durch eigene ergänzen kannst.
 
 ![Stempel – Startseite](docs/preview-home.webp)
 
@@ -16,7 +16,7 @@ Das Erscheinungsbild ist wie ein Studio-Produkt gestaltet: Graphit-Papier mit fe
 | --- | --- | --- |
 | **Heute** | `/` | Stempeluhr mit Live-Timer, Tagesfortschritt, Tageskennzahlen, Wochenbalken mit Soll-Linien, Projektverteilung, letzte Einträge (direkt bearbeitbar) und nächste Abwesenheit |
 | **Zeiten** | `/zeiten` | Alle Einträge nach Tagen gruppiert, Suche, Projekt- und Zeitraumfilter, Kennzahlen, manuelles Nachtragen von **Arbeitszeit & Pause in einer Maske** (mit Schnellwahl und Netto-Vorschau), Bearbeiten, Löschen, laufende Einträge stoppen |
-| **Projekte** | `/projekte` | Eigene Projekte nur mit **Kategorie**, **Notiz (was machst du?)** und Farbe – keine Stundenangabe, keine Preise, kein Budget; Monats-/Gesamtstunden, Einträge, Archivierung und Löschschutz für Projekte mit Zeiten |
+| **Projekte** | `/projekte` | Projekte nur mit **Kategorie**, **Notiz (was machst du?)** und Farbe – keine Stundenangabe, keine Preise, kein Budget; ab Start die Kategorien **Azubispot, PowerPoint, Schulen, Vertrieb, Studenten**; Monats-/Gesamtstunden, Einträge, Archivierung und Löschschutz für Projekte mit Zeiten. **Azubispot-Regel:** Jeder Arbeitszeit-Eintrag mit der Kategorie Azubispot zählt automatisch **12:00 Std.** – unabhängig von der gestempelten Dauer |
 | **Berichte** | `/berichte` | Auswertung nach Woche, Monat, Quartal oder Jahr; Pastell-Kennzahlen, interaktives Balkendiagramm, Projektaufteilung mit Notiz, Abwesenheiten, Tagesübersicht (Stundenzettel), CSV-Export (Kategorie & Notiz) und Druck-/PDF-Ansicht |
 | **Abwesenheiten** | `/abwesenheiten` | Urlaubsanträge mit Eingangsbestätigung, Genehmigungsseite und E-Mail-Benachrichtigungen; zusätzlich Krankheit, Feiertag, unbezahlt und Sonstiges; Jahresübersicht mit Urlaubsanspruch. Schnellaktionen aus „Mein Bereich“ öffnen die Maske direkt passend vorausgewählt (`?neu=urlaub` bzw. `?neu=krank`) |
 | **Mein Bereich** | `/mein-bereich` | Persönliche Seite für jede:n Mitarbeiter:in und die Studioleitung: Profilkarte, **persönliche Urlaubsübersicht** (Gesamt, Genommen, Geplant, Noch offen), Schnellaktionen **Urlaub anfragen** / **Krank melden**, **Kurznotiz** an Kolleg:innen, **Meine Statistik**, **Protokoll** der eigenen Aktionen, letzte Chats, Kolleg:innenliste, Passwort ändern, Abmelden |
@@ -28,7 +28,8 @@ Das Erscheinungsbild ist wie ein Studio-Produkt gestaltet: Graphit-Papier mit fe
 
 Weitere Eigenschaften:
 
-- **Leerer, sauberer Start:** Keine Demo-Daten, keine vorgefertigten Projekte, keine „Meine Arbeit“-Vorlage. Beim ersten Öffnen ist alles bei null; Projekte legst du selbst an – direkt auf der Startseite oder unter „Projekte“.
+- **Sauberer Start mit Standard-Kategorien:** Keine Demo-Daten, keine „Meine Arbeit“-Vorlage. Beim ersten Öffnen sind nur die fünf Kategorien **Azubispot, PowerPoint, Schulen, Vertrieb und Studenten** angelegt – ohne Zeiten, ohne Notizen, ohne Soll-Stunden. Eigene Projekte legst du direkt auf der Startseite oder unter „Projekte“ an.
+- **Azubispot zählt 12 Stunden:** Jeder Arbeitszeit-Eintrag (auch ein laufender) mit der Kategorie **Azubispot** zählt automatisch **12:00 Std. Arbeitszeit** – egal, wie lange die Stempeluhr läuft, ob Pausen verknüpft sind oder welche Rundung eingestellt ist. Die Regel hängt an der Kategorie: Wird ein Projekt in „Azubispot“ umbenannt, gilt sie sofort für alle seine Einträge; heißt es anders, zählt wieder die tatsächliche Zeit. Groß-/Kleinschreibung, Leerzeichen und Bindestriche spielen keine Rolle („Azubi Spot“ genügt). Die App weist im Projekt-, Eintrags- und Stempeluhr-Dialog sowie in der Zeitenliste („12 Std. angerechnet“) darauf hin; Beginn und Ende bleiben als tatsächlich gestempelte Zeiten sichtbar.
 - **Keine Minusstunden beim Start:** Soll und Saldo werden erst ab dem ersten erfassten Eintrag berechnet. Vorher und nach dem Zurücksetzen sind alle Werte `0:00` bzw. `+0:00 Std.`.
 - **Live & persistent:** Der laufende Timer bleibt beim Neuladen erhalten und wird in allen Tabs synchronisiert.
 - **Mobil optimiert:** Desktop mit Seitenleiste, Tablet und Smartphone mit unterer Navigation und Bottom-Sheet-Dialogen. Das Layout ist für Bildschirmbreiten ab 320 px optimiert (u. a. iPhone 390×844 und Android 360×800): kein horizontales Scrollen, Safe-Area-Abstände für Notch und Home-Indicator, Tooltips werden auf Touch-Geräten ausgeblendet.
@@ -216,6 +217,7 @@ Stempel ist eine **Progressive Web App (PWA)**. Sie wird direkt aus dem Browser 
 - **Arbeitszeit & Pause in einer Maske:** Beim Nachtragen und Bearbeiten eines abgeschlossenen Arbeitsblocks lässt sich die Pause direkt mit erfassen („Pause abziehen“): Pause von/bis, Schnellwahl 15/30/45/60 Minuten (mittig platziert) und Live-Vorschau von Brutto, Pause und Netto-Arbeitszeit. Die Pause muss innerhalb des Arbeitsblocks liegen und kürzer als dieser sein. Verknüpfte Pausen werden von der Arbeitszeit abgezogen, bevor gerundet wird, und erscheinen in der Liste als eigener Eintrag mit Hinweis „im Arbeitsblock“. Wird der Arbeitsblock gelöscht, verschwindet seine Pause mit; beim Bearbeiten der Pause öffnet sich die gemeinsame Maske. Pausen über die Stempeluhr bleiben eigenständige Einträge.
 - **Weiterarbeiten** beendet die Pause und startet einen neuen Arbeitsblock.
 - **Ausstempeln** beendet den laufenden Eintrag – auch während einer Pause.
+- **Azubispot:** Ist die Kategorie Azubispot gewählt bzw. läuft ein Azubispot-Eintrag, zeigt die Stempeluhr den Hinweis, dass jeder Eintrag automatisch 12:00 Std. Arbeitszeit zählt. Der Live-Timer läuft dabei weiter als reine Uhrzeit mit; in Tages-, Wochen-, Monats- und Projektauswertungen zählt der Eintrag sofort 12:00 Std. (auch während er noch läuft).
 - Es kann immer nur ein Eintrag gleichzeitig laufen. Ein Eintrag gehört zu dem Tag, an dem er begonnen hat (ein Einsatz über Mitternacht wird dem Starttag zugerechnet).
 
 ### Soll, Saldo, Minusstunden und Abwesenheiten
@@ -229,14 +231,15 @@ Stempel ist eine **Progressive Web App (PWA)**. Sie wird direkt aus dem Browser 
 - **Unbezahlt und Sonstiges** setzen das Soll für den Tag aus (Soll = 0) und werden nicht angerechnet.
 - **Abwesenheitstage** werden als Arbeitstage laut Wochenplan gezählt (Tage mit mehr als 0 Soll-Stunden). Reine Wochenendzeiträume werden abgelehnt.
 - Der **Urlaubsanspruch** gilt pro Kalenderjahr. Die Urlaubsübersicht zeigt genehmigte und verbleibende Tage sowie offene beantragte Tage separat.
-- **Rundung (optional):** Abgeschlossene Arbeitsblöcke werden auf 5, 10 oder 15 Minuten gerundet. Pausen und laufende Einträge bleiben sekundengenau. Standard ist „Keine“.
+- **Rundung (optional):** Abgeschlossene Arbeitsblöcke werden auf 5, 10 oder 15 Minuten gerundet. Pausen und laufende Einträge bleiben sekundengenau. Standard ist „Keine“. **Azubispot-Einträge** werden nie gerundet – sie zählen immer genau 12:00 Std.
 
 ### Einträge, Projekte und Daten
 
 - **Manuelles Nachtragen:** Arbeitszeit mit optionaler Pause in einer Maske oder eine eigenständige Pause – mit Datum, Beginn, Ende, Projekt und Notiz. Endet die Uhrzeit vor dem Beginn, wird der Eintrag als „endet am Folgetag“ interpretiert. Einträge in der Zukunft, mit identischem Beginn/Ende, länger als 24 Stunden, Pausen außerhalb der Arbeitszeit oder mit Überschneidung zu anderen Einträgen werden abgelehnt.
 - **Bearbeiten:** Bei abgeschlossenen Arbeitsblöcken lassen sich Datum, Arbeitszeiten, optionale Pause, Projekt und Notiz gemeinsam in einer Maske ändern; eigenständige Pausen werden in der Pausen-Maske bearbeitet. Laufende Einträge können in Beginn, Projekt und Notiz angepasst werden und bleiben dabei aktiv.
-- **Projekte:** Beim Anlegen tippst du nur die **Kategorie** ein (z. B. „Social Media“, „Website Relaunch“), schreibst eine kurze **Notiz**, was du machst, und wählst eine Farbe. Stundenanzahl, Stundensatz, Budget oder Kundenname werden nicht abgefragt und nirgends angezeigt – auch nicht in Berichten oder im CSV-Export. Es gibt keine vorgefertigten Projekte. Archivierte Projekte verschwinden aus der Auswahl für neue Stempelvorgänge, ihre Zeiten bleiben aber erhalten. Ein laufendes Projekt kann nicht archiviert werden; Löschen ist nur ohne Zeiten möglich. Alte Backups mit Kunde/Stundensatz/Budget lassen sich weiterhin importieren; diese Felder werden dabei ignoriert.
-- **Zurücksetzen:** „Alle Daten löschen“ entfernt Zeiten, Projekte, Abwesenheiten und Urlaubsanträge aus dem Browser, zieht offene Urlaubsanträge zurück und setzt den Erfassungsbeginn auf null. Profil, E-Mail-Adressen, Wochenplan und Design bleiben erhalten.
+- **Projekte & Kategorien:** Beim Anlegen tippst du nur die **Kategorie** ein (z. B. „Social Media“, „Website Relaunch“), schreibst eine kurze **Notiz**, was du machst, und wählst eine Farbe. Stundenanzahl, Stundensatz, Budget oder Kundenname werden nicht abgefragt und nirgends angezeigt – auch nicht in Berichten oder im CSV-Export. Ab Start sind die fünf Kategorien **Azubispot, PowerPoint, Schulen, Vertrieb und Studenten** vorhanden; sie lassen sich umbenennen, archivieren, löschen und durch eigene ergänzen. Archivierte Projekte verschwinden aus der Auswahl für neue Stempelvorgänge, ihre Zeiten bleiben aber erhalten. Ein laufendes Projekt kann nicht archiviert werden; Löschen ist nur ohne Zeiten möglich. Alte Backups mit Kunde/Stundensatz/Budget lassen sich weiterhin importieren; diese Felder werden dabei ignoriert.
+- **Azubispot-Regel:** Jeder Arbeitszeit-Eintrag der Kategorie **Azubispot** zählt automatisch **12:00 Std. Arbeitszeit** – egal, ob 5 Minuten oder 9 Stunden gestempelt wurden, ob eine Pause verknüpft ist, welche Rundung eingestellt ist oder ob der Eintrag noch läuft. Die Gutschrift wird beim Lesen aus dem Kategorienamen abgeleitet (nicht am Eintrag gespeichert): Bestehende und importierte Einträge sowie umbenannte Projekte folgen automatisch. Der Vergleich ignoriert Groß-/Kleinschreibung, führende/folgende Leerzeichen sowie Leer- und Bindestriche. Pausen bleiben Pausen und erhalten keine Gutschrift. Der Projekt- und Eintrags-Dialog, die Stempeluhr, die Projektkarte, die Zeitenliste und der CSV-Export machen die Anrechnung sichtbar (Zeitenliste: „12 Std. angerechnet“, CSV: Dauer `12,00` bei den echten Zeiten unter Beginn/Ende).
+- **Zurücksetzen:** „Alle Daten löschen“ entfernt Zeiten, Abwesenheiten und Urlaubsanträge aus dem Browser, zieht offene Urlaubsanträge zurück, setzt den Erfassungsbeginn auf null und stellt die fünf Standard-Kategorien (Azubispot, PowerPoint, Schulen, Vertrieb, Studenten) wieder her. Profil, E-Mail-Adressen, Wochenplan und Design bleiben erhalten.
 - **Import/Export:** Backups enthalten Einstellungen, Projekte, Einträge, Abwesenheiten und Urlaubsanträge als JSON. Beim Import werden Struktur, Typen, Datumsangaben und projektbezogene Verweise geprüft und normalisiert; ältere Backups ohne Erfassungsbeginn oder Urlaubsanträge werden automatisch auf das aktuelle Schema gehoben.
 
 ## Datenhaltung & Datenschutz
@@ -299,9 +302,10 @@ stempelapp/
 │   ├── lib/
 │   │   ├── time.ts            # Tag/Woche/Monat/Quartal/Jahr, Saldo, Erfassungsbeginn, Buckets
 │   │   ├── validation.ts      # Eintrags-, Projekt-, Abwesenheits- und Urlaubsantragsvalidierung
+│   │   ├── categories.ts      # Standard-Kategorien & Azubispot-Regel (12 Std. pro Eintrag)
 │   │   ├── backup.ts          # JSON-Backup prüfen/normalisieren (inkl. v1→v2)
 │   │   ├── csv.ts             # CSV-Stundenzettel
-│   │   ├── seed.ts            # leerer Startzustand & Standardeinstellungen
+│   │   ├── seed.ts            # Startzustand mit Standard-Kategorien & Standardeinstellungen
 │   │   ├── format.ts          # deutsche Formatierung (Dauer, Währung, Datum)
 │   │   ├── personal.ts        # Mein Bereich: Urlaubsübersicht, persönliche Statistik, Protokoll
 │   │   ├── palette.ts         # Projektfarben
@@ -338,7 +342,7 @@ interface TimeEntry {
 
 interface Project {
   id: string;
-  name: string;         // Kategorie, selbst vergeben – keine Vorlagen
+  name: string;         // Kategorie; ab Start: Azubispot, PowerPoint, Schulen, Vertrieb, Studenten
   note: string;         // kurze Notiz: was mache ich hier?
   color: 'coral' | 'sage' | 'sun' | 'sky' | 'lilac' | 'rose' | 'teal' | 'slate';
   archived: boolean;
@@ -372,6 +376,7 @@ interface AppState {
   absences: Absence[];            // genehmigter Urlaub trägt requestId
   vacationRequests: VacationRequest[];
   trackingStartDate: string | null; // frühester Eintragstag; davor kein Soll/Saldo
+  defaultCategoriesSeeded?: boolean; // Standard-Kategorien einmal angelegt (auch nach Löschen nicht erneut)
 }
 ```
 
@@ -379,7 +384,7 @@ interface AppState {
 
 ```bash
 npm run typecheck   # TypeScript strict
-npm test            # 53 Unit-Tests (Vitest)
+npm test            # 58 Unit-Tests (Vitest)
 npm run build       # Typprüfung + Produktionsbuild inkl. PWA
 ```
 
@@ -387,15 +392,16 @@ Die Unit-Tests prüfen unter anderem:
 
 - **Mein Bereich:** persönliche Urlaubsübersicht (genehmigt, reserviert, abgelehnt/ignoriert, Jahresrand, 0 Anspruch), persönliche Statistik (Netto-Arbeitszeit inkl. verknüpfter Pausen, Soll, Saldo, Top-Projekt, Urlaubs-/Krankheitstage) und Protokoll (chronologische Reihenfolge, Statuswechsel von Anträgen, leeres Protokoll),
 - Rundung und Dauerberechnung (inkl. laufender Einträge),
+- **Azubispot-Regel:** jeder Arbeitszeit-Eintrag (kurz, laufend, mit verknüpfter Pause, mit Rundung) zählt 12:00 Std., Schreibweise/Leerzeichen/Bindestriche werden toleriert, andere Kategorien und Pausen bleiben unverändert – in Tages-, Zeitraum-, Projekt- und Aufteilungsauswertung, in „Mein Bereich“ und im CSV-Export,
 - Tages- und Zeitraumkennzahlen inkl. Erfassungsbeginn (keine Minusstunden vor dem ersten Eintrag), Urlaubs-/Krankheitsanrechnung und Kürzung bis heute,
 - Perioden- und Bucket-Bildung für Woche, Monat, Quartal und Jahr,
 - Projektzeiten und Aufteilung inklusive Notiz und „Ohne Projekt“,
 - Projektvalidierung (Kategorie, Notiz, Duplikate) und Backup-Import älterer Projekte, bei dem Preis-, Budget- und Kundenfelder ignoriert werden,
 - Überschneidungs-, Zukunfts-, 24-Stunden- und Wochenendvalidierung,
 - Validierung von Urlaubsanträgen (E-Mails, Arbeitstage, Überschneidungen mit Abwesenheiten und Anträgen),
-- CSV-Export mit Kategorie, Notiz, Escaping, BOM und Rundung,
+- CSV-Export mit Kategorie, Notiz, Escaping, BOM, Rundung und Azubispot-Gutschrift (`12,00` bei den echten Zeiten),
 - Backup-Import (gültig, ungültig, v1→v2-Migration, laufende Einträge, Urlaubsanträge),
-- frischen Startzustand ohne Projekte, Einträge oder Soll-Stunden.
+- frischen Startzustand mit den fünf Standard-Kategorien, aber ohne Einträge oder Soll-Stunden.
 
 ### Browser-Flows
 
@@ -407,9 +413,9 @@ npm run qa:flows
 BASE_URL=https://stempelapp-two.vercel.app npm run qa:flows
 ```
 
-Geprüft werden: leerer Start ohne Minusstunden, eigenes Projekt nur mit Kategorie und Notiz anlegen (ohne Preis-, Budget- oder Stundenfelder), Stempeluhr (Einstempeln → Pause → Weiterarbeiten → Ausstempeln), manuelles Nachtragen inkl. Überschneidung/Bearbeiten/Löschen/Pause sowie Arbeitszeit & Pause in einer Maske (verknüpfte Pause wird abgezogen und mitgelöscht), Projekte (anlegen, validieren, bearbeiten, archivieren, löschen), Urlaub einreichen → E-Mail-Status → Genehmigungslink → Genehmigung → automatische Anrechnung → Zurückziehen, Krankmeldung, Berichte (Zeitraumwechsel, Chart-Interaktion, CSV-Download, Druckansicht), Einstellungen (Profil, E-Mails, Wochenplan, Rundung, Theme, Backup-Export/-Import, ungültiges Backup, Daten löschen), 404-Seite sowie mobile Navigation, Viewport-Überlauf und Bottom-Sheet-Dialoge. Screenshots landen im ignorierten Ordner `screenshots/`.
+Geprüft werden: frischer Start mit den fünf Standard-Kategorien und ohne Minusstunden (Stempeluhr startet bei „Ohne Projekt“), eigenes Projekt nur mit Kategorie und Notiz anlegen (ohne Preis-, Budget- oder Stundenfelder), Stempeluhr (Einstempeln → Pause → Weiterarbeiten → Ausstempeln), manuelles Nachtragen inkl. Überschneidung/Bearbeiten/Löschen/Pause sowie Arbeitszeit & Pause in einer Maske (verknüpfte Pause wird abgezogen und mitgelöscht), **Azubispot-Regel** (Hinweise im Projekt-, Eintrags- und Stempeluhr-Dialog, 09:00–10:00 gestempelt → 12:00 Std. in Zeitenliste, gefilterter Summe, Berichten und CSV-Export trotz 15-Min.-Rundung), Projekte (Standard-Kategorien, anlegen, validieren, bearbeiten, archivieren, löschen), Urlaub einreichen → E-Mail-Status → Genehmigungslink → Genehmigung → automatische Anrechnung → Zurückziehen, Krankmeldung, Berichte (Zeitraumwechsel, Chart-Interaktion, CSV-Download, Druckansicht), Einstellungen (Profil, E-Mails, Wochenplan, Rundung, Theme, Backup-Export/-Import, ungültiges Backup, Daten löschen → Standard-Kategorien wieder da), 404-Seite sowie mobile Navigation, Azubispot-Hinweis ohne Überlauf, Viewport-Überlauf und Bottom-Sheet-Dialoge. Screenshots landen im ignorierten Ordner `screenshots/`.
 
-`npm run qa:shots` und `npm run qa:mobile` erzeugen Screenshots aller Seiten (Desktop bzw. Mobilansicht) gegen `BASE_URL` (Standard: `http://localhost:8790`). `npm run previews` erzeugt die README-Vorschaubilder mit einer injizierten Beispielbefüllung (die App selbst bleibt leer).
+`npm run qa:shots` und `npm run qa:mobile` erzeugen Screenshots aller Seiten (Desktop bzw. Mobilansicht) gegen `BASE_URL` (Standard: `http://localhost:8790`). `npm run previews` erzeugt die README-Vorschaubilder mit einer injizierten Beispielbefüllung (die App selbst startet nur mit den Standard-Kategorien).
 
 ### Team- & Messenger-Flows
 
@@ -419,7 +425,7 @@ npm run qa:team
 
 Prüft gegen die Live-Umgebung: Studio über `/login` einrichten, Mitarbeiter:innen über die Team-Seite anlegen (inkl. generierter Startpasswörter und Zugangsdaten-Dialog), Anmeldung als Mitarbeiterin, persönliche Seite „Mein Bereich“, 1:1-Nachrichten an Chef und Kollegen, Lesebestätigungen („Gesendet“ → „Gelesen“), Ungelesen-Zähler, Sichtschutz (Chef sieht keine fremden Chats), Passwortwechsel mit neuer Anmeldung sowie Deaktivierung eines Kontos.
 
-Für die Handy- und PWA-Prüfung (Version 1.6.0) wurden die Ansichten „Mein Bereich“ (Urlaubsübersicht, Schnellaktionen, Kurznotiz mit Enter-Versand, Statistik, Protokoll inkl. Modal), „Abwesenheiten“ (`?neu=urlaub` / `?neu=krank`), „Mehr“ (Installationskachel + plattformspezifische Anleitung) und „Einstellungen“ auf **iPhone 390×844**, **Android 360×800** und **Android 320×640** (hell und dunkel) geprüft – inklusive Manifest, Icons, Theme-Color, Apple-Meta-Tags, Service Worker und horizontalem Überlauf.
+Für die Handy- und PWA-Prüfung (Version 1.6.0) wurden die Ansichten „Mein Bereich“ (Urlaubsübersicht, Schnellaktionen, Kurznotiz mit Enter-Versand, Statistik, Protokoll inkl. Modal), „Abwesenheiten“ (`?neu=urlaub` / `?neu=krank`), „Mehr“ (Installationskachel + plattformspezifische Anleitung) und „Einstellungen“ auf **iPhone 390×844**, **Android 360×800** und **Android 320×640** (hell und dunkel) geprüft – inklusive Manifest, Icons, Theme-Color, Apple-Meta-Tags, Service Worker und horizontalem Überlauf. Mit **Version 1.7.0** kamen die Standard-Kategorien, die Azubispot-Regel (Hinweise in Projekt-, Eintrags- und Stempeluhr-Dialog, Zeitenliste, Projektkarte, Berichte, CSV) und der mobile Azubispot-Hinweis ohne horizontalen Überlauf dazu.
 
 > **Hinweis:** Der Test erwartet einen frischen Blob-Store (`setupRequired: true`) und legt echte Testkonten an. Danach den Store wieder leeren (`vercel blob empty-store --confirm-name <STORE_ID>`), damit die eigene Studio-Einrichtung wieder über `/login` möglich ist. Die Screenshots landen in `screenshots/` und wurden für die Vorschaubilder in `docs/` verwendet.
 

@@ -125,6 +125,8 @@ export interface AppState {
   vacationRequests: VacationRequest[];
   /** Frühester Tag mit einem erfassten Eintrag. Davor werden keine Soll-Stunden berechnet. */
   trackingStartDate: string | null;
+  /** Merkt sich, dass die Standard-Kategorien einmal angelegt wurden (auch wenn sie später gelöscht werden). */
+  defaultCategoriesSeeded?: boolean;
 }
 
 export interface EntryDraft {

@@ -30,11 +30,16 @@ import type {
   Settings,
   TimeEntry,
 } from '../types';
+import { getCategoryCreditSeconds } from './categories';
 import { isCreditedAbsence } from './catalog';
 import { capitalize, dateKeyToDate, formatDateNumeric, formatDateShort } from './format';
 import { getProjectColor, type ProjectColor } from './palette';
 
-export type StateSlice = Pick<AppState, 'entries' | 'absences' | 'settings' | 'trackingStartDate'>;
+export type StateSlice = Pick<
+  AppState,
+  'entries' | 'absences' | 'projects' | 'settings' | 'trackingStartDate'
+>;
+export type ProjectNameLookup = ReadonlyArray<Pick<Project, 'id' | 'name'>>;
 
 export function toDateKey(date: Date): string {
   return format(date, 'yyyy-MM-dd');
@@ -90,11 +95,32 @@ export function roundSeconds(seconds: number, roundingMinutes: RoundingMinutes):
 }
 
 /**
+ * Feste Zeitgutschrift für einen Arbeitszeit-Eintrag, dessen Kategorie eine
+ * Sonderregel hat (Azubispot: 12 Stunden pro Eintrag) – sonst null.
+ */
+export function workEntryCreditSeconds(
+  work: Pick<TimeEntry, 'type' | 'projectId'>,
+  projects: ProjectNameLookup = [],
+): number | null {
+  if (work.type !== 'work' || !work.projectId) return null;
+  const project = projects.find((item) => item.id === work.projectId);
+  return project ? getCategoryCreditSeconds(project.name) : null;
+}
+
+/**
  * Dauer eines Eintrags in Sekunden. Abgeschlossene Arbeitsblöcke werden – falls
  * in den Einstellungen gewünscht – auf die nächste Rundungsstufe gerundet.
- * Pausen und laufende Einträge bleiben sekundengenau.
+ * Pausen und laufende Einträge bleiben sekundengenau. Azubispot-Einträge
+ * zählen immer 12 Stunden.
  */
-export function entrySeconds(entry: TimeEntry, nowMs: number, roundingMinutes: RoundingMinutes = 0): number {
+export function entrySeconds(
+  entry: TimeEntry,
+  nowMs: number,
+  roundingMinutes: RoundingMinutes = 0,
+  projects: ProjectNameLookup = [],
+): number {
+  const credit = workEntryCreditSeconds(entry, projects);
+  if (credit !== null) return credit;
   const raw = rawEntrySeconds(entry, nowMs);
   if (entry.type === 'work' && entry.end !== null) {
     return roundSeconds(raw, roundingMinutes);
@@ -131,14 +157,18 @@ export function linkedBreakSecondsForWork(
 /**
  * Netto-Arbeitszeit eines Arbeitsblocks: Dauer abzüglich verknüpfter Pausen,
  * optional auf die eingestellte Rundungsstufe gerundet. Laufende Blöcke und
- * Pausen bleiben sekundengenau.
+ * Pausen bleiben sekundengenau. Einträge der Kategorie Azubispot zählen
+ * automatisch 12 Stunden – unabhängig von der gestempelten Dauer.
  */
 export function workEntrySeconds(
   work: TimeEntry,
   entries: TimeEntry[],
   nowMs: number = Date.now(),
   roundingMinutes: RoundingMinutes = 0,
+  projects: ProjectNameLookup = [],
 ): number {
+  const credit = workEntryCreditSeconds(work, projects);
+  if (credit !== null) return credit;
   const net = Math.max(0, rawEntrySeconds(work, nowMs) - linkedBreakSecondsForWork(work, entries));
   if (work.type === 'work' && work.end !== null) {
     return roundSeconds(net, roundingMinutes);
@@ -197,7 +227,7 @@ export function getDayStats(dateKey: string, state: StateSlice, nowMs: number = 
 
   const rounding = state.settings.roundingMinutes;
   const workSeconds = workEntries.reduce(
-    (sum, entry) => sum + workEntrySeconds(entry, state.entries, nowMs, rounding),
+    (sum, entry) => sum + workEntrySeconds(entry, state.entries, nowMs, rounding, state.projects),
     0,
   );
   const breakSeconds = breakEntries.reduce((sum, entry) => sum + rawEntrySeconds(entry, nowMs), 0);
@@ -507,7 +537,7 @@ export function getProjectTotals(state: Pick<AppState, 'entries' | 'projects' | 
   for (const entry of state.entries) {
     if (entry.type !== 'work' || !entry.projectId) continue;
     if (!projectIds.has(entry.projectId)) continue;
-    const seconds = workEntrySeconds(entry, state.entries, nowMs, rounding);
+    const seconds = workEntrySeconds(entry, state.entries, nowMs, rounding, state.projects);
     const key = toDateKey(new Date(entry.start));
     const current = (totals[entry.projectId] ??= {
       totalSeconds: 0,
@@ -551,7 +581,7 @@ export function getProjectBreakdown(
   for (const day of range.days) {
     for (const entry of day.workEntries) {
       const key = entry.projectId ?? '__none__';
-      const seconds = workEntrySeconds(entry, state.entries, nowMs, rounding);
+      const seconds = workEntrySeconds(entry, state.entries, nowMs, rounding, state.projects);
       secondsByProject.set(key, (secondsByProject.get(key) ?? 0) + seconds);
     }
   }

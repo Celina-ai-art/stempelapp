@@ -25,6 +25,7 @@ import type {
   VacationRequestInput,
 } from '../types';
 import { parseBackup } from '../lib/backup';
+import { createDefaultProjects } from '../lib/categories';
 import { newId } from '../lib/id';
 import { createInitialState, STORAGE_KEY } from '../lib/seed';
 import { earliestEntryDate, getActiveEntry, sortEntriesDesc } from '../lib/time';
@@ -86,7 +87,25 @@ const AppContext = createContext<AppContextValue | null>(null);
 function readInitialState(): AppState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) return parseBackup(raw);
+    if (raw) {
+      const parsed = parseBackup(raw);
+      // Frühere Versionen sind mit leerer Projektliste gestartet. Wer noch
+      // nichts erfasst hat, bekommt die Standard-Kategorien einmalig dazu.
+      const untouched =
+        parsed.projects.length === 0 &&
+        parsed.entries.length === 0 &&
+        parsed.absences.length === 0 &&
+        parsed.vacationRequests.length === 0 &&
+        !parsed.trackingStartDate;
+      if (!parsed.defaultCategoriesSeeded && untouched) {
+        return {
+          ...parsed,
+          projects: createDefaultProjects(),
+          defaultCategoriesSeeded: true,
+        };
+      }
+      return parsed;
+    }
   } catch (error) {
     console.warn('Gespeicherte Daten konnten nicht gelesen werden.', error);
   }
@@ -645,11 +664,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const clearAllData = useCallback(() => {
     commit((current) => ({
       ...current,
-      projects: [],
+      projects: createDefaultProjects(),
       entries: [],
       absences: [],
       vacationRequests: [],
       trackingStartDate: null,
+      defaultCategoriesSeeded: true,
     }));
   }, [commit]);
 

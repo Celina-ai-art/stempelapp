@@ -29,7 +29,7 @@ app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     app: 'stempel',
-    version: '1.6.0',
+    version: '1.7.0',
     emailConfigured: Boolean(process.env.RESEND_API_KEY),
     storageConfigured: false,
   });

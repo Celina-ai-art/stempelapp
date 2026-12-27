@@ -50,7 +50,7 @@ export function buildEntriesCsv(
     const end = entry.end ? new Date(entry.end) : null;
     const seconds =
       entry.type === 'work'
-        ? workEntrySeconds(entry, state.entries, nowMs, rounding)
+        ? workEntrySeconds(entry, state.entries, nowMs, rounding, state.projects)
         : rawEntrySeconds(entry, nowMs);
     const project = entry.type === 'work' && entry.projectId ? projectMap.get(entry.projectId) : undefined;
 

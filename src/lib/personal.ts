@@ -86,7 +86,7 @@ export function getPersonalStats(
 
   for (const day of range.days) {
     for (const entry of day.workEntries) {
-      const seconds = workEntrySeconds(entry, state.entries, nowMs, rounding);
+      const seconds = workEntrySeconds(entry, state.entries, nowMs, rounding, state.projects);
       if (seconds <= 0) continue;
       const key = entry.projectId ?? '__none__';
       const total = (secondsByProject.get(key) ?? 0) + seconds;

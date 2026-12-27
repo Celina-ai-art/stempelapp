@@ -61,7 +61,7 @@ async function flow(name, fn) {
 console.log(`QA gegen: ${base}\n`);
 
 /* ------------------------------------------------------------------ */
-await flow('1 · Leerer Start ohne Minusstunden, eigenes Projekt anlegen, Stempeluhr', async () => {
+await flow('1 · Frischer Start mit Standard-Kategorien, eigenes Projekt anlegen, Stempeluhr', async () => {
   await page.goto(`${base}/`, { waitUntil: 'networkidle' });
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: 'networkidle' });
@@ -70,7 +70,13 @@ await flow('1 · Leerer Start ohne Minusstunden, eigenes Projekt anlegen, Stempe
   assert.equal(await page.locator('.demo-banner').count(), 0);
   const initialState = await readState();
   assert.equal(initialState.version, 2);
-  assert.deepEqual(initialState.projects, []);
+  // Ab Start vorhanden: Azubispot, PowerPoint, Schulen, Vertrieb, Studenten – ohne Zeiten oder Projekte mit Stunden.
+  assert.deepEqual(
+    initialState.projects.map((project) => project.name),
+    ['Azubispot', 'PowerPoint', 'Schulen', 'Vertrieb', 'Studenten'],
+  );
+  assert.equal(initialState.projects.every((project) => project.archived === false), true);
+  assert.equal(initialState.defaultCategoriesSeeded, true);
   assert.deepEqual(initialState.entries, []);
   assert.equal(initialState.trackingStartDate, null);
   assert.match(await page.locator('.today-card').innerText(), /Noch keine Zeiten erfasst/i);
@@ -79,30 +85,49 @@ await flow('1 · Leerer Start ohne Minusstunden, eigenes Projekt anlegen, Stempe
   assert.doesNotMatch(todayText, /−\d/);
   assert.match(await page.locator('.week-card__foot').innerText(), /\+0:00 Std\./);
   assert.doesNotMatch(await page.locator('.week-card__foot').innerText(), /−\d/);
-  assert.equal(await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).isVisible(), true);
+  assert.equal(await page.getByRole('button', { name: 'Arbeit starten' }).isVisible(), true);
+  // Ohne Vorauswahl startet die Stempeluhr bei „Ohne Projekt“ – kein versehentlicher Azubispot-Eintrag.
+  assert.equal(await page.locator('.clock-select').inputValue(), '');
+  assert.equal(await page.locator('.clock-card__credit').count(), 0);
 
-  // Eigenes Projekt über den Dialog anlegen – keine vorgefertigten Projekte.
-  await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  // Azubispot auswählen → Hinweis auf die automatische 12-Stunden-Gutschrift.
+  await page.locator('.clock-select').selectOption({ label: 'Azubispot' });
+  await page.locator('.clock-card__credit').waitFor();
+  assert.match(await page.locator('.clock-card__credit').innerText(), /12:00 Std\./);
+  assert.match(await page.locator('.clock-card__credit').innerText(), /unabhängig von der gestempelten Dauer/i);
+  await page.locator('.clock-select').selectOption({ label: 'PowerPoint' });
+  assert.equal(await page.locator('.clock-card__credit').count(), 0);
+  await page.locator('.clock-select').selectOption({ label: 'Ohne Projekt' });
+
+  // Eigenes Projekt über den Dialog anlegen.
+  await page.getByRole('button', { name: 'Neues Projekt anlegen' }).click();
   await modal().waitFor();
   assert.match(await modal().locator('.modal__title').innerText(), /Neues Projekt/);
   // Nur Kategorie und Notiz – keine Stunden, Preise, Budgets oder Kundennamen.
   await modal().locator('.modal__body').getByLabel('Kategorie').fill('Website Relaunch');
   await modal().locator('.modal__body').getByLabel(/Notiz/).fill('Konzept, Design & Relaunch');
   assert.equal(await modal().getByLabel(/Stundensatz|Stundenbudget|Kunde|Budget/).count(), 0, 'Keine Preis- oder Stundenfelder');
+  assert.equal(await modal().locator('.form-hint--credit').count(), 0, 'Keine 12-Stunden-Regel für normale Kategorien');
+  // Tippt man „Azubispot“, erklärt der Dialog die Sonderregel – hier nur prüfen, nicht speichern.
+  await modal().locator('.modal__body').getByLabel('Kategorie').fill('Azubispot');
+  assert.match(await modal().locator('.form-hint--credit').innerText(), /12 Std\./);
+  await modal().locator('.modal__body').getByLabel('Kategorie').fill('Website Relaunch');
+  assert.equal(await modal().locator('.form-hint--credit').count(), 0);
   await modal().getByRole('button', { name: 'Projekt anlegen' }).click();
   await toast('Projekt angelegt');
   await modal().waitFor({ state: 'detached' });
 
   let state = await readState();
-  assert.equal(state.projects.length, 1);
-  assert.equal(state.projects[0].name, 'Website Relaunch');
-  assert.equal(state.projects[0].note, 'Konzept, Design & Relaunch');
-  assert.equal('hourlyRate' in state.projects[0], false);
-  assert.equal('budgetHours' in state.projects[0], false);
-  assert.equal('client' in state.projects[0], false);
+  assert.equal(state.projects.length, 6);
+  const ownProject = state.projects.find((project) => project.name === 'Website Relaunch');
+  assert.ok(ownProject, 'Eigenes Projekt wurde angelegt');
+  assert.equal(ownProject.note, 'Konzept, Design & Relaunch');
+  assert.equal('hourlyRate' in ownProject, false);
+  assert.equal('budgetHours' in ownProject, false);
+  assert.equal('client' in ownProject, false);
   assert.equal(state.entries.length, 0);
   assert.equal(state.trackingStartDate, null);
-  assert.equal(await page.locator('.clock-select').inputValue(), state.projects[0].id);
+  assert.equal(await page.locator('.clock-select').inputValue(), ownProject.id);
   assert.equal(await page.getByRole('button', { name: 'Arbeit starten' }).isVisible(), true);
 
   // Einstempeln
@@ -111,7 +136,7 @@ await flow('1 · Leerer Start ohne Minusstunden, eigenes Projekt anlegen, Stempe
   state = await readState();
   assert.equal(state.entries.length, 1);
   assert.equal(state.entries[0].end, null);
-  assert.equal(state.entries[0].projectId, state.projects[0].id);
+  assert.equal(state.entries[0].projectId, ownProject.id);
   const firstDayKey = await page.evaluate((iso) => {
     const d = new Date(iso);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -148,10 +173,10 @@ await flow('1 · Leerer Start ohne Minusstunden, eigenes Projekt anlegen, Stempe
   await wait(150);
   state = await readState();
   assert.equal(state.entries[2].projectId, null);
-  await page.locator('.clock-select').selectOption({ index: 1 });
+  await page.locator('.clock-select').selectOption({ label: 'Website Relaunch' });
   await wait(150);
   state = await readState();
-  assert.equal(state.entries[2].projectId, state.projects[0].id);
+  assert.equal(state.entries[2].projectId, state.projects.find((p) => p.name === 'Website Relaunch').id);
 
   await page.getByRole('button', { name: 'Ausstempeln' }).click();
   await toast('Ausgestempelt');
@@ -264,9 +289,35 @@ await flow('2 · Zeiten: nachtragen, Überschneidung, bearbeiten, löschen, Paus
     'Verknüpfte Pause wurde mitgelöscht',
   );
 
+  // Azubispot: jeder Eintrag zählt automatisch 12:00 Std. – unabhängig von der gestempelten Dauer.
+  await page.locator('.page-head__actions').getByRole('button', { name: 'Zeit nachtragen' }).click();
+  await modal().waitFor();
+  await modal().getByLabel('Datum', { exact: true }).fill(yesterday);
+  await modal().getByLabel('Beginn', { exact: true }).fill('09:00');
+  await modal().getByLabel('Ende', { exact: true }).fill('10:00');
+  await modal().getByLabel('Projekt', { exact: true }).selectOption({ label: 'Azubispot' });
+  await modal().getByLabel(/Notiz/).fill('Azubi-Tag');
+  await modal().locator('.form-hint--credit').waitFor();
+  assert.match(await modal().locator('.form-hint--credit').innerText(), /12 Std\./);
+  assert.match(await modal().locator('.time-summary__net').innerText(), /Netto-Arbeitszeit\s*12 Std\./);
+  await modal().getByRole('button', { name: 'Arbeitszeit speichern' }).click();
+  await toast('Arbeitszeit nachgetragen');
+  await modal().waitFor({ state: 'detached' });
+  const azubiRow = page.locator('.entry-row', { hasText: 'Azubi-Tag' });
+  await azubiRow.waitFor();
+  assert.match(await azubiRow.innerText(), /12:00 Std\./);
+  assert.match(await azubiRow.innerText(), /09:00 – 10:00/);
+  assert.match(await azubiRow.innerText(), /12 Std\. angerechnet/i);
+  // Auch in der gefilterten Summe zählen 12 Stunden statt einer gestempelten Stunde.
+  await page.locator('#times-search').fill('Azubi-Tag');
+  await page.locator('.entry-row', { hasText: 'Azubi-Tag' }).waitFor();
+  assert.match(await page.locator('.summary-strip .summary-item').first().innerText(), /Arbeitszeit\s*12:00 Std\./);
+  await page.locator('#times-search').fill('');
+
   // Filter
   state = await readState();
-  assert.equal(state.projects.length, 1);
+  assert.equal(state.projects.length, 6);
+  assert.equal(state.projects.some((project) => project.name === 'Website Relaunch'), true);
   await page.locator('#times-search').fill('gibtesnicht');
   await page.getByText('Keine Einträge gefunden').waitFor();
   await page.locator('.filter-reset').click();
@@ -274,8 +325,15 @@ await flow('2 · Zeiten: nachtragen, Überschneidung, bearbeiten, löschen, Paus
 });
 
 /* ------------------------------------------------------------------ */
-await flow('3 · Projekte: anlegen, validieren, bearbeiten, archivieren, löschen', async () => {
+await flow('3 · Projekte: Standard-Kategorien, anlegen, validieren, bearbeiten, archivieren, löschen', async () => {
   await page.goto(`${base}/projekte`, { waitUntil: 'networkidle' });
+  for (const name of ['Azubispot', 'PowerPoint', 'Schulen', 'Vertrieb', 'Studenten']) {
+    await page.locator('.project-card', { hasText: name }).first().waitFor();
+  }
+  const azubiCard = page.locator('.project-card', { hasText: 'Azubispot' }).first();
+  assert.match(await azubiCard.innerText(), /Automatisch 12:00 Std\. Arbeitszeit pro Eintrag/);
+  const powerpointCard = page.locator('.project-card', { hasText: 'PowerPoint' }).first();
+  assert.doesNotMatch(await powerpointCard.innerText(), /Automatisch 12:00 Std\./);
   await page.getByRole('button', { name: 'Neues Projekt' }).click();
   await modal().waitFor();
   await modal().locator('.modal__body').getByLabel('Kategorie').fill('Testprojekt');
@@ -500,13 +558,16 @@ await flow('5 · Berichte: Zeiträume, Chart, CSV, Druckansicht', async () => {
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'CSV exportieren' }).click();
   const download = await downloadPromise;
-  assert.match(download.suggestedFilename(), /^stempel-zeiten-2026-12-01-bis-2026-12-26\.csv$/);
+  assert.equal(download.suggestedFilename(), `stempel-zeiten-2026-12-01-bis-${toKey(now)}.csv`);
   const csvPath = path.join(tmpDir, download.suggestedFilename());
   await download.saveAs(csvPath);
   const csv = await readFile(csvPath, 'utf8');
   assert.equal(csv.charCodeAt(0), 0xfeff);
   assert.match(csv, /Datum;Typ;Beginn;Ende;Dauer \(Std\.\)/);
   assert.match(csv, /Arbeit;.*Website Relaunch/);
+  // Azubispot: 09:00–10:00 gestempelt, aber 12,00 Std. Arbeitszeit im Export – trotz 15-Min.-Rundung.
+  assert.match(csv, /Arbeit;09:00;10:00;12,00;Azubispot;Azubi-Tag/);
+  assert.match(await page.locator('.report-projects').innerText(), /Azubispot/);
 
   const readoutBefore = await page.locator('.rc-readout__title').innerText();
   const cols = page.locator('.rc-col');
@@ -612,7 +673,9 @@ await flow('6 · Einstellungen: Profil, E-Mails, Design, Backup, Daten löschen'
   assert.ok(exported.entries.length >= 3);
   assert.equal(exported.vacationRequests.length, 1);
   assert.equal(exported.vacationRequests[0].status, 'approved');
-  assert.equal(exported.projects.length, 1);
+  // 5 Standard-Kategorien + Website Relaunch (Testprojekt Plus wurde zuvor gelöscht).
+  assert.equal(exported.projects.length, 6);
+  assert.equal(exported.defaultCategoriesSeeded, true);
 
   await page.locator('#settings-name').fill('Zwischenstand');
   await page.getByRole('button', { name: 'Änderungen speichern' }).click();
@@ -637,13 +700,18 @@ await flow('6 · Einstellungen: Profil, E-Mails, Design, Backup, Daten löschen'
   await toast('kein gültiges JSON');
   assert.equal((await readState()).settings.name, 'Kim Muster');
 
-  // Alle Daten löschen → leerer Zustand, keine Minusstunden, keine vorgefertigten Projekte
+  // Alle Daten löschen → Zeiten weg, keine Minusstunden, Standard-Kategorien bleiben als sauberer Start
   await page.locator('.data-action', { hasText: 'Alle Daten löschen' }).click();
   await confirmDialog('Alles löschen');
   await toast('Alle Daten gelöscht');
   await waitSaved(() => JSON.parse(localStorage.getItem('stempelapp.state.v2')).entries.length === 0);
   state = await readState();
-  assert.deepEqual(state.projects, []);
+  assert.deepEqual(
+    state.projects.map((project) => project.name),
+    ['Azubispot', 'PowerPoint', 'Schulen', 'Vertrieb', 'Studenten'],
+  );
+  assert.equal(state.projects.every((project) => project.note === '' && !project.archived), true);
+  assert.equal(state.defaultCategoriesSeeded, true);
   assert.deepEqual(state.entries, []);
   assert.deepEqual(state.absences, []);
   assert.deepEqual(state.vacationRequests, []);
@@ -655,7 +723,8 @@ await flow('6 · Einstellungen: Profil, E-Mails, Design, Backup, Daten löschen'
   const todayText = await page.locator('.today-card').innerText();
   assert.match(todayText, /\+0:00 Std\./);
   assert.doesNotMatch(todayText, /−\d/);
-  assert.equal(await page.getByRole('button', { name: 'Projekt anlegen', exact: true }).isVisible(), true);
+  assert.equal(await page.getByRole('button', { name: 'Arbeit starten' }).isVisible(), true);
+  assert.equal(await page.locator('.clock-select').inputValue(), '');
   assert.equal(await page.locator('.demo-banner').count(), 0);
 });
 
@@ -669,7 +738,7 @@ await flow('7 · 404-Seite', async () => {
 
 /* ------------------------------------------------------------------ */
 let mobileContext;
-await flow('8 · Mobile: leerer Start, Navigation, kein Überlauf, Bottom-Sheet', async () => {
+await flow('8 · Mobile: Standard-Kategorien, Azubispot-Hinweis, Navigation, kein Überlauf, Bottom-Sheet', async () => {
   mobileContext = await browser.newContext({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
@@ -691,24 +760,40 @@ await flow('8 · Mobile: leerer Start, Navigation, kein Überlauf, Bottom-Sheet'
   }));
   assert.ok(overflow.doc <= overflow.win + 1, `horizontaler Überlauf: ${overflow.doc} > ${overflow.win}`);
 
-  const projectBox = await mobilePage.getByRole('button', { name: 'Projekt anlegen', exact: true }).boundingBox();
+  // Azubispot auswählen: Hinweis auf 12 Stunden erscheint und darf mobil keinen Überlauf erzeugen.
+  await mobilePage.locator('.clock-select').selectOption({ label: 'Azubispot' });
+  await mobilePage.locator('.clock-card__credit').waitFor();
+  assert.match(await mobilePage.locator('.clock-card__credit').innerText(), /12:00 Std\./);
+  const creditOverflow = await mobilePage.evaluate(() => ({
+    doc: document.documentElement.scrollWidth,
+    win: window.innerWidth,
+  }));
+  assert.ok(creditOverflow.doc <= creditOverflow.win + 1, `Überlauf mit Azubispot-Hinweis: ${creditOverflow.doc} > ${creditOverflow.win}`);
+
+  const startButtonBefore = await mobilePage.getByRole('button', { name: 'Arbeit starten' }).boundingBox();
   const lateBox = await mobilePage.getByRole('button', { name: 'Nachtragen', exact: true }).boundingBox();
-  assert.ok(projectBox.height >= 46 && projectBox.height <= 60, `Projekt-Button zu hoch: ${projectBox.height}`);
+  assert.ok(startButtonBefore.height >= 46 && startButtonBefore.height <= 60, `Startbutton zu hoch: ${startButtonBefore.height}`);
   assert.ok(lateBox.height >= 46 && lateBox.height <= 60, `Nachtragen-Button zu hoch: ${lateBox.height}`);
   const navBox = await mobilePage.locator('.mobile-nav').boundingBox();
   assert.ok(navBox.y + navBox.height <= 845, `Mobile-Navigation ragt aus dem Viewport: ${JSON.stringify(navBox)}`);
 
   // Eigenes Projekt auch mobil anlegen und danach die Stempeluhr sehen
-  await mobilePage.getByRole('button', { name: 'Projekt anlegen', exact: true }).click();
+  await mobilePage.getByRole('button', { name: 'Neues Projekt anlegen' }).click();
   const projectModal = mobilePage.locator('.modal');
   await projectModal.waitFor();
   await projectModal.locator('.modal__body').getByLabel('Kategorie').fill('Mobiles Projekt');
   await projectModal.getByRole('button', { name: 'Projekt anlegen' }).click();
   await mobilePage.locator('.toast', { hasText: 'Projekt angelegt' }).first().waitFor();
   await mobilePage.waitForTimeout(450);
+  assert.equal(await mobilePage.locator('.clock-select').inputValue() !== '', true);
   assert.equal(await mobilePage.getByRole('button', { name: 'Arbeit starten' }).isVisible(), true);
   const startBox = await mobilePage.getByRole('button', { name: 'Arbeit starten' }).boundingBox();
   assert.ok(startBox.height >= 46 && startBox.height <= 60, `Startbutton zu hoch: ${startBox.height}`);
+  const mobileState = await mobilePage.evaluate(() => JSON.parse(localStorage.getItem('stempelapp.state.v2')));
+  assert.deepEqual(
+    mobileState.projects.map((project) => project.name),
+    ['Azubispot', 'PowerPoint', 'Schulen', 'Vertrieb', 'Studenten', 'Mobiles Projekt'],
+  );
 
   await mobilePage.locator('.mobile-nav').getByRole('link', { name: 'Mehr' }).click();
   await mobilePage.waitForURL(`${base}/mehr`);

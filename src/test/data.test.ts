@@ -99,6 +99,38 @@ describe('CSV-Export', () => {
     expect(lines[1]).toContain('22.12.2026;Arbeit;09:00;10:30;1,50;Intern');
     expect(csv).not.toContain('Website');
   });
+
+  it('weist Azubispot mit automatisch 12 Stunden aus – unabhängig von der gestempelten Dauer', () => {
+    const state = fixtureState();
+    state.projects.push({
+      id: 'p3',
+      name: 'Azubispot',
+      note: '',
+      color: 'lime' as never,
+      archived: false,
+      createdAt: at('2026-12-01', '08:00'),
+    });
+    state.projects[state.projects.length - 1].color = 'coral';
+    state.entries.push({
+      id: 'e4',
+      type: 'work',
+      start: at('2026-12-22', '19:00'),
+      end: at('2026-12-22', '20:00'),
+      projectId: 'p3',
+      note: 'Azubi-Tag',
+      createdAt: at('2026-12-22', '19:00'),
+      updatedAt: at('2026-12-22', '20:00'),
+    });
+    const csv = buildEntriesCsv(state, '2026-12-22', '2026-12-22', Date.parse(at('2026-12-23', '10:00')));
+    const lines = csv.slice(1).trimEnd().split('\r\n');
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toContain('22.12.2026;Arbeit;09:00;10:30;1,50;Intern');
+    expect(lines[2]).toBe('22.12.2026;Arbeit;19:00;20:00;12,00;Azubispot;Azubi-Tag');
+    // 15-Minuten-Rundung ändert an der 12-Stunden-Gutschrift nichts.
+    state.settings.roundingMinutes = 15;
+    const rounded = buildEntriesCsv(state, '2026-12-22', '2026-12-22', Date.parse(at('2026-12-23', '10:00')));
+    expect(rounded).toContain('22.12.2026;Arbeit;19:00;20:00;12,00;Azubispot;Azubi-Tag');
+  });
 });
 
 describe('Backup', () => {
@@ -246,11 +278,19 @@ describe('Backup', () => {
   });
 });
 
-describe('Frischer Zustand ohne vorgefertigte Daten', () => {
-  it('startet komplett leer, ohne Projekte, ohne Beispieldaten und ohne Minusstunden', () => {
+describe('Frischer Zustand mit Standard-Kategorien', () => {
+  it('startet mit Azubispot, PowerPoint, Schulen, Vertrieb und Studenten – aber ohne Zeiten oder Minusstunden', () => {
     const state = createInitialState();
     expect(state.version).toBe(2);
-    expect(state.projects).toEqual([]);
+    expect(state.projects.map((project) => project.name)).toEqual([
+      'Azubispot',
+      'PowerPoint',
+      'Schulen',
+      'Vertrieb',
+      'Studenten',
+    ]);
+    expect(state.projects.every((project) => project.note === '' && !project.archived)).toBe(true);
+    expect(state.defaultCategoriesSeeded).toBe(true);
     expect(state.entries).toEqual([]);
     expect(state.absences).toEqual([]);
     expect(state.vacationRequests).toEqual([]);
@@ -282,7 +322,7 @@ describe('Frischer Zustand ohne vorgefertigte Daten', () => {
     expect(state.settings.approverEmail).toBe('chef@example.com');
     expect(state.settings.dailyHours).toEqual([6, 6, 6, 6, 6, 0, 0]);
     expect(state.settings.dailyHours).not.toBe(settings.dailyHours);
-    expect(state.projects).toEqual([]);
+    expect(state.projects).toHaveLength(5);
     expect(DEFAULT_SETTINGS.name).toBe('');
   });
 

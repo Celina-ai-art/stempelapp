@@ -30,6 +30,7 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useNow } from '../hooks/useNow';
+import { getProjectCreditSeconds } from '../lib/categories';
 import { ABSENCE_LABELS } from '../lib/catalog';
 import {
   firstNameOf,
@@ -86,7 +87,9 @@ export function HomeScreen() {
     lastWorkEntry?.projectId && activeProjects.some((project) => project.id === lastWorkEntry.projectId)
       ? lastWorkEntry.projectId
       : null;
-  const candidateProjectId = manualProjectId !== null ? manualProjectId : lastWorkProjectId ?? activeProjects[0]?.id ?? '';
+  // Ohne Vorauswahl startet die Stempeluhr bewusst bei „Ohne Projekt“, damit
+  // niemand versehentlich in einer Kategorie mit Sonderregel (Azubispot) landet.
+  const candidateProjectId = manualProjectId !== null ? manualProjectId : lastWorkProjectId ?? '';
   const selectedProjectId =
     activeWorkProjectId !== null
       ? activeWorkProjectId
@@ -97,6 +100,11 @@ export function HomeScreen() {
   const activeProject = active?.projectId
     ? state.projects.find((project) => project.id === active.projectId) ?? null
     : null;
+  const clockProject =
+    active?.type === 'work'
+      ? activeProject
+      : activeProjects.find((project) => project.id === selectedProjectId) ?? null;
+  const clockCreditSeconds = getProjectCreditSeconds(clockProject);
 
   // Zeitraum-Kennzahlen
   const weekStart = startOfWeek(today, { weekStartsOn: 1 });
@@ -370,6 +378,16 @@ export function HomeScreen() {
               </button>
             )}
           </div>
+
+          {clockCreditSeconds !== null && (
+            <p className="clock-card__credit">
+              <Clock size={14} aria-hidden="true" />
+              <span>
+                {clockProject?.name ?? 'Azubispot'}: Jeder Eintrag zählt automatisch{' '}
+                {formatDuration(clockCreditSeconds)} Arbeitszeit – unabhängig von der gestempelten Dauer.
+              </span>
+            </p>
+          )}
 
           <div className="clock-card__actions">
             {!active && activeProjects.length === 0 && (
@@ -655,10 +673,17 @@ export function HomeScreen() {
                     : dayKey === toDateKey(addDays(today, -1))
                       ? 'Gestern'
                       : format(new Date(entry.start), 'EEE, d. MMM', { locale: de });
+                const creditSeconds = entry.type === 'work' ? getProjectCreditSeconds(project) : null;
                 const duration =
                   entry.type === 'break'
                     ? entrySeconds(entry, nowMs, state.settings.roundingMinutes)
-                    : workEntrySeconds(entry, state.entries, nowMs, state.settings.roundingMinutes);
+                    : workEntrySeconds(
+                        entry,
+                        state.entries,
+                        nowMs,
+                        state.settings.roundingMinutes,
+                        state.projects,
+                      );
                 return (
                   <button
                     key={entry.id}
@@ -702,7 +727,16 @@ export function HomeScreen() {
                     <span className="recent-row__time">
                       {formatClock(entry.start)}–{entry.end ? formatClock(entry.end) : 'läuft'}
                     </span>
-                    <span className="recent-row__duration">{formatDuration(duration)}</span>
+                    <span
+                      className="recent-row__duration"
+                      title={
+                        creditSeconds !== null
+                          ? `Automatisch ${formatDuration(creditSeconds)} Arbeitszeit pro Eintrag`
+                          : undefined
+                      }
+                    >
+                      {formatDuration(duration)}
+                    </span>
                     <ChevronRight size={16} className="recent-row__chev" aria-hidden="true" />
                   </button>
                 );

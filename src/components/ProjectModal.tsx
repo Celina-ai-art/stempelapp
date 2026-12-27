@@ -1,7 +1,9 @@
 import { useId, useLayoutEffect, useState, type FormEvent } from 'react';
-import { AlertCircle, Check, FolderKanban } from 'lucide-react';
+import { AlertCircle, Check, Clock, FolderKanban } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
+import { AZUBISPOT_CATEGORY, getCategoryCreditSeconds } from '../lib/categories';
+import { formatDurationWords } from '../lib/format';
 import { PROJECT_COLORS } from '../lib/palette';
 import type { Project, ProjectColorId, ProjectInput } from '../types';
 import { Modal } from './Modal';
@@ -51,6 +53,8 @@ export function ProjectModal({ open, onClose, project, onSaved }: ProjectModalPr
     setError(null);
   };
 
+  const creditSeconds = getCategoryCreditSeconds(form.name);
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const input: ProjectInput = {
@@ -99,6 +103,16 @@ export function ProjectModal({ open, onClose, project, onSaved }: ProjectModalPr
             required
           />
         </div>
+
+        {creditSeconds !== null && (
+          <p className="form-hint form-hint--credit" role="note">
+            <Clock size={15} aria-hidden="true" />
+            <span>
+              <strong>{AZUBISPOT_CATEGORY}:</strong> Jeder Arbeitszeit-Eintrag in dieser Kategorie zählt automatisch{' '}
+              {formatDurationWords(creditSeconds)} Arbeitszeit – unabhängig von der gestempelten Dauer.
+            </span>
+          </p>
+        )}
 
         <div className="form-field">
           <label className="form-label" htmlFor={`${formId}-note`}>

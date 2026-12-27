@@ -1,7 +1,8 @@
 import type { AppState, Settings, ThemeMode } from '../types';
+import { createDefaultProjects } from './categories';
 
 export const APP_VERSION = 2 as const;
-export const APP_RELEASE = '1.6.0';
+export const APP_RELEASE = '1.7.0';
 export const STORAGE_KEY = 'stempelapp.state.v2';
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -19,16 +20,20 @@ export function cloneDefaultSettings(): Settings {
   return { ...DEFAULT_SETTINGS, dailyHours: [...DEFAULT_SETTINGS.dailyHours] as Settings['dailyHours'] };
 }
 
-/** Frischer, leerer Zustand: keine vorgefertigten Projekte, keine Beispieldaten, keine Minusstunden. */
+/**
+ * Frischer Zustand: Standard-Kategorien (Azubispot, PowerPoint, Schulen,
+ * Vertrieb, Studenten), aber keine Zeiten, keine Beispieldaten und keine Minusstunden.
+ */
 export function createInitialState(settings: Settings = cloneDefaultSettings()): AppState {
   return {
     version: APP_VERSION,
     settings: { ...settings, dailyHours: [...settings.dailyHours] as Settings['dailyHours'] },
-    projects: [],
+    projects: createDefaultProjects(),
     entries: [],
     absences: [],
     vacationRequests: [],
     trackingStartDate: null,
+    defaultCategoriesSeeded: true,
   };
 }
 

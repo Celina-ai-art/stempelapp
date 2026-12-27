@@ -655,6 +655,24 @@
   flex: none;
 }
 
+.form-hint--credit {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 9px 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--lime-ink);
+  background: var(--lime-soft);
+  border: 1px solid color-mix(in srgb, var(--lime-ink) 28%, transparent);
+  border-radius: 12px;
+}
+
+.form-hint--credit svg {
+  flex: none;
+  margin-top: 1px;
+}
+
 .form-error {
   display: flex;
   align-items: flex-start;

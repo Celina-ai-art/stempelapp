@@ -231,6 +231,7 @@ export function parseBackup(raw: string): AppState {
     absences,
     vacationRequests,
     trackingStartDate: earliestEntryDate(entries),
+    defaultCategoriesSeeded: parsed.defaultCategoriesSeeded === true,
   };
 }
 

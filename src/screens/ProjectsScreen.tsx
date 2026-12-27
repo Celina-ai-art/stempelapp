@@ -20,6 +20,7 @@ import { useToast } from '../context/ToastContext';
 import { useNow } from '../hooks/useNow';
 import { formatDuration } from '../lib/format';
 import { getProjectColor, projectInk, projectTint } from '../lib/palette';
+import { getProjectCreditSeconds } from '../lib/categories';
 import { getActiveEntry, getProjectTotals, type ProjectTotals } from '../lib/time';
 import type { Project } from '../types';
 
@@ -84,6 +85,7 @@ export function ProjectsScreen() {
     };
     const isRunning = activeEntry?.projectId === project.id;
     const canDelete = projectTotals.entryCount === 0 && !isRunning;
+    const creditSeconds = getProjectCreditSeconds(project);
 
     return (
       <article
@@ -120,6 +122,15 @@ export function ProjectsScreen() {
           <p className={`project-card__note ${project.note ? '' : 'is-empty'}`}>
             {project.note || 'Noch keine Notiz – ergänze kurz, was du hier machst.'}
           </p>
+          {creditSeconds !== null && (
+            <p
+              className="project-card__credit"
+              title="Jeder Arbeitszeit-Eintrag in dieser Kategorie zählt automatisch 12:00 Std. – unabhängig von der gestempelten Dauer."
+            >
+              <Clock size={14} aria-hidden="true" />
+              Automatisch {formatDuration(creditSeconds)} Arbeitszeit pro Eintrag
+            </p>
+          )}
 
           <div className="project-card__metrics">
             <div>

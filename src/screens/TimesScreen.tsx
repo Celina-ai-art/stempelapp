@@ -21,9 +21,11 @@ import { PageHeader } from '../components/PageHeader';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
 import { useNow } from '../hooks/useNow';
+import { getProjectCreditSeconds } from '../lib/categories';
 import {
   formatClock,
   formatDuration,
+  formatDurationWords,
   formatSignedDuration,
 } from '../lib/format';
 import { getProjectColor, projectTint } from '../lib/palette';
@@ -146,7 +148,7 @@ export function TimesScreen() {
 
   const filteredWorkSeconds = filteredEntries
     .filter((entry) => entry.type === 'work')
-    .reduce((sum, entry) => sum + workEntrySeconds(entry, state.entries, nowMs, rounding), 0);
+    .reduce((sum, entry) => sum + workEntrySeconds(entry, state.entries, nowMs, rounding, state.projects), 0);
   const filteredBreakSeconds = filteredEntries
     .filter((entry) => entry.type === 'break')
     .reduce((sum, entry) => sum + rawEntrySeconds(entry, nowMs), 0);
@@ -396,9 +398,10 @@ export function TimesScreen() {
                     const project = entry.projectId ? projectMap.get(entry.projectId) ?? null : null;
                     const color = project ? getProjectColor(project.color) : null;
                     const linkedBreak = isBreak ? 0 : linkedBreakSecondsForWork(entry, state.entries);
+                    const creditSeconds = isBreak ? null : getProjectCreditSeconds(project);
                     const duration = isBreak
                       ? rawEntrySeconds(entry, nowMs)
-                      : workEntrySeconds(entry, state.entries, nowMs, rounding);
+                      : workEntrySeconds(entry, state.entries, nowMs, rounding, state.projects);
                     return (
                       <article key={entry.id} className={`entry-row ${isBreak ? 'entry-row--break' : ''} ${isRunning ? 'is-running' : ''}`}>
                         <span
@@ -419,7 +422,15 @@ export function TimesScreen() {
                           <div className="entry-row__title-line">
                             <strong>{isBreak ? 'Pause' : project?.name ?? 'Ohne Projekt'}</strong>
                             {isRunning && <span className="badge badge--live">läuft</span>}
-                            {!isBreak && linkedBreak > 0 && (
+                            {!isBreak && creditSeconds !== null && (
+                              <span
+                                className="badge badge--neutral"
+                                title={`${project?.name ?? 'Azubispot'}: Jeder Arbeitszeit-Eintrag zählt automatisch ${formatDuration(creditSeconds)} – unabhängig von der gestempelten Dauer.`}
+                              >
+                                {formatDurationWords(creditSeconds)} angerechnet
+                              </span>
+                            )}
+                            {!isBreak && creditSeconds === null && linkedBreak > 0 && (
                               <span
                                 className="badge badge--neutral"
                                 title={`Netto-Arbeitszeit inkl. ${formatDuration(linkedBreak)} Pause`}
@@ -442,7 +453,15 @@ export function TimesScreen() {
                           <strong>
                             {formatClock(entry.start)} – {entry.end ? formatClock(entry.end) : 'jetzt'}
                           </strong>
-                          <span title={linkedBreak > 0 ? `Netto nach ${formatDuration(linkedBreak)} Pause` : undefined}>
+                          <span
+                            title={
+                              creditSeconds !== null
+                                ? `Automatisch ${formatDuration(creditSeconds)} Arbeitszeit pro Eintrag`
+                                : linkedBreak > 0
+                                  ? `Netto nach ${formatDuration(linkedBreak)} Pause`
+                                  : undefined
+                            }
+                          >
                             {formatDuration(duration)}
                           </span>
                         </div>

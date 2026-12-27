@@ -173,6 +173,29 @@ describe('Meine Statistik', () => {
     expect(stats.saldoSeconds).toBe(0);
     expect(stats.topProject).toBeNull();
   });
+
+  it('rechnet Azubispot-Einträge mit 12 Stunden an', () => {
+    const state = makeState({
+      projects: [project('p1', 'Azubispot'), project('p2', 'PowerPoint')],
+      entries: [
+        entry({
+          id: 'w1',
+          start: at('2026-12-21', '09:00'),
+          end: at('2026-12-21', '10:00'),
+          projectId: 'p1',
+        }),
+        entry({
+          id: 'w2',
+          start: at('2026-12-21', '11:00'),
+          end: at('2026-12-21', '12:00'),
+          projectId: 'p2',
+        }),
+      ],
+    });
+    const stats = getPersonalStats(state, 2026, Date.parse(at('2026-12-22', '18:00')));
+    expect(stats.workSeconds).toBe(13 * 3600);
+    expect(stats.topProject).toMatchObject({ id: 'p1', name: 'Azubispot', seconds: 12 * 3600 });
+  });
 });
 
 describe('Protokoll', () => {

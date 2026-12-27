@@ -3,6 +3,7 @@ import { addDays, format } from 'date-fns';
 import { AlertCircle, Briefcase, Clock, Coffee, MoonStar } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
+import { AZUBISPOT_CATEGORY, getCategoryCreditSeconds } from '../lib/categories';
 import { dateKeyToDate, formatDurationWords } from '../lib/format';
 import { combineDateAndTime, rawEntrySeconds, toDateKey } from '../lib/time';
 import type { EntryDraft, EntryType, PauseInterval, TimeEntry } from '../types';
@@ -200,6 +201,9 @@ export function EntryModal({ open, onClose, entry, defaultDate, defaultProjectId
 
   const netSeconds = Math.max(0, dates.grossSeconds - (form.pauseEnabled && pauseEditable ? pauseData.seconds : 0));
   const pauseValid = !form.pauseEnabled || !pauseEditable || (pauseData.problem === null && pauseData.interval !== null);
+  const selectedWorkProject =
+    mode === 'work' ? selectableProjects.find((project) => project.id === form.projectId) ?? null : null;
+  const creditSeconds = mode === 'work' ? getCategoryCreditSeconds(selectedWorkProject?.name) : null;
 
   const autoPlacePause = (minutes: number): PauseInterval | null => {
     if (!dates.start || !dates.end || dates.equal) return null;
@@ -555,6 +559,16 @@ export function EntryModal({ open, onClose, entry, defaultDate, defaultProjectId
           </div>
         )}
 
+        {mode === 'work' && creditSeconds !== null && (
+          <p className="form-hint form-hint--credit" role="note">
+            <Clock size={15} aria-hidden="true" />
+            <span>
+              <strong>{selectedWorkProject?.name ?? AZUBISPOT_CATEGORY}:</strong> Dieser Eintrag zählt automatisch{' '}
+              {formatDurationWords(creditSeconds)} Arbeitszeit – unabhängig von der gestempelten Dauer und Pausen.
+            </span>
+          </p>
+        )}
+
         <div className="form-field">
           <label className="form-label" htmlFor={`${formId}-note`}>
             Notiz <span className="form-optional">optional</span>
@@ -602,7 +616,11 @@ export function EntryModal({ open, onClose, entry, defaultDate, defaultProjectId
             <div className="time-summary__net">
               <span>Netto-Arbeitszeit</span>
               <strong>
-                {dates.equal || (form.pauseEnabled && !pauseValid) ? '–' : formatDurationWords(netSeconds)}
+                {creditSeconds !== null
+                  ? formatDurationWords(creditSeconds)
+                  : dates.equal || (form.pauseEnabled && !pauseValid)
+                    ? '–'
+                    : formatDurationWords(netSeconds)}
               </strong>
             </div>
           </div>

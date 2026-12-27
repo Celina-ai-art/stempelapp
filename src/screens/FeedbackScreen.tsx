@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api';
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
@@ -51,7 +52,7 @@ interface ApiResult<T> {
 
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> {
   try {
-    const response = await fetch(path, {
+    const response = await apiFetch(path, {
       ...init,
       credentials: 'same-origin',
       headers: {

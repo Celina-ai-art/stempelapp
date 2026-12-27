@@ -1,4 +1,5 @@
 import { methodNotAllowed, readJsonBody, sendJson } from './_lib/http.js';
+import { applyCors } from './_lib/cors.js';
 import { ApiError, handleApiError } from './_lib/errors.js';
 import {
   clearSessionCookie,
@@ -43,6 +44,7 @@ function clearLoginRateLimit(key) {
 }
 
 export default async function handler(request, response) {
+  if (applyCors(request, response)) return;
   try {
     if (request.method === 'GET') {
       const user = await getSessionUser(request);

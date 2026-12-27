@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { apiFetch } from '../lib/api';
 import type { AppNotification, MessagesOverview, Result, SessionUser } from '../types';
 
 interface AuthResponse {
@@ -44,7 +45,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<{ status: number; data: T | null; networkError: boolean }> {
   try {
-    const response = await fetch(path, {
+    const response = await apiFetch(path, {
       ...init,
       credentials: 'same-origin',
       headers: {

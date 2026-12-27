@@ -23,6 +23,8 @@
     "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
     "@fontsource-variable/bricolage-grotesque": "^6.0.0",
     "@fontsource-variable/instrument-sans": "^6.0.0",
     "@fontsource/instrument-serif": "^6.0.0",
@@ -35,6 +37,8 @@
     "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

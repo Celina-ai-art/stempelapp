@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -82,7 +83,7 @@ export function SettingsScreen() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/health', { headers: { Accept: 'application/json' } })
+    apiFetch('/api/health', { headers: { Accept: 'application/json' } })
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
         if (active) setEmailConfigured(data && typeof data.emailConfigured === 'boolean' ? data.emailConfigured : null);

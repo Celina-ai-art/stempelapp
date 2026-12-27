@@ -1,4 +1,5 @@
 import { methodNotAllowed, readJsonBody, sendJson } from './_lib/http.js';
+import { applyCors } from './_lib/cors.js';
 import { ApiError, handleApiError } from './_lib/errors.js';
 import { isValidRequestId } from './_lib/store.js';
 import {
@@ -22,6 +23,7 @@ import {
 } from './_lib/users.js';
 
 export default async function handler(request, response) {
+  if (applyCors(request, response)) return;
   try {
     if (request.method === 'GET') {
       const me = await requireSessionUser(request);

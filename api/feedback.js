@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { applyCors } from './_lib/cors.js';
 import { methodNotAllowed, readJsonBody, sendJson } from './_lib/http.js';
 import { ApiError, handleApiError } from './_lib/errors.js';
 import { isValidRequestId, listJson, loadJson, saveJson } from './_lib/store.js';
@@ -55,6 +56,7 @@ async function loadAllFeedback() {
 }
 
 export default async function handler(request, response) {
+  if (applyCors(request, response)) return;
   try {
     const me = await requireSessionUser(request);
     const isChef = me.role === 'chef';

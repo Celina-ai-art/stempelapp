@@ -12,8 +12,9 @@ import './styles/pages.css';
 import './styles/redesign.css';
 import './styles/team.css';
 import App from './App';
+import { isNativeApp } from './lib/api';
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if ('serviceWorker' in navigator && import.meta.env.PROD && !isNativeApp()) {
   registerSW({ immediate: true });
 }
 

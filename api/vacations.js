@@ -1,4 +1,5 @@
 import { methodNotAllowed, readJsonBody, sendJson } from './_lib/http.js';
+import { applyCors } from './_lib/cors.js';
 import {
   ApiError,
   createVacationRequest,
@@ -9,6 +10,7 @@ import {
 import { requireChef, requireSessionUser } from './_lib/users.js';
 
 export default async function handler(request, response) {
+  if (applyCors(request, response)) return;
   try {
     if (request.method === 'POST') {
       const body = await readJsonBody(request);

@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api';
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -68,7 +69,7 @@ interface TeamApiResponse {
 
 async function teamRequest(path: string, init?: RequestInit): Promise<{ ok: boolean; status: number; data: TeamApiResponse | null }> {
   try {
-    const response = await fetch(path, {
+    const response = await apiFetch(path, {
       ...init,
       credentials: 'same-origin',
       headers: {

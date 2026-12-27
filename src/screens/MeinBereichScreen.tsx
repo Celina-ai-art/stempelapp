@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { format, startOfWeek } from 'date-fns';
@@ -110,7 +111,7 @@ export function MeinBereichScreen() {
 
   const loadOverview = useCallback(async () => {
     try {
-      const response = await fetch('/api/messages', { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+      const response = await apiFetch('/api/messages', { headers: { Accept: 'application/json' } });
       if (response.status === 401) {
         await refreshAuth();
         return;
@@ -212,7 +213,7 @@ export function MeinBereichScreen() {
     setNoteSending(true);
     setNoteError(null);
     try {
-      const response = await fetch('/api/messages', {
+      const response = await apiFetch('/api/messages', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },

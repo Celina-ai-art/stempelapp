@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api';
 import {
   createContext,
   useCallback,
@@ -176,7 +177,7 @@ function sanitizeSettings(input: Settings, previous: Settings): Settings {
 
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<Result<T>> {
   try {
-    const response = await fetch(path, {
+    const response = await apiFetch(path, {
       ...init,
       headers: {
         Accept: 'application/json',

@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
@@ -44,7 +45,7 @@ interface ApiResult<T> {
 
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> {
   try {
-    const response = await fetch(path, {
+    const response = await apiFetch(path, {
       ...init,
       credentials: 'same-origin',
       headers: {

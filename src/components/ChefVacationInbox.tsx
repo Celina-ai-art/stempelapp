@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api';
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
@@ -58,8 +59,7 @@ export function ChefVacationInbox({ onChanged }: ChefVacationInboxProps) {
       if (!isChef) return;
       if (manual) setRefreshing(true);
       try {
-        const response = await fetch('/api/vacations?scope=pending', {
-          credentials: 'same-origin',
+        const response = await apiFetch('/api/vacations?scope=pending', {
           headers: { Accept: 'application/json' },
         });
         const data = (await response.json().catch(() => null)) as PendingResponse | null;

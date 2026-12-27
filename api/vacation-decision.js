@@ -1,7 +1,9 @@
 import { methodNotAllowed, readJsonBody, sendJson } from './_lib/http.js';
+import { applyCors } from './_lib/cors.js';
 import { ApiError, decideRequest, getDecisionPreview } from './_lib/vacations.js';
 
 export default async function handler(request, response) {
+  if (applyCors(request, response)) return;
   try {
     if (request.method === 'GET') {
       const rawToken = request.query?.token;

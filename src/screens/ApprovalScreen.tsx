@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -54,7 +55,7 @@ export function ApprovalScreen() {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`/api/vacation-decision?token=${encodeURIComponent(token)}`, {
+      const response = await apiFetch(`/api/vacation-decision?token=${encodeURIComponent(token)}`, {
         headers: { Accept: 'application/json' },
       });
       const data = await response.json().catch(() => null);
@@ -82,7 +83,7 @@ export function ApprovalScreen() {
     setSubmitting(decision);
     setError(null);
     try {
-      const response = await fetch('/api/vacation-decision', {
+      const response = await apiFetch('/api/vacation-decision', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { isNativeAppOrigin } from './cors.js';
 import { getAuthSecret } from './config.js';
 import { ApiError } from './errors.js';
 import { listJson, loadJson, saveJson, isValidRequestId } from './store.js';
@@ -258,20 +259,31 @@ export function setSessionCookie(response, request, user) {
     secret,
     SESSION_TTL_MS,
   );
+  // Die native App läuft unter einer eigenen Origin (https://localhost) und
+  // benötigt daher SameSite=None; Secure, damit das Sitzungs-Cookie bei
+  // API-Aufrufen zur Vercel-Domain mitgesendet wird.
+  const nativeApp = isNativeAppOrigin(request.headers?.origin);
   const parts = [
     `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
     'Path=/',
     'HttpOnly',
-    'SameSite=Lax',
+    `SameSite=${nativeApp ? 'None' : 'Lax'}`,
     `Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`,
   ];
-  if (isSecureRequest(request)) parts.push('Secure');
+  if (nativeApp || isSecureRequest(request)) parts.push('Secure');
   response.setHeader('Set-Cookie', parts.join('; '));
 }
 
 export function clearSessionCookie(response, request) {
-  const parts = [`${SESSION_COOKIE}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
-  if (isSecureRequest(request)) parts.push('Secure');
+  const nativeApp = isNativeAppOrigin(request?.headers?.origin);
+  const parts = [
+    `${SESSION_COOKIE}=`,
+    'Path=/',
+    'HttpOnly',
+    `SameSite=${nativeApp ? 'None' : 'Lax'}`,
+    'Max-Age=0',
+  ];
+  if (nativeApp || isSecureRequest(request)) parts.push('Secure');
   response.setHeader('Set-Cookie', parts.join('; '));
 }
 

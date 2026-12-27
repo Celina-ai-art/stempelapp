@@ -162,7 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refreshUnread();
     const timer = window.setInterval(() => {
       void refreshUnread();
-    }, 15000);
+    }, 30000);
     const onFocus = () => {
       void refreshUnread();
     };
@@ -195,7 +195,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     const timer = window.setInterval(() => {
       void refreshNotifications();
-    }, 15000);
+    }, 45000);
     const onFocus = () => {
       void refreshNotifications();
     };

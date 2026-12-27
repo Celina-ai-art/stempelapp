@@ -104,7 +104,7 @@ function MemberModal({ open, onClose, member, isSelf, onSaved }: MemberModalProp
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<UserRole>('mitarbeiter');
   const [employmentType, setEmploymentType] = useState<EmploymentType>('vollzeit');
-  const [vacationInput, setVacationInput] = useState('28');
+  const [vacationInput, setVacationInput] = useState('25');
   const [hoursInput, setHoursInput] = useState<string[]>(() => DAY_LABELS.map(() => '0'));
   const [active, setActive] = useState(true);
   const [password, setPassword] = useState('');
@@ -131,7 +131,7 @@ function MemberModal({ open, onClose, member, isSelf, onSaved }: MemberModalProp
       setEmail('');
       setRole('mitarbeiter');
       setEmploymentType('vollzeit');
-      setVacationInput('28');
+      setVacationInput('25');
       setHoursInput([...EMPLOYMENT_RULES.vollzeit.presetDailyHours].map((hours) => String(hours)));
       setActive(true);
       setPassword('');

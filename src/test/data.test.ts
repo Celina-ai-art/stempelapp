@@ -298,7 +298,7 @@ describe('Frischer Zustand mit Standard-Kategorien', () => {
     expect(state.settings.name).toBe('');
     expect(state.settings.email).toBe('');
     expect(state.settings.approverEmail).toBe('');
-    expect(state.settings.vacationDays).toBe(28);
+    expect(state.settings.vacationDays).toBe(25);
 
     const now = new Date(2026, 11, 26, 15, 0);
     const month = getRangeStats('2026-12-01', '2026-12-31', state, now.getTime(), true);

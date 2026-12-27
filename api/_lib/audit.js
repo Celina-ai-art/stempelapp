@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { listJson, saveJson } from './store.js';
+import { listJson, loadJson, saveJson } from './store.js';
 
 /**
  * Zentrales Änderungsprotokoll („alles wird dokumentiert“): Jede Korrektur an
@@ -34,6 +34,34 @@ export function sanitizeAuditEvent(event) {
   };
 }
 
+const ROLLING_PATH = `${PREFIX}rolling.json`;
+
+function sortEvents(items) {
+  return [...items].sort(
+    (a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || String(b.id).localeCompare(String(a.id)),
+  );
+}
+
+/**
+ * Das Protokoll liegt in einer gemeinsamen Sammeldatei (die letzten 200 Ereignisse).
+ * Lesen kostet nur 1 `get` statt `list` + vieler Einzeldateien. Beim ersten
+ * Zugriff werden vorhandene Einzel-Logs einmalig zusammengeführt.
+ */
+async function readAuditLog() {
+  const doc = await loadJson(ROLLING_PATH);
+  if (doc && Array.isArray(doc.items)) {
+    return sortEvents(doc.items.map(sanitizeAuditEvent).filter((event) => event && event.id));
+  }
+  const legacy = await listJson(PREFIX);
+  const items = legacy
+    .filter((entry) => entry.pathname !== ROLLING_PATH)
+    .map((entry) => sanitizeAuditEvent(entry.data))
+    .filter((event) => event && event.id);
+  const sorted = sortEvents(items).slice(0, MAX_AUDIT_EVENTS);
+  await saveJson(ROLLING_PATH, { version: 1, items: sorted });
+  return sorted;
+}
+
 /** Hängt einen neuen, unveränderlichen Protokolleintrag an. */
 export async function appendAuditEvent(event) {
   const record = sanitizeAuditEvent({
@@ -41,25 +69,23 @@ export async function appendAuditEvent(event) {
     id: crypto.randomUUID(),
     createdAt: new Date().toISOString(),
   });
-  await saveJson(`${PREFIX}${record.createdAt.replace(/[:.]/g, '-')}-${record.id}.json`, record);
+  const current = await readAuditLog();
+  await saveJson(ROLLING_PATH, {
+    version: 1,
+    items: sortEvents([record, ...current]).slice(0, MAX_AUDIT_EVENTS),
+  });
   return record;
 }
 
 /** Lädt das Protokoll – neueste Einträge zuerst, optional gefiltert. */
 export async function listAuditEvents({ limit = 100, employeeId = null, kind = null } = {}) {
-  const loaded = await listJson(PREFIX);
-  let events = loaded
-    .map((entry) => sanitizeAuditEvent(entry.data))
-    .filter((event) => event && event.id);
+  let events = await readAuditLog();
   if (typeof employeeId === 'string' && employeeId) {
     events = events.filter((event) => event.employeeId === employeeId);
   }
   if (kind === 'time' || kind === 'vacation') {
     events = events.filter((event) => event.kind === kind);
   }
-  events.sort(
-    (a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || String(b.id).localeCompare(String(a.id)),
-  );
   const safeLimit = Math.min(MAX_AUDIT_EVENTS, Math.max(1, Math.trunc(Number(limit) || 100)));
   return events.slice(0, safeLimit);
 }

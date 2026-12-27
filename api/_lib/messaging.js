@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { ApiError } from './errors.js';
-import { listJson, loadJson, saveJson, isValidRequestId } from './store.js';
+import { loadJson, saveJson, isValidRequestId } from './store.js';
 
 const CONVERSATION_PREFIX = 'conversations/';
 
@@ -66,7 +66,19 @@ export function publicMessage(message) {
 
 /** Liefert alle Konversationen des angemeldeten Nutzers inklusive Ungelesen-Zähler. */
 export async function getOverview(me, users) {
-  const loaded = await listJson(CONVERSATION_PREFIX);
+  // Ohne `list`: Wir kennen alle möglichen Gesprächspartner aus dem Team und
+  // laden nur deren deterministische Konversations-Dateien direkt per `get`.
+  const peerIds = Array.from(
+    new Set((Array.isArray(users) ? users : []).map((user) => user?.id).filter((id) => typeof id === 'string' && id !== me)),
+  );
+  const loadedRaw = await Promise.all(
+    peerIds.map(async (peerId) => {
+      const id = conversationIdFor(me, peerId);
+      const data = await loadJson(conversationPath(id));
+      return data ? { data } : null;
+    }),
+  );
+  const loaded = loadedRaw.filter(Boolean);
   const userMap = new Map(users.map((user) => [user.id, user]));
   const conversations = [];
 

@@ -60,6 +60,8 @@ import vacationsHandler from '../../api/vacations.js';
 import vacationDecisionHandler from '../../api/vacation-decision.js';
 // @ts-expect-error – Servermodul (JavaScript) ohne Typdeklarationen
 import { decideRequest } from '../../api/_lib/vacations.js';
+// @ts-expect-error – Servermodul (JavaScript) ohne Typdeklarationen
+import { listNotifications } from '../../api/_lib/notifications.js';
 
 function mockResponse() {
   const headers: Record<string, string> = {};
@@ -230,11 +232,9 @@ describe('Arbeitgeber-API & Zeiten-Sync (Endpunkte mit Speicher-Mock)', () => {
     currentViewer.user = { id: 'emp-00000001', role: 'mitarbeiter', name: 'Mia Mitarbeit' };
     const own = await call(timesheetHandler, { method: 'GET' });
     expect(own.data.timesheet.entries[0].start).toBe('2026-12-26T08:30:00.000Z');
-    const notifications = Array.from(store.values()).filter(
-      (item: unknown) => (item as { userId?: string }).userId === 'emp-00000001' && (item as { type?: string }).type === 'time-corrected',
-    );
-    expect(notifications).toHaveLength(1);
-    expect((notifications[0] as { link: string }).link).toBe('/zeiten');
+    const notifications = await listNotifications('emp-00000001');
+    expect(notifications.filter((item: { type: string }) => item.type === 'time-corrected')).toHaveLength(1);
+    expect(notifications[0].link).toBe('/zeiten');
   });
 
   it('protokolliert Urlaubsentscheidungen und verbietet Selbstgenehmigung', async () => {

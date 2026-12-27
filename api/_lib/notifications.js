@@ -10,8 +10,36 @@ export const NOTIFICATION_TYPES = [
   'time-corrected',
 ];
 
-function notificationPath(userId, id) {
-  return `${PREFIX}${userId}/${id}.json`;
+function notificationBoxPath(userId) {
+  return `notification-box/${userId}.json`;
+}
+
+const MAX_BOX_ITEMS = 150;
+
+function sortNewest(items) {
+  return [...items].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+
+/**
+ * Benachrichtigungen eines Kontos liegen gemeinsam in EINER Box-Datei.
+ * Damit kostet das regelmäßige Abfragen nur noch 1 `get` statt `list` + N `get`.
+ * Beim ersten Zugriff werden vorhandene Einzel-Benachrichtigungen übernommen.
+ */
+async function readNotificationBox(userId) {
+  const doc = await loadJson(notificationBoxPath(userId));
+  if (doc && Array.isArray(doc.items)) return doc.items;
+  const legacy = await listJson(`${PREFIX}${userId}/`);
+  const items = legacy
+    .map((entry) => entry.data)
+    .filter((item) => item && item.userId === userId && isValidRequestId(item.id));
+  const trimmed = sortNewest(items).slice(0, MAX_BOX_ITEMS);
+  await saveJson(notificationBoxPath(userId), { version: 1, items: trimmed });
+  return trimmed;
+}
+
+async function writeNotificationBox(userId, items) {
+  const trimmed = sortNewest(items).slice(0, MAX_BOX_ITEMS);
+  await saveJson(notificationBoxPath(userId), { version: 1, items: trimmed });
 }
 
 /** Sichtbare Felder einer Benachrichtigung – ohne fremde Benutzer-IDs. */
@@ -63,44 +91,39 @@ export async function createNotification(userId, data) {
     createdAt: nowIso,
     readAt: null,
   };
-  await saveJson(notificationPath(userId, item.id), item);
+  const current = await readNotificationBox(userId);
+  await writeNotificationBox(userId, [item, ...current]);
   return sanitizeNotification(item);
 }
 
 export async function listNotifications(userId) {
   if (!isValidRequestId(userId)) return [];
-  const loaded = await listJson(`${PREFIX}${userId}/`);
-  return loaded
-    .map((entry) => entry.data)
-    .filter((item) => item && item.userId === userId && isValidRequestId(item.id))
-    .map(sanitizeNotification)
-    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const items = await readNotificationBox(userId);
+  return sortNewest(items).map(sanitizeNotification);
 }
 
 export async function markNotificationRead(userId, id) {
   if (!isValidRequestId(userId) || !isValidRequestId(id)) return null;
-  const existing = await loadJson(notificationPath(userId, id));
-  if (!existing || existing.userId !== userId) return null;
+  const items = await readNotificationBox(userId);
+  const existing = items.find((entry) => entry.id === id && entry.userId === userId);
+  if (!existing) return null;
   if (!existing.readAt) {
     existing.readAt = new Date().toISOString();
-    await saveJson(notificationPath(userId, id), existing);
+    await writeNotificationBox(userId, items);
   }
   return sanitizeNotification(existing);
 }
 
 export async function markAllNotificationsRead(userId) {
   if (!isValidRequestId(userId)) return 0;
-  const loaded = await listJson(`${PREFIX}${userId}/`);
+  const items = await readNotificationBox(userId);
   const nowIso = new Date().toISOString();
   let updated = 0;
-  await Promise.all(
-    loaded.map(async (entry) => {
-      const item = entry.data;
-      if (!item || item.userId !== userId || !isValidRequestId(item.id) || item.readAt) return;
-      item.readAt = nowIso;
-      await saveJson(notificationPath(userId, item.id), item);
-      updated += 1;
-    }),
-  );
+  for (const item of items) {
+    if (!item.userId || item.userId !== userId || item.readAt) continue;
+    item.readAt = nowIso;
+    updated += 1;
+  }
+  if (updated > 0) await writeNotificationBox(userId, items);
   return updated;
 }

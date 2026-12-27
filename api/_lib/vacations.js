@@ -13,7 +13,7 @@ import {
   sendEmail,
 } from './email.js';
 import { createNotification, formatVacationRange } from './notifications.js';
-import { listJson, loadRequest, saveRequest, isValidRequestId } from './store.js';
+import { listJson, loadJson, loadRequest, saveJson, saveRequest, isValidRequestId } from './store.js';
 import { signToken, verifyToken } from './tokens.js';
 import { getSessionUser, listUsers, requireChef } from './users.js';
 
@@ -175,11 +175,7 @@ export async function createVacationRequest(request, rawBody) {
     emailStatus: {},
   };
 
-  try {
-    await saveRequest(record);
-  } catch (error) {
-    throw safeLoadError(error);
-  }
+  await persistOrThrow(record);
 
   const baseUrl = getBaseUrl(request);
   const token = signToken({ rid: id, typ: 'vacation-approval' }, secret, APPROVAL_TOKEN_TTL_MS);
@@ -209,7 +205,7 @@ export async function createVacationRequest(request, rawBody) {
   };
   record.updatedAt = new Date().toISOString();
   try {
-    await saveRequest(record);
+    await persistOrThrow(record);
   } catch (error) {
     // Der Antrag ist bereits gespeichert; der Status wird beim nächsten Sync nachgezogen.
     console.error('E-Mail-Status konnte nicht gespeichert werden:', error instanceof Error ? error.message : error);
@@ -261,15 +257,15 @@ export async function listRequests(ids) {
 /** Eigene Urlaubsanträge des angemeldeten Kontos (auch von anderen Geräten). */
 export async function listOwnRequests(userId) {
   if (!isValidRequestId(userId)) return [];
-  let loaded;
+  let items;
   try {
-    loaded = await listJson('vacation-requests/');
+    items = await readVacationIndex();
   } catch (error) {
+    if (error?.storageUnavailable) throw error;
     throw safeLoadError(error);
   }
-  return loaded
-    .map((entry) => entry.data)
-    .filter((item) => item && item.ownerId === userId && isValidRequestId(item.id))
+  return items
+    .filter((item) => item.ownerId === userId)
     .map(sanitizeRequest)
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 }
@@ -298,16 +294,15 @@ async function loadOrThrow(id) {
 export async function listAllRequests(viewer = null) {
   let loaded;
   try {
-    loaded = await listJson('vacation-requests/');
+    loaded = await readVacationIndex();
   } catch (error) {
+    if (error?.storageUnavailable) throw error;
     throw safeLoadError(error);
   }
   return loaded
-    .map((entry) => entry.data)
-    .filter((item) => item && isValidRequestId(item.id))
+    .filter(Boolean)
     .map((item) => ({
       ...sanitizeRequest(item),
-      // Eigene Anträge der Arbeitgeber:in dürfen nicht selbst entschieden werden.
       ownRequest: Boolean(viewer && item.ownerId && item.ownerId === viewer.id),
     }))
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
@@ -315,10 +310,9 @@ export async function listAllRequests(viewer = null) {
 
 /** Anzahl offener Urlaubsanträge pro Konto-ID (für die Mitgliederliste der Arbeitgeber:in). */
 export async function countPendingByOwner() {
-  const loaded = await listJson('vacation-requests/');
+  const loaded = await readVacationIndex();
   const counts = {};
-  for (const entry of loaded) {
-    const item = entry.data;
+  for (const item of loaded) {
     if (!item || item.status !== 'pending' || !isValidRequestId(item.id)) continue;
     if (typeof item.ownerId !== 'string' || !item.ownerId) continue;
     counts[item.ownerId] = (counts[item.ownerId] || 0) + 1;
@@ -330,12 +324,12 @@ export async function countPendingByOwner() {
 export async function listPendingRequests(viewer = null) {
   let loaded;
   try {
-    loaded = await listJson('vacation-requests/');
+    loaded = await readVacationIndex();
   } catch (error) {
+    if (error?.storageUnavailable) throw error;
     throw safeLoadError(error);
   }
   return loaded
-    .map((entry) => entry.data)
     .filter((item) => item && item.status === 'pending' && isValidRequestId(item.id))
     .map((item) => ({
       ...sanitizeRequest(item),
@@ -345,7 +339,6 @@ export async function listPendingRequests(viewer = null) {
     .sort((a, b) => String(a.startDate).localeCompare(String(b.startDate)) || String(a.createdAt).localeCompare(String(b.createdAt)));
 }
 
-/** Eigene Anträge kann niemand selbst genehmigen oder ablehnen. */
 export function canDecideRequest(sessionUser, record) {
   if (!record?.ownerId) return true;
   if (sessionUser?.role !== 'chef') return false;
@@ -365,10 +358,34 @@ export async function getDecisionPreview(request, token) {
   };
 }
 
+const VACATION_INDEX_PATH = 'vacation-index/all.json';
+
+/**
+ * Sammel-Dokument aller Urlaubsanträge: Lesezugriffe für Listen (`mine`,
+ * `pending`, `all`, Team-Zähler) brauchen nur noch ein einziges `get` statt
+ * `list` + vieler Einzeldateien. Beim ersten Zugriff wird aus den bestehenden
+ * Einzelanträgen migriert, sodass kein Antrag verloren geht.
+ */
+async function readVacationIndex() {
+  const doc = await loadJson(VACATION_INDEX_PATH);
+  if (doc && Array.isArray(doc.items)) {
+    return doc.items.filter((item) => item && isValidRequestId(item.id));
+  }
+  const legacy = await listJson('vacation-requests/');
+  const items = legacy.map((entry) => entry.data).filter((item) => item && isValidRequestId(item.id));
+  await saveJson(VACATION_INDEX_PATH, { version: 1, items });
+  return items;
+}
+
 async function persistOrThrow(record) {
   try {
     await saveRequest(record);
+    const items = await readVacationIndex();
+    const next = items.filter((item) => item.id !== record.id);
+    next.push(record);
+    await saveJson(VACATION_INDEX_PATH, { version: 1, items: next });
   } catch (error) {
+    if (error?.storageUnavailable) throw error;
     throw safeLoadError(error);
   }
 }

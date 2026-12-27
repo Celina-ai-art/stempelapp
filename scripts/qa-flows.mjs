@@ -433,7 +433,7 @@ await flow('4 · Urlaub einreichen, per Link genehmigen, E-Mail-Status, Zurückz
   assert.match(await requestRow.innerText(), /3\s+Arbeitstage/);
   assert.match(await requestRow.innerText(), /E-Mail-Versand derzeit nicht eingerichtet/);
   assert.equal(await requestRow.locator('.request-row__approval-link').count(), 1);
-  assert.match(await page.locator('.abs-card--vacation').innerText(), /28 Tage übrig/);
+  assert.match(await page.locator('.abs-card--vacation').innerText(), /25 Tage übrig/);
   assert.match(await page.locator('.abs-card--vacation').innerText(), /3 Tage in Bearbeitung/);
 
   // Auf der Startseite erscheint der offene Antrag als „In Bearbeitung“, bevor er genehmigt wurde.
@@ -475,8 +475,8 @@ await flow('4 · Urlaub einreichen, per Link genehmigen, E-Mail-Status, Zurückz
   requestRow = page.locator('.request-row', { hasText: 'Winterurlaub in den Bergen' });
   assert.match(await requestRow.innerText(), /Genehmigt/);
   assert.match(await requestRow.innerText(), /Bestätigungs-E-Mail wurde nicht versendet/);
-  assert.match(await page.locator('.abs-card--vacation').innerText(), /25 Tage übrig/);
-  assert.match(await page.locator('.abs-card--vacation').innerText(), /3 von 28 Tagen genehmigt/);
+  assert.match(await page.locator('.abs-card--vacation').innerText(), /22 Tage übrig/);
+  assert.match(await page.locator('.abs-card--vacation').innerText(), /3 von 25 Tagen genehmigt/);
   state = await readState();
   const approvedRequest = state.vacationRequests.find((r) => r.id === request.id);
   assert.equal(approvedRequest.status, 'approved');

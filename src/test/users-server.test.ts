@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, DEFAULT_DAILY_HOURS, DEFAULT_VACATION_DAYS, createUserRecord, normalizeDailyHours, normalizeVacationDays, sanitizeAdminUser, sanitizeSelf, validateDailyHours, validateVacationDays, weeklyHoursOf } from '../../api/_lib/users.js';
 
 describe('Urlaubsanspruch pro Konto – Serverlogik', () => {
-  it('nutzt für Bestandskonten ohne Angabe den Standard von 28 Tagen', () => {
-    expect(DEFAULT_VACATION_DAYS).toBe(28);
-    expect(normalizeVacationDays(undefined)).toBe(28);
-    expect(normalizeVacationDays(null)).toBe(28);
-    expect(normalizeVacationDays('kaputt')).toBe(28);
+  it('nutzt für Bestandskonten ohne Angabe den Standard von 25 Tagen', () => {
+    expect(DEFAULT_VACATION_DAYS).toBe(25);
+    expect(normalizeVacationDays(undefined)).toBe(25);
+    expect(normalizeVacationDays(null)).toBe(25);
+    expect(normalizeVacationDays('kaputt')).toBe(25);
   });
 
   it('normalisiert auf halbe Tage und begrenzt auf 0–365', () => {
@@ -43,8 +43,8 @@ describe('Urlaubsanspruch pro Konto – Serverlogik', () => {
 
     const legacy = { ...record };
     delete legacy.vacationDays;
-    expect(sanitizeSelf(legacy).vacationDays).toBe(28);
-    expect(sanitizeAdminUser(legacy).vacationDays).toBe(28);
+    expect(sanitizeSelf(legacy).vacationDays).toBe(25);
+    expect(sanitizeAdminUser(legacy).vacationDays).toBe(25);
     expect(sanitizeSelf(legacy).dailyHours).toEqual([8, 8, 8, 8, 8, 0, 0]);
     expect(sanitizeAdminUser(legacy).dailyHours).toEqual([8, 8, 8, 8, 8, 0, 0]);
   });

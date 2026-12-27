@@ -51,7 +51,7 @@ export function AppShell() {
     };
     const timer = window.setInterval(() => {
       void syncVacationRequests();
-    }, 30000);
+    }, 60000);
     window.addEventListener('focus', onFocus);
     window.addEventListener('stempel:vacations-updated', onFocus);
     return () => {

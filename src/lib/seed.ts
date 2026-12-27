@@ -11,7 +11,7 @@ export const DEFAULT_SETTINGS: Settings = {
   email: '',
   approverEmail: '',
   dailyHours: [8, 8, 8, 8, 8, 0, 0],
-  vacationDays: 28,
+  vacationDays: 25,
   roundingMinutes: 0,
   theme: 'light',
   employmentType: 'vollzeit',

@@ -577,7 +577,7 @@ export function EmployerScreen() {
     const timer = window.setInterval(() => {
       void loadMembers();
       void loadHistory();
-    }, 30000);
+    }, 60000);
     const onFocus = () => {
       void loadMembers();
       void loadHistory();

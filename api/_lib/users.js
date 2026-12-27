@@ -12,7 +12,7 @@ export const USER_COLORS = ['#2b3bff', '#ff5c35', '#0b9b78', '#8b5cf6', '#d98a00
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const ROLES = ['chef', 'mitarbeiter'];
 const EMPLOYMENT_TYPES = ['vollzeit', 'student'];
-export const DEFAULT_VACATION_DAYS = 28;
+export const DEFAULT_VACATION_DAYS = 25;
 export const MAX_VACATION_DAYS = 365;
 export const DEFAULT_DAILY_HOURS = [8, 8, 8, 8, 8, 0, 0];
 export const MAX_WEEKLY_HOURS = 60;
@@ -62,7 +62,7 @@ export function normalizeEmploymentType(value) {
   return EMPLOYMENT_TYPES.includes(value) ? value : 'vollzeit';
 }
 
-/** Urlaubsanspruch in Arbeitstagen (0–365, halbe Tage). Bestandskonten: 28 Tage. */
+/** Urlaubsanspruch in Arbeitstagen (0–365, halbe Tage). Bestandskonten: 25 Tage. */
 export function normalizeVacationDays(value) {
   const numeric =
     typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
@@ -143,16 +143,35 @@ export async function getUser(id) {
   return data && typeof data.id === 'string' ? data : null;
 }
 
+const USER_INDEX_PATH = 'collection-index/users.json';
+
+/**
+ * Liest die Teamliste aus einem Sammel-Dokument (ein einziger `get`-Zugriff statt
+ * `list` + vieler Einzeldateien). Beim ersten Zugriff wird aus den vorhandenen
+ * Einzeldateien migriert – bestehende Konten bleiben automatisch erhalten.
+ */
+async function readUsersIndex() {
+  const doc = await loadJson(USER_INDEX_PATH);
+  if (doc && Array.isArray(doc.items)) {
+    return doc.items.filter((user) => user && typeof user.id === 'string');
+  }
+  const legacy = await listJson(USER_PREFIX);
+  const items = legacy.map((entry) => entry.data).filter((user) => user && typeof user.id === 'string');
+  await saveJson(USER_INDEX_PATH, { version: 1, items });
+  return items;
+}
+
 export async function saveUser(user) {
   await saveJson(userPath(user.id), user);
+  const items = await readUsersIndex();
+  const next = items.filter((item) => item.id !== user.id);
+  next.push(user);
+  await saveJson(USER_INDEX_PATH, { version: 1, items: next });
 }
 
 export async function listUsers() {
-  const items = await listJson(USER_PREFIX);
-  return items
-    .map((item) => item.data)
-    .filter((user) => user && typeof user.id === 'string')
-    .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  const items = await readUsersIndex();
+  return [...items].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
 }
 
 export function createUserRecord({

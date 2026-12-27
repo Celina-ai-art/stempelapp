@@ -53,7 +53,7 @@ export default async function handler(request, response) {
         const limitRaw = firstQuery(request.query?.limit);
         const events = await listAuditEvents({
           employeeId: typeof employeeIdRaw === 'string' && employeeIdRaw ? employeeIdRaw : null,
-          kind: kindRaw === 'time' || kindRaw === 'vacation' ? kindRaw : null,
+          kind: kindRaw === 'time' || kindRaw === 'vacation' || kindRaw === 'team' ? kindRaw : null,
           limit: Number(limitRaw) || 100,
         });
         return sendJson(response, 200, { ok: true, events });

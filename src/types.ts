@@ -248,7 +248,7 @@ export interface EmployerMember extends AdminUser {
 /** Eintrag im zentralen Änderungsprotokoll (Zeitenkorrekturen & Urlaubsentscheidungen). */
 export interface AuditEvent {
   id: string;
-  kind: 'time' | 'vacation';
+  kind: 'time' | 'vacation' | 'team';
   action: string;
   createdAt: string;
   actorId: string | null;

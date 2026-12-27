@@ -5468,3 +5468,718 @@
     display: none;
   }
 }
+
+.team-delete-btn {
+  color: var(--rose-ink, #b23a48);
+  background: var(--rose, #fbe4e6);
+  border-color: transparent;
+}
+
+.team-delete-btn:hover:not(:disabled) {
+  color: var(--rose-ink, #b23a48);
+  background: var(--rose, #fbe4e6);
+  filter: brightness(0.97);
+}
+
+.team-modal__footer {
+  flex-wrap: wrap;
+}
+
+.team-modal__footer .team-delete-btn {
+  margin-right: auto;
+}
+
+.team-delete-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.team-delete-modal__lead,
+.team-delete-modal__hint {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.team-delete-modal__hint {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+.team-delete-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.team-delete-check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+
+/* ---------- Gesetzliche Feiertage im Kalender ---------- */
+.cal-holiday-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 0 0 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.cal-holiday-bar__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink-2);
+}
+
+.cal-holiday-bar__label svg {
+  color: var(--butter-ink, #8a6a00);
+}
+
+.cal-holiday-bar__select {
+  width: auto;
+  min-width: 210px;
+  padding: 7px 12px;
+  font-size: 12.5px;
+}
+
+.cal-holiday-bar__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.cal-holiday-bar__toggle input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--cobalt, #2b3bff);
+}
+
+.cal-day__holiday-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: 3px;
+  background: #d99b00;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--butter, #fff2c2);
+}
+
+.cal-day.has-holiday {
+  background: color-mix(in srgb, var(--butter, #fff2c2) 28%, var(--surface-2));
+}
+
+.cal-day__holidays {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+  min-width: 0;
+}
+
+.cal-day__holiday {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 2px 4px;
+  line-height: 1.2;
+  text-align: left;
+  background: color-mix(in srgb, var(--butter, #fff2c2) 70%, transparent);
+  border-radius: 5px;
+}
+
+.cal-day__holiday-name {
+  overflow: hidden;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cal-day__holiday-codes {
+  overflow: hidden;
+  font-size: 8.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cal-legend__item .cal-day__holiday-dot {
+  margin-right: 4px;
+}
+
+.cal-selected-holidays {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 11px 12px;
+  margin-bottom: 12px;
+  background: color-mix(in srgb, var(--butter, #fff2c2) 35%, var(--surface));
+  border: 1px solid color-mix(in srgb, #d99b00 35%, var(--line));
+  border-radius: 14px;
+}
+
+.cal-selected-holidays__kicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 750;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.cal-selected-holiday {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cal-selected-holiday + .cal-selected-holiday {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.cal-selected-holiday__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.cal-selected-holiday__title strong {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.cal-selected-holiday__scope {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.cal-state-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cal-state-chip {
+  display: inline-block;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1.3;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.cal-state-chip.is-regional {
+  color: #7a5200;
+  background: var(--butter, #fff2c2);
+  border-style: dashed;
+}
+
+.cal-holidays-list-card {
+  margin-top: 18px;
+}
+
+.cal-holidays-list__head {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cal-holidays-list__filter {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--cobalt-ink);
+}
+
+.cal-holidays-list__intro {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.cal-holidays-list__empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.cal-holiday-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cal-holiday-group__title {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.cal-holiday-group__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cal-holiday-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  border-radius: 13px;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.cal-holiday-row:hover {
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+.cal-holiday-row.is-selected {
+  background: var(--cobalt-soft);
+  border-color: var(--line);
+}
+
+.cal-holiday-row__date {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 58px;
+}
+
+.cal-holiday-row__date strong {
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--ink);
+}
+
+.cal-holiday-row__date small {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.cal-holiday-row__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.cal-holiday-row__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.cal-holiday-row__name strong {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.cal-holiday-row__scope {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.cal-holiday-row__chips {
+  justify-content: flex-end;
+  max-width: 220px;
+}
+
+.cal-holiday-row__arrow {
+  flex: none;
+  margin-top: 3px;
+  color: var(--ink-3);
+}
+
+@media (max-width: 900px) {
+  .cal-holiday-row {
+    flex-wrap: wrap;
+  }
+
+  .cal-holiday-row__chips {
+    justify-content: flex-start;
+    max-width: 100%;
+    width: 100%;
+    padding-left: 70px;
+  }
+}
+
+@media (max-width: 640px) {
+  .cal-holiday-bar__select {
+    min-width: 0;
+    flex: 1 1 170px;
+  }
+
+  .cal-holiday-bar__toggle {
+    margin-left: 0;
+  }
+
+  .cal-day__holiday {
+    display: none;
+  }
+
+  .cal-day__holidays {
+    margin-top: 2px;
+  }
+
+  .cal-day__holidays::after {
+    content: attr(data-count);
+    display: none;
+  }
+
+  .cal-day.has-holiday .cal-day__hours.is-empty {
+    visibility: hidden;
+  }
+
+  .cal-holiday-row__chips {
+    padding-left: 0;
+  }
+
+  .cal-holiday-row__arrow {
+    display: none;
+  }
+}
+
+/* ---------- Stempeln ohne Projekt Hinweis & Projektwechsel ---------- */
+.clock-project-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 12px;
+}
+
+.clock-project-notice svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.clock-card__switch-hint {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.project-modal__rule-info {
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+/* ---------- 25-Minuten Pausenhinweis ---------- */
+.break-reminder-pop {
+  position: fixed;
+  right: 22px;
+  bottom: 86px;
+  z-index: 62;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: min(420px, calc(100vw - 32px));
+  padding: 15px 16px;
+  background: var(--surface);
+  border: 2px solid var(--cobalt, #2b3bff);
+  border-radius: 20px;
+  box-shadow: 0 20px 48px rgba(17, 18, 24, 0.22);
+  animation: notif-pop-in 0.25s var(--ease, ease);
+}
+
+.break-reminder-pop__icon {
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  color: var(--cobalt-ink);
+  background: var(--cobalt-soft);
+  border-radius: 12px;
+}
+
+.break-reminder-pop__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.break-reminder-pop__kicker {
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cobalt-ink);
+}
+
+.break-reminder-pop__body strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.break-reminder-pop__body p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.break-reminder-pop__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.break-reminder-pop__close {
+  flex: none;
+}
+
+@media (max-width: 640px) {
+  .break-reminder-pop {
+    right: 12px;
+    bottom: calc(82px + var(--vv-bottom-gap, 0px));
+    left: 12px;
+    width: auto;
+  }
+}
+
+/* ---------- Projektplan nach Uhrzeit ---------- */
+.project-plan-card {
+  margin-bottom: 18px;
+}
+
+.project-plan-card__head {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.project-plan-card__title-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.project-plan-card__icon {
+  display: grid;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  color: var(--cobalt-ink);
+  background: var(--cobalt-soft);
+  border-radius: 14px;
+}
+
+.project-plan-card__subtitle {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.project-plan-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.project-plan-nav__arrows {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.project-plan-nav__input {
+  width: auto;
+  padding: 7px 11px;
+  font-size: 13px;
+}
+
+.project-plan-now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  margin-bottom: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.project-plan-now.is-current {
+  background: var(--cobalt-soft);
+  border-color: var(--cobalt, #2b3bff);
+}
+
+.project-plan-now > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.project-plan-now__tag {
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cobalt-ink);
+}
+
+.project-plan-now small {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.project-plan-empty {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-3);
+}
+
+.project-plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+
+.plan-block__time {
+  flex: none;
+  min-width: 96px;
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--ink);
+}
+
+.plan-block__dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.plan-block__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 130px;
+}
+
+.plan-block__main strong {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.plan-block__main small {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.plan-block__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.plan-form {
+  gap: 13px;
+}
+
+.plan-form__times {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.plan-new-toggle {
+  justify-content: flex-start;
+  margin-top: 6px;
+  padding-left: 0;
+}
+
+@media (max-width: 640px) {
+  .plan-block__actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

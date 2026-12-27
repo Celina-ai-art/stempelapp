@@ -125,7 +125,7 @@ export function ProjectsScreen() {
           {creditSeconds !== null && (
             <p
               className="project-card__credit"
-              title="Jeder Arbeitszeit-Eintrag in dieser Kategorie zählt automatisch 12:00 Std. – unabhängig von der gestempelten Dauer."
+              title={`Jeder Arbeitszeit-Eintrag in dieser Kategorie zählt automatisch ${formatDuration(creditSeconds)} Arbeitszeit – unabhängig von der gestempelten Dauer.`}
             >
               <Clock size={14} aria-hidden="true" />
               Automatisch {formatDuration(creditSeconds)} Arbeitszeit pro Eintrag

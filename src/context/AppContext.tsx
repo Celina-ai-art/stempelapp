@@ -30,7 +30,7 @@ import type {
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 import { parseBackup } from '../lib/backup';
-import { createDefaultProjects } from '../lib/categories';
+import { DHBW_CATEGORY, createDefaultProjects, normalizeCategoryName } from '../lib/categories';
 import {
   applyEmploymentPreset,
   normalizeDailyHours,
@@ -322,6 +322,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const stateRef = useRef(state);
   const ownerRef = useRef<string | null>(null);
   const syncInFlight = useRef<Promise<Result<{ changed: number }>> | null>(null);
+  const syncVacationsAgainRef = useRef(false);
   const syncMetaRef = useRef<TimesheetSyncMeta>({ baseRevision: null, dirty: false });
   const localChangeRef = useRef(0);
   const timesheetSyncRef = useRef<{ uid: string; promise: Promise<TimesheetSyncResult> } | null>(null);
@@ -403,6 +404,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
             persistSyncMeta(uid);
             if (stillDirty) continue;
             return { ok: true, data: { revision, adopted: false } };
+          }
+          if (pushed.status === 403 && pushed.data) {
+            // Server blockiert Löschung (nur Leitung darf löschen): Server-Einträge wiederherstellen.
+            const pulled = await apiRequestDetailed<TimesheetApiResponse>('/api/timesheet', { method: 'GET' });
+            if (ownerRef.current !== uid) return { ok: true, data: { revision: 0, adopted: false } };
+            const remote = pulled.data ? normalizeServerTimesheet(pulled.data.timesheet) : null;
+            if (remote) {
+              const merged = mergeTimesheets(stateRef.current.entries, stateRef.current.projects, remote);
+              const stillHasUnpushed = merged.entries.length !== remote.entries.length;
+              syncMetaRef.current = { baseRevision: remote.revision, dirty: stillHasUnpushed };
+              persistSyncMeta(uid);
+              adoptRemoteTimesheet(uid, merged.entries, merged.projects);
+              if (!stillHasUnpushed) {
+                toast(pushed.error ?? 'Nur die Leitung kann Stundeneinträge löschen.', 'error');
+                return { ok: true, data: { revision: remote.revision, adopted: true } };
+              }
+              // Normale Änderungen/Neuzugänge weiter hochladen, Einträge sind wieder enthalten.
+              syncMetaRef.current = { ...syncMetaRef.current, dirty: true };
+              continue;
+            }
+            toast(pushed.error ?? 'Löschen nicht erlaubt.', 'error');
+            return { ok: false, error: pushed.error ?? 'Löschen nicht erlaubt.' };
           }
           if (pushed.status === 409 && pushed.data) {
             const remote = normalizeServerTimesheet(pushed.data.timesheet);
@@ -570,6 +593,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
   }, [authDailyHours, commit]);
 
+  // Studierende brauchen die Kategorie DHBW für ihre Uni-Phasen (8 Std. Gutschrift
+  // wie Azubispot mit 12 Std.). Sie wird einmalig pro Konto/Gast angelegt – wenn
+  // jemand sie bewusst löscht, kommt sie nicht immer wieder zurück.
+  const isStudentForDhbw = (user ? user.employmentType : state.settings.employmentType) === 'student';
+  useEffect(() => {
+    if (!isStudentForDhbw) return;
+    if (stateRef.current.settings.employmentType !== 'student') return;
+    const flagKey = ownerRef.current
+      ? `stempel.dhbw-seeded.${ownerRef.current}`
+      : 'stempel.dhbw-seeded.guest';
+    try {
+      if (window.localStorage.getItem(flagKey) === '1') return;
+      window.localStorage.setItem(flagKey, '1');
+    } catch {
+      // localStorage optional
+    }
+    commit((current) => {
+      if (current.projects.some((project) => normalizeCategoryName(project.name) === 'dhbw')) return current;
+      const dhbw: Project = {
+        id: newId(),
+        name: DHBW_CATEGORY,
+        note: 'Uni-Phase: 8 Std. pro Tag angerechnet',
+        color: 'teal',
+        archived: false,
+        createdAt: new Date().toISOString(),
+      };
+      return { ...current, projects: [...current.projects, dhbw] };
+    });
+  }, [isStudentForDhbw, state.settings.employmentType, commit]);
+
   // Angemeldete Konten speichern unter ihrem eigenen Schlüssel, der Gast-Modus
   // weiterhin unter STORAGE_KEY. So mischen sich Zeiten verschiedener Konten
   // auf demselben Gerät nicht.
@@ -714,6 +767,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return { ok: true, data: undefined };
   }, [commit]);
 
+  /**
+   * Wechselt das Projekt mitten in der laufenden Arbeit sauber:
+   * Der bisherige Arbeitsblock wird zum Wechselzeitpunkt beendet und ein neuer
+   * Block auf dem gewählten Projekt geöffnet (statt die Vergangenheit umzuhängen).
+   */
   const updateActiveProject = useCallback(
     (projectId: string | null): Result => {
       const prev = stateRef.current;
@@ -722,18 +780,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (active.type !== 'work') {
         return { ok: false, error: 'Während der Pause kann das Projekt nicht gewechselt werden.' };
       }
+      if ((active.projectId ?? null) === projectId) return { ok: true, data: undefined };
       if (projectId) {
         const project = prev.projects.find((item) => item.id === projectId);
         if (!project) return { ok: false, error: 'Das gewählte Projekt existiert nicht mehr.' };
         if (project.archived) return { ok: false, error: 'Das gewählte Projekt ist archiviert.' };
       }
-      const nowIso = new Date().toISOString();
-      commit((current) => ({
-        ...current,
-        entries: current.entries.map((entry) =>
-          entry.id === active.id ? { ...entry, projectId, updatedAt: nowIso } : entry,
-        ),
-      }));
+      const now = new Date();
+      const nowIso = now.toISOString();
+      commit((current) => {
+        const activeNow = getActiveEntry(current.entries);
+        if (!activeNow || activeNow.type !== 'work') return current;
+        const closed: TimeEntry = { ...activeNow, end: nowIso, updatedAt: nowIso };
+        const nextWork = createEntry('work', now, null, projectId, '', nowIso);
+        return withEntries(
+          current,
+          [...current.entries.map((entry) => (entry.id === activeNow.id ? closed : entry)), nextWork],
+        );
+      });
       return { ok: true, data: undefined };
     },
     [commit],
@@ -870,8 +934,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
+  const currentUserRole = user?.role ?? null;
   const deleteEntry = useCallback(
     (id: string) => {
+      if (currentUserRole === 'mitarbeiter') {
+        toast(
+          'Nur die Leitung (Studioleitung) kann Stundeneinträge löschen. Bitte melde falsche Zeiten an deine Leitung.',
+          'error',
+        );
+        return;
+      }
       commit((current) => {
         const target = current.entries.find((entry) => entry.id === id);
         if (!target) return current;
@@ -884,7 +956,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return withEntries(current, remaining);
       });
     },
-    [commit],
+    [commit, currentUserRole, toast],
   );
 
   const addProject = useCallback(
@@ -1110,7 +1182,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const syncVacationRequests = useCallback((): Promise<Result<{ changed: number }>> => {
-    if (syncInFlight.current) return syncInFlight.current;
+    if (syncInFlight.current) {
+      // Während einer laufenden Abfrage kam ein Update-Signal: einmal nachholen.
+      syncVacationsAgainRef.current = true;
+      return syncInFlight.current;
+    }
     const currentUserId = user?.id ?? null;
 
     const run = async (): Promise<Result<{ changed: number }>> => {
@@ -1213,6 +1289,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     syncInFlight.current = run().finally(() => {
       syncInFlight.current = null;
+      if (syncVacationsAgainRef.current) {
+        syncVacationsAgainRef.current = false;
+        void syncVacationRequests();
+      }
     });
     return syncInFlight.current;
   }, [commit, user?.id]);

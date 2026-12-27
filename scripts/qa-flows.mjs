@@ -86,7 +86,7 @@ await flow('1 · Frischer Start mit Standard-Kategorien, eigenes Projekt anlegen
   assert.match(await page.locator('.week-card__foot').innerText(), /\+0:00 Std\./);
   assert.doesNotMatch(await page.locator('.week-card__foot').innerText(), /−\d/);
   assert.equal(await page.getByRole('button', { name: 'Arbeit starten' }).isVisible(), true);
-  // Ohne Vorauswahl startet die Stempeluhr bei „Ohne Projekt“ – kein versehentlicher Azubispot-Eintrag.
+  // Auswahl steht anfangs bewusst auf „Ohne Projekt“; Start ohne Projekt öffnet die Projekt-Anlege-Maske mit Hinweis.
   assert.equal(await page.locator('.clock-select').inputValue(), '');
   assert.equal(await page.locator('.clock-card__credit').count(), 0);
 
@@ -168,15 +168,23 @@ await flow('1 · Frischer Start mit Standard-Kategorien, eigenes Projekt anlegen
   assert.equal(state.entries[2].type, 'work');
   assert.equal(state.entries[2].end, null);
 
-  // Projekt während der Arbeit wechseln
+  // Projekt während der Arbeit wechseln: beendet den laufenden Block und beginnt einen neuen
   await page.locator('.clock-select').selectOption({ label: 'Ohne Projekt' });
-  await wait(150);
+  await wait(250);
   state = await readState();
-  assert.equal(state.entries[2].projectId, null);
+  const workAfterFirst = state.entries.filter((e) => e.type === 'work');
+  assert.equal(workAfterFirst.length, 2);
+  assert.notEqual(workAfterFirst[0].end, null);
+  assert.equal(workAfterFirst[1].end, null);
+  assert.equal(workAfterFirst[1].projectId, null);
+
   await page.locator('.clock-select').selectOption({ label: 'Website Relaunch' });
-  await wait(150);
+  await wait(250);
   state = await readState();
-  assert.equal(state.entries[2].projectId, state.projects.find((p) => p.name === 'Website Relaunch').id);
+  const workAfterSecond = state.entries.filter((e) => e.type === 'work');
+  assert.equal(workAfterSecond.length, 3);
+  assert.equal(workAfterSecond[2].end, null);
+  assert.equal(workAfterSecond[2].projectId, state.projects.find((p) => p.name === 'Website Relaunch').id);
 
   await page.getByRole('button', { name: 'Ausstempeln' }).click();
   await toast('Ausgestempelt');

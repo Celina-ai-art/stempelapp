@@ -97,6 +97,7 @@ function requestBadgeClass(request: VacationRequest): string {
 }
 
 function auditActionLabel(event: AuditEvent): string {
+  if (event.kind === 'team') return 'Konto gelöscht';
   if (event.kind === 'vacation') {
     if (event.action === 'approved') return 'Urlaub genehmigt';
     if (event.action === 'rejected') return 'Urlaub abgelehnt';
@@ -1149,6 +1150,7 @@ export function EmployerScreen() {
                   <option value="">Alle Änderungen</option>
                   <option value="time">Zeitenkorrekturen</option>
                   <option value="vacation">Urlaubsentscheidungen</option>
+                  <option value="team">Konto-Verwaltung</option>
                 </select>
               </div>
             </div>
@@ -1177,7 +1179,9 @@ export function EmployerScreen() {
                 {auditEvents.map((event) => (
                   <li key={event.id} className={`employer-audit__item is-${event.kind}`}>
                     <span className="employer-audit__icon" aria-hidden="true">
-                      {event.kind === 'vacation' ? (
+                      {event.kind === 'team' ? (
+                        <UserRound size={17} />
+                      ) : event.kind === 'vacation' ? (
                         event.action === 'approved' ? (
                           <CheckCircle2 size={17} />
                         ) : (

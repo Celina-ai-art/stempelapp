@@ -1,9 +1,11 @@
 import { methodNotAllowed, readJsonBody, sendJson } from './_lib/http.js';
 import { applyCors } from './_lib/cors.js';
 import { ApiError, handleApiError } from './_lib/errors.js';
-import { isValidRequestId } from './_lib/store.js';
+import { deleteJson, isValidRequestId } from './_lib/store.js';
+import { appendAuditEvent } from './_lib/audit.js';
 import {
   createUserRecord,
+  deleteUser,
   getUser,
   hashPassword,
   listUsers,
@@ -35,8 +37,8 @@ export default async function handler(request, response) {
       });
     }
 
-    if (request.method !== 'POST' && request.method !== 'PATCH') {
-      return methodNotAllowed(response, ['GET', 'POST', 'PATCH']);
+    if (!['POST', 'PATCH', 'DELETE'].includes(request.method)) {
+      return methodNotAllowed(response, ['GET', 'POST', 'PATCH', 'DELETE']);
     }
 
     const chef = await requireChef(request);
@@ -72,6 +74,52 @@ export default async function handler(request, response) {
       });
       await saveUser(user);
       return sendJson(response, 201, { ok: true, user: sanitizeAdminUser(user) });
+    }
+
+    if (request.method === 'DELETE') {
+      // Konto dauerhaft löschen – z. B. wenn eine Person das Studio verlässt.
+      // (Deaktivieren bleibt weiterhin über PATCH möglich, um den Zugang zu sperren.)
+      const id = typeof body.id === 'string' ? body.id : '';
+      if (!isValidRequestId(id)) throw new ApiError(400, 'Ungültige Konto-ID.');
+      if (id === chef.id) throw new ApiError(400, 'Du kannst dein eigenes Konto nicht löschen.');
+      const users = await listUsers();
+      const existing = users.find((user) => user.id === id) ?? (await getUser(id));
+      if (!existing) throw new ApiError(404, 'Das Konto wurde nicht gefunden.');
+
+      const remainingActiveChefs = users.filter(
+        (user) => user.id !== id && user.role === 'chef' && user.active !== false,
+      ).length;
+      if (remainingActiveChefs === 0) {
+        throw new ApiError(400, 'Mindestens eine aktive Studioleitung muss bestehen bleiben.');
+      }
+
+      const deleteTimes = body.deleteTimes !== false;
+      await deleteUser(existing.id);
+      if (deleteTimes) {
+        await deleteJson(`timesheets/${existing.id}.json`);
+      }
+
+      // Löschvorgang im Arbeitgeber-Protokoll dokumentieren.
+      try {
+        await appendAuditEvent({
+          kind: 'team',
+          action: 'user-deleted',
+          actorId: chef.id,
+          actorName: chef.name,
+          actorRole: chef.role,
+          employeeId: existing.id,
+          employeeName: existing.name,
+          reason: deleteTimes ? 'Konto und Server-Zeiten gelöscht' : 'Konto gelöscht, Server-Zeiten aufbewahrt',
+          before: { name: existing.name, email: existing.email, role: existing.role },
+          after: null,
+          removed: [],
+          summary: `Mitarbeiterkonto gelöscht: ${existing.name} (${existing.email})`,
+        });
+      } catch (auditError) {
+        console.error('Lösch-Protokoll konnte nicht geschrieben werden:', auditError?.message || auditError);
+      }
+
+      return sendJson(response, 200, { ok: true, deletedId: existing.id });
     }
 
     // PATCH: bestehendes Teammitglied bearbeiten

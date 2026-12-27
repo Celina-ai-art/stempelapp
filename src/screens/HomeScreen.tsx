@@ -27,6 +27,7 @@ import { EmptyState } from '../components/EmptyState';
 import { NotificationIcon, notificationTone } from '../components/NotificationCenter';
 import { PageHeader } from '../components/PageHeader';
 import { ProjectModal } from '../components/ProjectModal';
+import { ProjectPlanCard } from '../components/ProjectPlanCard';
 import { ProgressRing } from '../components/ProgressRing';
 import { WeekBars } from '../components/WeekBars';
 import { useApp } from '../context/AppContext';
@@ -91,6 +92,8 @@ export function HomeScreen() {
   const [entryModalOpen, setEntryModalOpen] = useState(false);
   const [editEntry, setEditEntry] = useState<TimeEntry | null>(null);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
+  const [projectModalFromStart, setProjectModalFromStart] = useState(false);
+  const [projectNotice, setProjectNotice] = useState<string | null>(null);
   const [manualProjectId, setManualProjectId] = useState<string | null>(null);
 
   const activeProjects = useMemo(() => state.projects.filter((project) => !project.archived), [state.projects]);
@@ -247,16 +250,36 @@ export function HomeScreen() {
   }
 
   // Aktionen
+  const openProjectModalFromStart = () => {
+    setProjectModalFromStart(true);
+    setProjectModalOpen(true);
+  };
+
   const handleSelectProject = (value: string) => {
     setManualProjectId(value);
-    if (active?.type === 'work') {
+    setProjectNotice(null);
+    if (active?.type === 'work' && value !== selectedProjectId) {
       const result = updateActiveProject(value || null);
-      if (!result.ok) toast(result.error, 'error');
+      if (!result.ok) {
+        toast(result.error, 'error');
+        return;
+      }
+      const targetName = value ? activeProjects.find((p) => p.id === value)?.name ?? 'neues Projekt' : 'Ohne Projekt';
+      toast(`Aufgabe gewechselt zu ${targetName} – vorheriger Block beendet.`);
     }
   };
 
   const handleClockIn = () => {
-    const result = clockIn(selectedProjectId || null);
+    if (!selectedProjectId) {
+      const message =
+        'Bitte wähle ein Projekt für deine Arbeitszeit oder lege ein neues Projekt an – ohne Projektangabe startet die Zeit nicht.';
+      setProjectNotice(message);
+      toast('Hinweis: Bitte wähle oder lege ein Projekt an, bevor du startest.', 'info');
+      openProjectModalFromStart();
+      return;
+    }
+    setProjectNotice(null);
+    const result = clockIn(selectedProjectId);
     if (!result.ok) {
       toast(result.error, 'error');
       return;
@@ -271,7 +294,7 @@ export function HomeScreen() {
   };
 
   const handleResumeWork = () => {
-    const result = resumeWork(selectedProjectId || null);
+    const result = resumeWork(selectedProjectId || undefined);
     if (!result.ok) toast(result.error, 'error');
     else toast('Weiter geht’s – Pause beendet.');
   };
@@ -377,7 +400,7 @@ export function HomeScreen() {
 
           <div className="clock-card__project">
             <span className="clock-card__project-label">
-              {active?.type === 'break' ? 'Danach weiter mit' : active?.type === 'work' ? 'Aktuelles Projekt' : 'Projekt'}
+              {active?.type === 'break' ? 'Danach weiter mit' : active?.type === 'work' ? 'Aufgabe / Projekt (hier wechseln)' : 'Projekt'}
             </span>
             {activeProjects.length > 0 ? (
               <>
@@ -434,6 +457,19 @@ export function HomeScreen() {
               </span>
             )}
           </div>
+
+          {projectNotice && !active && (
+            <div className="clock-project-notice" role="alert">
+              <AlertCircle size={16} aria-hidden="true" />
+              <span>{projectNotice}</span>
+            </div>
+          )}
+
+          {active?.type === 'work' && activeProjects.length > 0 && (
+            <p className="clock-card__switch-hint">
+              Projekt wechseln geht jederzeit: Der aktuelle Arbeitsblock wird gestoppt und direkt auf dem neuen Projekt fortgesetzt.
+            </p>
+          )}
 
           {clockCreditSeconds !== null && (
             <p className="clock-card__credit">
@@ -594,6 +630,8 @@ export function HomeScreen() {
           </div>
         </section>
       </div>
+
+      <ProjectPlanCard />
 
       {ruleHints.length > 0 && (
         <div className="home-rule-hints" aria-live="polite" aria-label="Hinweise zu Arbeitszeit-Regeln">
@@ -976,13 +1014,23 @@ export function HomeScreen() {
         entry={editEntry}
         defaultProjectId={selectedProjectId || null}
       />
-      {studioAccess && (
-        <ProjectModal
-          open={projectModalOpen}
-          onClose={() => setProjectModalOpen(false)}
-          onSaved={(project) => setManualProjectId(project.id)}
-        />
-      )}
+      <ProjectModal
+        open={projectModalOpen}
+        onClose={() => {
+          setProjectModalOpen(false);
+          setProjectModalFromStart(false);
+        }}
+        onSaved={(project) => {
+          setManualProjectId(project.id);
+          setProjectNotice(null);
+          if (projectModalFromStart) {
+            setProjectModalFromStart(false);
+            const started = clockIn(project.id);
+            if (started.ok) toast('Eingestempelt – leg los!');
+            else toast(started.error, 'error');
+          }
+        }}
+      />
     </div>
   );
 }

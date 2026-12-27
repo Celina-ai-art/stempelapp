@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { MobileNav, MobileTopbar } from './MobileChrome';
 import { NotificationCenter } from './NotificationCenter';
+import { WorkReminders } from './WorkReminders';
 import { Sidebar } from './Sidebar';
 
 export function AppShell() {
@@ -72,6 +73,7 @@ export function AppShell() {
       </div>
       <MobileNav />
       <NotificationCenter />
+      <WorkReminders />
     </div>
   );
 }

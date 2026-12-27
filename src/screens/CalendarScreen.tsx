@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   CalendarDays,
   ChevronDown,
+  Landmark,
   ChevronLeft,
   ChevronRight,
   Coffee,
@@ -35,9 +36,11 @@ import { ABSENCE_LABELS } from '../lib/catalog';
 import { getProjectCreditSeconds } from '../lib/categories';
 import {
   formatClock,
+  formatDateNumeric,
   formatDuration,
   formatDurationWords,
   formatTimeRange,
+  formatWeekdayShort,
   pluralize,
 } from '../lib/format';
 import { getProjectColor } from '../lib/palette';
@@ -50,6 +53,17 @@ import {
   workEntrySeconds,
 } from '../lib/time';
 import { countDaysInYear, getVacationSummary } from '../lib/personal';
+import {
+  BUNDESLAENDER,
+  BUNDESLAND_NAMES,
+  compactCodesLabel,
+  computeStatutoryHolidays,
+  describeHolidayScope,
+  holidayAppliesToFilter,
+  stateListForHoliday,
+  type HolidayStateFilter,
+  type StatutoryHoliday,
+} from '../lib/holidays';
 import type { Absence, AbsenceType, TimeEntry } from '../types';
 
 function parseKey(key: string): Date {
@@ -80,6 +94,32 @@ interface DayModalState {
   absence: Absence | null;
 }
 
+const HOLIDAY_FILTER_STORAGE = 'stempel.holiday-filter';
+const HOLIDAY_VISIBLE_STORAGE = 'stempel.holidays-visible';
+
+function readSavedHolidayFilter(): HolidayStateFilter {
+  try {
+    const raw = window.localStorage.getItem(HOLIDAY_FILTER_STORAGE);
+    if (raw === 'ALL') return 'ALL';
+    if (BUNDESLAENDER.some((b) => b.code === raw)) return raw as HolidayStateFilter;
+  } catch {
+    // localStorage optional
+  }
+  return 'ALL';
+}
+
+function readSavedShowHolidays(): boolean {
+  try {
+    return window.localStorage.getItem(HOLIDAY_VISIBLE_STORAGE) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+function holidayWeekday(iso: string): string {
+  return formatWeekdayShort(iso);
+}
+
 export function CalendarScreen() {
   const { state } = useApp();
   const { user } = useAuth();
@@ -91,6 +131,24 @@ export function CalendarScreen() {
   const [selectedKey, setSelectedKey] = useState(todayK);
   const [modal, setModal] = useState<DayModalState | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [holidayFilter, setHolidayFilter] = useState<HolidayStateFilter>(readSavedHolidayFilter);
+  const [showHolidays, setShowHolidays] = useState<boolean>(readSavedShowHolidays);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(HOLIDAY_FILTER_STORAGE, holidayFilter);
+    } catch {
+      // optional
+    }
+  }, [holidayFilter]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(HOLIDAY_VISIBLE_STORAGE, showHolidays ? '1' : '0');
+    } catch {
+      // optional
+    }
+  }, [showHolidays]);
 
   const grid = useMemo(() => buildMonthGrid(monthKey, todayK), [monthKey, todayK]);
 
@@ -184,6 +242,50 @@ export function CalendarScreen() {
   const displayedMonthName = MONTH_NAMES[parsedMonth.month - 1];
   const displayedMonthDays = new Date(parsedMonth.year, parsedMonth.month, 0).getDate();
   const displayedYear = parsedMonth.year;
+  // Gesetzliche Feiertage für das Raster (Randausgaben anderer Jahre mit abgedeckt)
+  // und die Jahresübersicht unten.
+  const yearHolidays = useMemo(() => {
+    const all = computeStatutoryHolidays(displayedYear);
+    return all.filter((holiday) => holidayAppliesToFilter(holiday, holidayFilter));
+  }, [displayedYear, holidayFilter]);
+
+  const detailHolidaysByDate = useMemo(() => {
+    const map = new Map<string, StatutoryHoliday[]>();
+    for (const y of [displayedYear - 1, displayedYear, displayedYear + 1]) {
+      for (const holiday of computeStatutoryHolidays(y)) {
+        if (!holidayAppliesToFilter(holiday, holidayFilter)) continue;
+        const list = map.get(holiday.date);
+        if (list) list.push(holiday);
+        else map.set(holiday.date, [holiday]);
+      }
+    }
+    return map;
+  }, [displayedYear, holidayFilter]);
+
+  const gridHolidaysByDate = useMemo(() => {
+    if (showHolidays) return detailHolidaysByDate;
+    return new Map<string, StatutoryHoliday[]>();
+  }, [detailHolidaysByDate, showHolidays]);
+
+  const selectedHolidays = detailHolidaysByDate.get(selectedKey) ?? [];
+
+  // Jahresliste nach Monaten gruppiert
+  const holidayGroups = useMemo(() => {
+    const groups: { monthKey: string; label: string; items: StatutoryHoliday[] }[] = [];
+    for (const holiday of yearHolidays) {
+      const key = holiday.date.slice(0, 7);
+      const existing = groups[groups.length - 1];
+      if (existing && existing.monthKey === key) existing.items.push(holiday);
+      else groups.push({ monthKey: key, label: monthLabel(key), items: [holiday] });
+    }
+    return groups;
+  }, [yearHolidays]);
+
+  const filterLabel =
+    holidayFilter === 'ALL'
+      ? 'Alle 16 Bundesländer'
+      : `${BUNDESLAND_NAMES[holidayFilter]} (${holidayFilter})`;
+
   const vacation = getVacationSummary(state, displayedYear);
   const sickDays = countDaysInYear(state.absences, 'krank', displayedYear, state.settings);
   const holidayDays = countDaysInYear(state.absences, 'feiertag', displayedYear, state.settings);
@@ -331,6 +433,33 @@ export function CalendarScreen() {
             </label>
           </header>
 
+          <div className="cal-holiday-bar" aria-label="Gesetzliche Feiertage nach Bundesland">
+            <label className="cal-holiday-bar__label" htmlFor="cal-holiday-state">
+              <Landmark size={15} aria-hidden="true" /> Feiertage für
+            </label>
+            <select
+              id="cal-holiday-state"
+              className="input cal-holiday-bar__select"
+              value={holidayFilter}
+              onChange={(event) => setHolidayFilter(event.target.value as HolidayStateFilter)}
+            >
+              <option value="ALL">Alle Bundesländer</option>
+              {BUNDESLAENDER.map((state) => (
+                <option key={state.code} value={state.code}>
+                  {state.name} ({state.code})
+                </option>
+              ))}
+            </select>
+            <label className="cal-holiday-bar__toggle">
+              <input
+                type="checkbox"
+                checked={showHolidays}
+                onChange={(event) => setShowHolidays(event.target.checked)}
+              />
+              <span>Im Raster einblenden</span>
+            </label>
+          </div>
+
           <div className="cal-weekdays" aria-hidden="true">
             {WEEKDAY_SHORT.map((label) => (
               <span key={label}>{label}</span>
@@ -346,7 +475,11 @@ export function CalendarScreen() {
               const hasWork = (stats?.workSeconds ?? 0) > 0;
               const running = Boolean(stats?.activeEntry);
               const selectedDay = day.dateKey === selectedKey;
+              const dayHolidays = gridHolidaysByDate.get(day.dateKey) ?? [];
               const labelParts = [formatDayLong(day.dateKey)];
+              for (const holiday of dayHolidays) {
+                labelParts.push(`${holiday.name} (${holiday.national ? 'Bundesweit' : compactCodesLabel(holiday, holidayFilter)})`);
+              }
               if (mark && mark.absences.length > 0) {
                 labelParts.push(
                   Array.from(new Set(mark.absences.map((absence) => ABSENCE_LABELS[absence.type]))).join(', '),
@@ -367,6 +500,7 @@ export function CalendarScreen() {
                     selectedDay ? 'is-selected' : '',
                     day.isWeekend ? 'is-weekend' : '',
                     running ? 'is-running' : '',
+                    dayHolidays.length > 0 ? 'has-holiday' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
@@ -376,6 +510,9 @@ export function CalendarScreen() {
                 >
                   <span className="cal-day__top">
                     <span className="cal-day__num">{day.day}</span>
+                    {dayHolidays.length > 0 && (
+                      <span className="cal-day__holiday-dot" aria-hidden="true" />
+                    )}
                     {running && <span className="cal-day__live-dot" aria-hidden="true" />}
                   </span>
                   <span className="cal-day__bars" aria-hidden="true">
@@ -387,6 +524,22 @@ export function CalendarScreen() {
                   <span className={`cal-day__hours ${hasWork ? '' : 'is-empty'}`}>
                     {hasWork && stats ? compactWorkHours(stats.workSeconds) : '\u00a0'}
                   </span>
+                  {dayHolidays.length > 0 && (
+                    <span className="cal-day__holidays">
+                      {dayHolidays.slice(0, 2).map((holiday) => (
+                        <span
+                          key={holiday.id}
+                          className="cal-day__holiday"
+                          title={`${holiday.name} – ${describeHolidayScope(holiday)}`}
+                        >
+                          <span className="cal-day__holiday-name">{holiday.shortName}</span>
+                          <span className="cal-day__holiday-codes">
+                            {compactCodesLabel(holiday, holidayFilter)}
+                          </span>
+                        </span>
+                      ))}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -404,6 +557,9 @@ export function CalendarScreen() {
             </span>
             <span className="cal-legend__item">
               <i className="cal-bar cal-bar--feiertag" aria-hidden="true" /> Feiertag / Sonstiges
+            </span>
+            <span className="cal-legend__item">
+              <span className="cal-day__holiday-dot" aria-hidden="true" /> Gesetzlicher Feiertag (Landesregelung)
             </span>
             <span className="cal-legend__item">
               <span className="cal-day__live-dot" aria-hidden="true" /> Stempeluhr läuft
@@ -424,6 +580,37 @@ export function CalendarScreen() {
               {selectedDate.getDate()}
             </span>
           </header>
+
+          {selectedHolidays.length > 0 && (
+            <div className="cal-selected-holidays" aria-label="Gesetzliche Feiertage an diesem Tag">
+              <p className="cal-selected-holidays__kicker">
+                <Landmark size={14} aria-hidden="true" /> Gesetzliche Feiertage an diesem Tag
+              </p>
+              {selectedHolidays.map((holiday) => (
+                <div key={holiday.id} className="cal-selected-holiday">
+                  <div className="cal-selected-holiday__title">
+                    <strong>{holiday.name}</strong>
+                    {holiday.national && <span className="badge badge--mint">Bundesweit</span>}
+                  </div>
+                  <p className="cal-selected-holiday__scope">{describeHolidayScope(holiday)}</p>
+                  {!holiday.national && (
+                  <div className="cal-state-chips">
+                    {stateListForHoliday(holiday).map((item) => (
+                      <span
+                        key={item.code}
+                        className={`cal-state-chip ${item.regional ? 'is-regional' : ''}`}
+                        title={item.regional ? `${BUNDESLAND_NAMES[item.code]}: ${item.note}` : BUNDESLAND_NAMES[item.code]}
+                      >
+                        {item.code}
+                        {item.regional ? '*' : ''}
+                      </span>
+                    ))}
+                  </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
 
           {(dayAbsences.length > 0 || selectedPending.length > 0) && (
             <div className="cal-absences">
@@ -477,12 +664,16 @@ export function CalendarScreen() {
             </div>
           )}
 
-          {(workRows.length > 0 || selectedStats.breakEntries.length > 0) && (
+          {(workRows.length > 0 || selectedStats.breakEntries.length > 0 || selectedStats.creditSeconds > 0) && (
             <div className="cal-summary">
               <div>
                 <span>Arbeitszeit</span>
-                <strong>{formatDuration(selectedStats.workSeconds)}</strong>
-                {workRows.some((row) => row.credit !== null) && <small>inkl. Azubispot-Gutschrift</small>}
+                <strong>{formatDuration(selectedStats.workSeconds + selectedStats.creditSeconds)}</strong>
+                {selectedStats.absenceType === 'urlaub' && selectedStats.creditSeconds > 0 ? (
+                  <small>{formatDuration(selectedStats.creditSeconds)} Urlaub angerechnet</small>
+                ) : (
+                  workRows.some((row) => row.credit !== null) && <small>inkl. Zeitgutschrift</small>
+                )}
               </div>
               <div>
                 <span>Pausen</span>
@@ -524,7 +715,7 @@ export function CalendarScreen() {
                         </span>
                         <span className="cal-entry__dur">
                           <strong>{formatDuration(seconds)}</strong>
-                          {credit !== null && <small>12 Std. angerechnet</small>}
+                          {credit !== null && <small>{formatDuration(credit)} angerechnet</small>}
                         </span>
                         <ChevronDown size={16} className="cal-entry__chevron" aria-hidden="true" />
                       </button>
@@ -606,6 +797,72 @@ export function CalendarScreen() {
           </p>
         </aside>
       </div>
+
+      <section className="card cal-holidays-list-card" aria-label={`Gesetzliche Feiertage ${displayedYear}`}>
+        <header className="card-head cal-holidays-list__head">
+          <div>
+            <p className="card-kicker">Landesregelungen im Überblick</p>
+            <h2 className="card-title">
+              Gesetzliche Feiertage {displayedYear}{' '}
+              <span className="employer-count">{yearHolidays.length}</span>
+            </h2>
+          </div>
+          <span className="cal-holidays-list__filter">Für: {filterLabel}</span>
+        </header>
+        <p className="cal-holidays-list__intro">
+          Alle gesetzlichen Feiertage Deutschlands mit Angabe des jeweiligen Bundeslandes. Angeklickt werden die
+          Tage direkt im Kalender oben geöffnet. Kürzel mit <strong>*</strong> gelten nur in bestimmten Gemeinden bzw. Regionen
+          des Bundeslandes (Hinweis steht im Text).
+        </p>
+
+        {yearHolidays.length === 0 ? (
+          <p className="cal-holidays-list__empty">Für diese Auswahl sind keine Feiertage hinterlegt.</p>
+        ) : (
+          <div className="cal-holiday-groups">
+            {holidayGroups.map((group) => (
+              <div key={group.monthKey} className="cal-holiday-group">
+                <h3 className="cal-holiday-group__title">{group.label}</h3>
+                <div className="cal-holiday-group__rows">
+                  {group.items.map((holiday) => (
+                    <button
+                      key={holiday.id}
+                      type="button"
+                      className={`cal-holiday-row ${selectedKey === holiday.date ? 'is-selected' : ''}`}
+                      onClick={() => selectDay(holiday.date)}
+                      aria-label={`${holidayWeekday(holiday.date)}, ${formatDateNumeric(holiday.date)}: ${holiday.name} – ${holiday.national ? 'Bundesweit' : describeHolidayScope(holiday)} ansehen`}
+                    >
+                      <span className="cal-holiday-row__date">
+                        <strong>{formatDateNumeric(holiday.date).slice(0, 6)}</strong>
+                        <small>{holidayWeekday(holiday.date)}</small>
+                      </span>
+                      <span className="cal-holiday-row__main">
+                        <span className="cal-holiday-row__name">
+                          <strong>{holiday.name}</strong>
+                          {holiday.national && <span className="badge badge--mint">Bundesweit</span>}
+                        </span>
+                        <span className="cal-holiday-row__scope">{describeHolidayScope(holiday)}</span>
+                      </span>
+                      <span className="cal-state-chips cal-holiday-row__chips" aria-hidden="true">
+                        {holiday.national ? (
+                          <span className="cal-state-chip">16/16 Länder</span>
+                        ) : (
+                          stateListForHoliday(holiday).map((item) => (
+                            <span key={item.code} className={`cal-state-chip ${item.regional ? 'is-regional' : ''}`}>
+                              {item.code}
+                              {item.regional ? '*' : ''}
+                            </span>
+                          ))
+                        )}
+                      </span>
+                      <ChevronRight size={16} className="cal-holiday-row__arrow" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       <AbsenceModal
         open={modal !== null}

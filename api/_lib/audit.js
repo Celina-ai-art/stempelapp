@@ -12,7 +12,7 @@ export const MAX_AUDIT_EVENTS = 200;
 /** Sichtbare, vollständig normalisierte Form eines Protokolleintrags. */
 export function sanitizeAuditEvent(event) {
   if (!event || typeof event !== 'object') return null;
-  const kind = event.kind === 'vacation' ? 'vacation' : 'time';
+  const kind = event.kind === 'vacation' || event.kind === 'team' ? event.kind : 'time';
   return {
     id: typeof event.id === 'string' ? event.id : '',
     kind,
@@ -83,7 +83,7 @@ export async function listAuditEvents({ limit = 100, employeeId = null, kind = n
   if (typeof employeeId === 'string' && employeeId) {
     events = events.filter((event) => event.employeeId === employeeId);
   }
-  if (kind === 'time' || kind === 'vacation') {
+  if (kind === 'time' || kind === 'vacation' || kind === 'team') {
     events = events.filter((event) => event.kind === kind);
   }
   const safeLimit = Math.min(MAX_AUDIT_EVENTS, Math.max(1, Math.trunc(Number(limit) || 100)));

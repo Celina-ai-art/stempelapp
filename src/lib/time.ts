@@ -229,6 +229,8 @@ export interface DayStats {
   activeEntry: TimeEntry | null;
 }
 
+export const VACATION_DAILY_CREDIT_SECONDS = 8 * 60 * 60;
+
 export function getDayStats(dateKey: string, state: StateSlice, nowMs: number = Date.now()): DayStats {
   const date = dateKeyToDate(dateKey);
   const dayEntries = state.entries.filter((entry) => toDateKey(new Date(entry.start)) === dateKey);
@@ -249,11 +251,18 @@ export function getDayStats(dateKey: string, state: StateSlice, nowMs: number = 
   // Vor dem ersten erfassten Eintrag (oder ohne jegliche Erfassung) werden
   // keine Soll-Stunden berechnet. So startet ein zurückgesetzter Zustand
   // immer bei null statt mit rückwirkenden Minusstunden.
+  const dailyTarget = dailyTargetSeconds(date, state.settings);
   const beforeTrackingStart = !state.trackingStartDate || dateKey < state.trackingStartDate;
-  let targetSeconds = beforeTrackingStart ? 0 : dailyTargetSeconds(date, state.settings);
+  let targetSeconds = beforeTrackingStart ? 0 : dailyTarget;
   let creditSeconds = 0;
   const absence = findAbsenceForDate(state.absences, dateKey);
-  if (absence && !beforeTrackingStart) {
+  if (absence?.type === 'urlaub' && dailyTarget > 0) {
+    // Urlaub (insbesondere genehmigte Urlaubsanträge) rechnet automatisch 8 Stunden
+    // pro Arbeitstag an – auch bevor der erste Stempel-Eintrag erfasst wurde.
+    // Tage ohne Tages-Soll (z. B. Wochenende) werden mit 0 Std. angerechnet.
+    creditSeconds = VACATION_DAILY_CREDIT_SECONDS;
+    targetSeconds = dailyTarget;
+  } else if (absence && !beforeTrackingStart) {
     if (isCreditedAbsence(absence.type)) {
       creditSeconds = targetSeconds;
     } else {
@@ -309,10 +318,12 @@ export function getRangeStats(
     saldoSeconds: 0,
     days: [],
   };
-  // Ohne erfassten Eintrag gibt es noch kein Soll und keinen Saldo.
-  if (!state.trackingStartDate) return empty;
+  // Ganz ohne Erfassung und ohne Urlaub gibt es keine Tagesreihe (leerer Start).
+  if (!state.trackingStartDate && !state.absences.some((item) => item.type === 'urlaub')) return empty;
 
-  const effectiveStartKey = startKey < state.trackingStartDate ? state.trackingStartDate : startKey;
+  // Tage vor dem ersten Stempel-Eintrag haben in getDayStats 0 Std. Soll (kein Minus);
+  // genehmigter Urlaub wird trotzdem mit seinen 8 Std./Tag angerechnet.
+  const effectiveStartKey = state.trackingStartDate && startKey < state.trackingStartDate ? state.trackingStartDate : startKey;
   if (effectiveStartKey > effectiveEndKey) return { ...empty, days: [] };
 
   const days = eachDayOfInterval({

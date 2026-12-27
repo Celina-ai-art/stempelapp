@@ -7,6 +7,9 @@ vi.mock('../../api/_lib/store.js', () => {
   const isValidRequestId = (id: unknown) => typeof id === 'string' && /^[a-zA-Z0-9_-]{8,80}$/.test(id);
   return {
     isValidRequestId,
+    deleteJson: async (pathname: string) => {
+      store.delete(pathname);
+    },
     saveJson: async (pathname: string, data: unknown) => {
       store.set(pathname, structuredClone(data));
     },

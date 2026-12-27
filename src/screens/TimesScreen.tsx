@@ -19,6 +19,7 @@ import { EmptyState } from '../components/EmptyState';
 import { EntryModal } from '../components/EntryModal';
 import { PageHeader } from '../components/PageHeader';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useNow } from '../hooks/useNow';
 import { getProjectCreditSeconds } from '../lib/categories';
@@ -85,7 +86,9 @@ function rangeFor(filter: RangeFilter, entries: TimeEntry[], now: Date): { start
 
 export function TimesScreen() {
   const { state, clockOut, deleteEntry } = useApp();
+  const { user } = useAuth();
   const { toast } = useToast();
+  const canDeleteEntries = user?.role !== 'mitarbeiter';
   const now = useNow(1000);
   const nowMs = now.getTime();
   const todayK = todayKey(now);
@@ -485,14 +488,16 @@ export function TimesScreen() {
                           >
                             <Pencil size={16} aria-hidden="true" />
                           </button>
-                          <button
-                            type="button"
-                            className="icon-btn icon-btn--ghost icon-btn--danger"
-                            onClick={() => setDeleteTarget(entry)}
-                            aria-label="Eintrag löschen"
-                          >
-                            <Trash2 size={16} aria-hidden="true" />
-                          </button>
+                          {canDeleteEntries && (
+                            <button
+                              type="button"
+                              className="icon-btn icon-btn--ghost icon-btn--danger"
+                              onClick={() => setDeleteTarget(entry)}
+                              aria-label="Eintrag löschen"
+                            >
+                              <Trash2 size={16} aria-hidden="true" />
+                            </button>
+                          )}
                         </div>
                       </article>
                     );
@@ -521,8 +526,12 @@ export function TimesScreen() {
         entry={editEntry}
       />
 
+      {active && !canDeleteEntries && (
+        <p className="times-live-note">Bei falsch gestempelten Zeiten hilft dir die Leitung – das Löschen von Stundeneinträgen ist nur der Studioleitung erlaubt.</p>
+      )}
+
       <ConfirmDialog
-        open={deleteTarget !== null}
+        open={canDeleteEntries && deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
         title={
           deleteTarget?.end === null

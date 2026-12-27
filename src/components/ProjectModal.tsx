@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useState, type FormEvent } from 'react';
 import { AlertCircle, Check, Clock, FolderKanban } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../context/ToastContext';
-import { AZUBISPOT_CATEGORY, getCategoryCreditSeconds } from '../lib/categories';
+import { getCategoryCreditLabel, getCategoryCreditSeconds } from '../lib/categories';
 import { formatDurationWords } from '../lib/format';
 import { PROJECT_COLORS } from '../lib/palette';
 import type { Project, ProjectColorId, ProjectInput } from '../types';
@@ -108,9 +108,16 @@ export function ProjectModal({ open, onClose, project, onSaved }: ProjectModalPr
           <p className="form-hint form-hint--credit" role="note">
             <Clock size={15} aria-hidden="true" />
             <span>
-              <strong>{AZUBISPOT_CATEGORY}:</strong> Jeder Arbeitszeit-Eintrag in dieser Kategorie zählt automatisch{' '}
+              <strong>{getCategoryCreditLabel(form.name)}:</strong> Jeder Arbeitszeit-Eintrag in dieser Kategorie zählt automatisch{' '}
               {formatDurationWords(creditSeconds)} Arbeitszeit – unabhängig von der gestempelten Dauer.
             </span>
+          </p>
+        )}
+
+        {creditSeconds === null && (
+          <p className="form-hint project-modal__rule-info">
+            Tipp: Kategorien <strong>Azubispot</strong> (12 Std.) und <strong>DHBW</strong> (8 Std. für Uni-Phasen von Studierenden)
+            rechnen automatisch Zeit gut.
           </p>
         )}
 

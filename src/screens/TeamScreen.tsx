@@ -12,6 +12,7 @@ import {
   Pencil,
   RefreshCw,
   ShieldCheck,
+  Trash2,
   UserPlus,
   UsersRound,
 } from 'lucide-react';
@@ -61,6 +62,7 @@ async function copyToClipboard(text: string, toast: (message: string, tone?: 'su
 
 interface TeamApiResponse {
   ok: boolean;
+  deletedId?: string;
   directory?: DirectoryUser[];
   members?: AdminUser[];
   user?: AdminUser;
@@ -95,9 +97,10 @@ interface MemberModalProps {
   member: AdminUser | null;
   isSelf: boolean;
   onSaved: (member: AdminUser, credentials?: { email: string; password: string }) => void;
+  onRequestDelete?: (member: AdminUser) => void;
 }
 
-function MemberModal({ open, onClose, member, isSelf, onSaved }: MemberModalProps) {
+function MemberModal({ open, onClose, member, isSelf, onSaved, onRequestDelete }: MemberModalProps) {
   const formId = useId();
   const { toast } = useToast();
   const [name, setName] = useState('');
@@ -506,7 +509,17 @@ function MemberModal({ open, onClose, member, isSelf, onSaved }: MemberModalProp
           </div>
         )}
 
-        <div className="modal__footer">
+        <div className="modal__footer team-modal__footer">
+          {member && !isSelf && onRequestDelete && (
+            <button
+              type="button"
+              className="btn btn--soft team-delete-btn"
+              onClick={() => onRequestDelete(member)}
+              disabled={saving}
+            >
+              <Trash2 size={15} aria-hidden="true" /> Konto löschen
+            </button>
+          )}
           <button type="button" className="btn btn--ghost" onClick={onClose} disabled={saving}>
             Abbrechen
           </button>
@@ -529,6 +542,10 @@ export function TeamScreen() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editMember, setEditMember] = useState<AdminUser | null>(null);
   const [credentials, setCredentials] = useState<{ name: string; email: string; password: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
+  const [deleteTimes, setDeleteTimes] = useState(true);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const loadTeam = useCallback(async () => {
     setLoading(true);
@@ -562,6 +579,34 @@ export function TeamScreen() {
       setSearchParams({}, { replace: true });
     }
   }, [searchParams, setSearchParams, user?.role]);
+
+  const openDelete = (member: AdminUser) => {
+    setModalOpen(false);
+    setEditMember(null);
+    setDeleteTimes(true);
+    setDeleteError(null);
+    setDeleteTarget(member);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
+    const result = await teamRequest('/api/team', {
+      method: 'DELETE',
+      body: JSON.stringify({ id: deleteTarget.id, deleteTimes }),
+    });
+    setDeleting(false);
+    if (result.ok && result.data?.ok) {
+      const removedName = deleteTarget.name;
+      setDeleteTarget(null);
+      setMembers((current) => current.filter((m) => m.id !== result.data?.deletedId));
+      toast(`Konto von ${removedName} gelöscht. Die Person ist sofort abgemeldet.`);
+      void loadTeam();
+    } else {
+      setDeleteError(result.data?.error || 'Das Konto konnte nicht gelöscht werden.');
+    }
+  };
 
   if (!user) return null;
 
@@ -748,6 +793,17 @@ export function TeamScreen() {
                     >
                       <Pencil size={14} aria-hidden="true" /> Bearbeiten
                     </button>
+                    {!isSelf && (
+                      <button
+                        type="button"
+                        className="btn btn--soft team-delete-btn"
+                        onClick={() => openDelete(member)}
+                        aria-label={`${member.name} löschen`}
+                        title="Konto dauerhaft löschen"
+                      >
+                        <Trash2 size={14} aria-hidden="true" /> Löschen
+                      </button>
+                    )}
                   </div>
                 </article>
               );
@@ -759,7 +815,7 @@ export function TeamScreen() {
       <p className="team-footnote">
         <ShieldCheck size={15} aria-hidden="true" />
         <span>
-          Passwörter werden nie im Klartext gespeichert. Die Studioleitung kann Konten anlegen, deaktivieren und
+          Passwörter werden nie im Klartext gespeichert. Die Studioleitung kann Konten anlegen, bearbeiten, deaktivieren und löschen sowie
           Passwörter zurücksetzen – <strong>private Nachrichten zwischen anderen Personen kann sie nicht lesen</strong>.
         </span>
       </p>
@@ -784,7 +840,67 @@ export function TeamScreen() {
           }
           void loadTeam();
         }}
+        onRequestDelete={openDelete}
       />
+
+      <Modal
+        open={deleteTarget !== null}
+        onClose={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+        title="Konto dauerhaft löschen?"
+        subtitle={deleteTarget ? `${deleteTarget.name} · ${deleteTarget.email}` : undefined}
+        icon={<Trash2 size={20} />}
+        size="sm"
+      >
+        {deleteTarget && (
+          <div className="team-delete-modal">
+            <p className="team-delete-modal__lead">
+              Das Konto von <strong>{deleteTarget.name}</strong> wird endgültig entfernt. Die Person kann sich danach{' '}
+              <strong>nicht mehr anmelden</strong>, laufende Sitzungen enden sofort und sie verschwindet aus Team,
+              Chat-Verzeichnis und Arbeitgeberbereich.
+            </p>
+            <p className="team-delete-modal__hint">
+              Möchtest du sie stattdessen nur sperren (z. B. bei einer Pause), schließe den Dialog und wähle beim
+              Bearbeiten „Deaktiviert“. Das Löschen wird im Arbeitgeber-Protokoll festgehalten.
+            </p>
+            <label className="team-delete-check">
+              <input
+                type="checkbox"
+                checked={deleteTimes}
+                onChange={(event) => setDeleteTimes(event.target.checked)}
+                disabled={deleting}
+              />
+              <span>
+                Serverseitig synchronisierte Arbeitszeiten dieses Kontos ebenfalls löschen
+              </span>
+            </label>
+            {deleteTimes ? (
+              <p className="form-hint">
+                Tipp: Sichere die Arbeitszeitnachweise vorher über die Zeiten-Ansicht (CSV/Druck), falls du sie noch brauchst.
+              </p>
+            ) : (
+              <p className="form-hint">
+                Die Arbeitszeiten bleiben auf dem Server liegen, sind aber keinem sichtbaren Konto mehr zugeordnet.
+              </p>
+            )}
+            {deleteError && (
+              <div className="form-error" role="alert">
+                <AlertCircle size={16} aria-hidden="true" />
+                <span>{deleteError}</span>
+              </div>
+            )}
+            <div className="modal__footer">
+              <button type="button" className="btn btn--ghost" onClick={() => setDeleteTarget(null)} disabled={deleting}>
+                Abbrechen
+              </button>
+              <button type="button" className="btn btn--danger" onClick={() => void confirmDelete()} disabled={deleting}>
+                {deleting ? 'Wird gelöscht …' : 'Konto endgültig löschen'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={credentials !== null}

@@ -1,4 +1,4 @@
-import { get, list, put } from '@vercel/blob';
+import { del, get, list, put } from '@vercel/blob';
 import { StorageUnavailableError } from './errors.js';
 
 const VACATION_PREFIX = 'vacation-requests';
@@ -69,6 +69,14 @@ export async function listJson(prefix) {
     }),
   );
   return loaded.filter(Boolean);
+}
+
+export async function deleteJson(pathname) {
+  try {
+    await del(pathname);
+  } catch (cause) {
+    throw toStorageError(cause, 'delete');
+  }
 }
 
 export async function saveRequest(request) {

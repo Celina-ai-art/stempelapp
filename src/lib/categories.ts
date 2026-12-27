@@ -3,6 +3,9 @@ import type { Project, ProjectColorId } from '../types';
 export const AZUBISPOT_CATEGORY = 'Azubispot';
 /** Azubispot zählt pro Arbeitszeit-Eintrag automatisch 12 Stunden – unabhängig von der gestempelten Dauer. */
 export const AZUBISPOT_SECONDS = 12 * 60 * 60;
+export const DHBW_CATEGORY = 'DHBW';
+/** DHBW (Uni-Phase von Studierenden, z. B. 3-Monats-Wechsel): 8 Stunden pro Tag automatisch angerechnet. */
+export const DHBW_SECONDS = 8 * 60 * 60;
 
 /** Normalisiert Kategorie-Namen für Sonderregeln: Groß-/Kleinschreibung, Leerzeichen und Bindestriche zählen nicht. */
 export function normalizeCategoryName(name: string): string {
@@ -15,7 +18,15 @@ export function normalizeCategoryName(name: string): string {
  */
 export function getCategoryCreditSeconds(name: string | null | undefined): number | null {
   if (!name) return null;
-  return normalizeCategoryName(name) === 'azubispot' ? AZUBISPOT_SECONDS : null;
+  const key = normalizeCategoryName(name);
+  if (key === 'azubispot') return AZUBISPOT_SECONDS;
+  if (key === 'dhbw') return DHBW_SECONDS;
+  return null;
+}
+
+/** Anzeigename der Sonderregel für Hinweistexte. */
+export function getCategoryCreditLabel(name: string | null | undefined): string {
+  return name && normalizeCategoryName(name) === 'dhbw' ? DHBW_CATEGORY : AZUBISPOT_CATEGORY;
 }
 
 export function getProjectCreditSeconds(

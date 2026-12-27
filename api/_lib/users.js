@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { isNativeAppOrigin } from './cors.js';
 import { getAuthSecret } from './config.js';
 import { ApiError } from './errors.js';
-import { listJson, loadJson, saveJson, isValidRequestId } from './store.js';
+import { deleteJson, listJson, loadJson, saveJson, isValidRequestId } from './store.js';
 import { signToken, verifyToken } from './tokens.js';
 
 const USER_PREFIX = 'users/';
@@ -167,6 +167,16 @@ export async function saveUser(user) {
   const next = items.filter((item) => item.id !== user.id);
   next.push(user);
   await saveJson(USER_INDEX_PATH, { version: 1, items: next });
+}
+
+export async function deleteUser(userId) {
+  if (!isValidRequestId(userId)) throw new ApiError(400, 'Ungültige Konto-ID.');
+  await deleteJson(userPath(userId));
+  const items = await readUsersIndex();
+  const next = items.filter((user) => user.id !== userId);
+  await saveJson(USER_INDEX_PATH, { version: 1, items: next });
+  // Persönliche Benachrichtigungs-Box des gelöschten Kontos aufräumen.
+  await deleteJson(`notification-box/${userId}.json`);
 }
 
 export async function listUsers() {

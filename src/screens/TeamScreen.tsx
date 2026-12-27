@@ -7,6 +7,7 @@ import {
   KeyRound,
   Lock,
   MessageCircle,
+  Palmtree,
   Pencil,
   RefreshCw,
   ShieldCheck,
@@ -21,11 +22,21 @@ import { useToast } from '../context/ToastContext';
 import {
   EMPLOYMENT_RULES,
   EMPLOYMENT_TYPES,
+  MAX_WEEKLY_HOURS,
   employmentRuleBullets,
+  formatVacationEntitlement,
+  formatWeeklyHours,
+  normalizeDailyHours,
   normalizeEmploymentType,
+  normalizeVacationEntitlement,
+  vacationDaysHint,
+  weeklyPlanHint,
 } from '../lib/employment';
-import { formatDateMedium, initialsOf } from '../lib/format';
+import { formatDateMedium, formatNumber, initialsOf, parseDecimalInput } from '../lib/format';
 import type { AdminUser, DirectoryUser, EmploymentType, UserRole } from '../types';
+
+const DAY_LABELS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+const DAY_NAMES = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 
 function roleLabel(role: UserRole): string {
   return role === 'chef' ? 'Studioleitung' : 'Mitarbeiter:in';
@@ -92,6 +103,8 @@ function MemberModal({ open, onClose, member, isSelf, onSaved }: MemberModalProp
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<UserRole>('mitarbeiter');
   const [employmentType, setEmploymentType] = useState<EmploymentType>('vollzeit');
+  const [vacationInput, setVacationInput] = useState('28');
+  const [hoursInput, setHoursInput] = useState<string[]>(() => DAY_LABELS.map(() => '0'));
   const [active, setActive] = useState(true);
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -106,6 +119,10 @@ function MemberModal({ open, onClose, member, isSelf, onSaved }: MemberModalProp
       setEmail(member.email);
       setRole(member.role);
       setEmploymentType(normalizeEmploymentType(member.employmentType));
+      setVacationInput(formatVacationEntitlement(member.vacationDays));
+      setHoursInput(
+        normalizeDailyHours(member.dailyHours).map((hours) => String(hours).replace('.', ',')),
+      );
       setActive(member.active !== false);
       setPassword('');
     } else {
@@ -113,10 +130,35 @@ function MemberModal({ open, onClose, member, isSelf, onSaved }: MemberModalProp
       setEmail('');
       setRole('mitarbeiter');
       setEmploymentType('vollzeit');
+      setVacationInput('28');
+      setHoursInput([...EMPLOYMENT_RULES.vollzeit.presetDailyHours].map((hours) => String(hours)));
       setActive(true);
       setPassword('');
     }
   }, [open, member]);
+
+  const parsedVacation = parseDecimalInput(vacationInput);
+  const vacationHint =
+    parsedVacation !== null ? vacationDaysHint(employmentType, parsedVacation) : null;
+  const parsedHours = hoursInput.map((value) => parseDecimalInput(value));
+  const weeklyHours = parsedHours.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+  const planHint = weeklyPlanHint(employmentType, weeklyHours);
+
+  const handleEmploymentTypeChange = (nextType: EmploymentType) => {
+    setEmploymentType(nextType);
+    setHoursInput(EMPLOYMENT_RULES[nextType].presetDailyHours.map((hours) => String(hours)));
+    const minVacation = EMPLOYMENT_RULES[nextType].minVacationDays;
+    if (minVacation !== null) {
+      const current = parseDecimalInput(vacationInput);
+      if (current === null || current < minVacation) setVacationInput(String(minVacation));
+    }
+    setError(null);
+  };
+
+  const updateHours = (index: number, value: string) => {
+    setHoursInput((current) => current.map((item, itemIndex) => (itemIndex === index ? value : item)));
+    setError(null);
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -134,6 +176,27 @@ function MemberModal({ open, onClose, member, isSelf, onSaved }: MemberModalProp
       setError('Das neue Passwort muss mindestens 8 Zeichen lang sein.');
       return;
     }
+    if (parsedVacation === null || parsedVacation < 0 || parsedVacation > 365) {
+      setError('Der Urlaubsanspruch muss zwischen 0 und 365 Tagen liegen.');
+      return;
+    }
+    const invalidDay = parsedHours.findIndex(
+      (value) => value === null || !Number.isFinite(value) || value < 0 || value > 24,
+    );
+    if (invalidDay >= 0) {
+      setError(`${DAY_NAMES[invalidDay]}: Bitte gib zwischen 0 und 24 Stunden an.`);
+      return;
+    }
+    if (weeklyHours <= 0) {
+      setError('Bitte plane mindestens an einem Tag Arbeitsstunden ein.');
+      return;
+    }
+    if (weeklyHours > MAX_WEEKLY_HOURS) {
+      setError(`Die Wochenarbeitszeit darf höchstens ${MAX_WEEKLY_HOURS} Stunden betragen.`);
+      return;
+    }
+    const vacationDays = normalizeVacationEntitlement(parsedVacation);
+    const dailyHours = normalizeDailyHours(parsedHours);
     setSaving(true);
     let result;
     if (member) {
@@ -145,6 +208,8 @@ function MemberModal({ open, onClose, member, isSelf, onSaved }: MemberModalProp
           email: email.trim(),
           role,
           employmentType,
+          vacationDays,
+          dailyHours,
           active,
           ...(password && !isSelf ? { password } : {}),
         }),
@@ -152,7 +217,15 @@ function MemberModal({ open, onClose, member, isSelf, onSaved }: MemberModalProp
     } else {
       result = await teamRequest('/api/team', {
         method: 'POST',
-        body: JSON.stringify({ name: name.trim(), email: email.trim(), role, employmentType, password }),
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          role,
+          employmentType,
+          vacationDays,
+          dailyHours,
+          password,
+        }),
       });
     }
     setSaving(false);
@@ -180,8 +253,8 @@ function MemberModal({ open, onClose, member, isSelf, onSaved }: MemberModalProp
       title={member ? 'Konto bearbeiten' : 'Neue:r Mitarbeiter:in'}
       subtitle={
         member
-          ? 'Name, Rolle, Status oder Passwort anpassen.'
-          : 'Lege einen Zugang an. Die Person kann sich damit anmelden und private Nachrichten senden.'
+          ? 'Name, Rolle, Arbeitszeit, Urlaubsanspruch, Status oder Passwort anpassen.'
+          : 'Lege einen Zugang an. Die Person kann sich damit anmelden, Urlaub beantragen und private Nachrichten senden.'
       }
       icon={<UserPlus size={20} />}
       size="md"
@@ -308,10 +381,7 @@ function MemberModal({ open, onClose, member, isSelf, onSaved }: MemberModalProp
             id={`${formId}-employment`}
             className="input select"
             value={employmentType}
-            onChange={(event) => {
-              setEmploymentType(event.target.value as EmploymentType);
-              setError(null);
-            }}
+            onChange={(event) => handleEmploymentTypeChange(event.target.value as EmploymentType)}
           >
             {EMPLOYMENT_TYPES.map((type) => (
               <option key={type} value={type}>
@@ -326,9 +396,73 @@ function MemberModal({ open, onClose, member, isSelf, onSaved }: MemberModalProp
             ))}
           </ul>
           <p className="form-hint">
-            Die Person übernimmt die Vorgaben beim nächsten Öffnen der App in ihren Einstellungen; Abweichungen werden
-            dort und bei der Zeiterfassung als Hinweis angezeigt.
+            Die Vorgaben gelten für Soll-Stunden, Pausen- und Urlaubshinweise der Person. Ein Wechsel des Mitarbeiter-Typs
+            setzt den Wochenplan auf 40 Std. (Mo–Fr 8 Std.) zurück – individuelle Arbeitszeiten stellst du unten ein.
           </p>
+        </div>
+
+        <div className="form-field">
+          <span className="form-label">
+            Arbeitszeit pro Woche <span className="form-optional">Soll-Stunden pro Tag</span>
+          </span>
+          <div className="team-hours-grid">
+            {DAY_LABELS.map((label, index) => (
+              <label key={label} className="team-hours-field" title={DAY_NAMES[index]}>
+                <span>{label}</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  className="input"
+                  value={hoursInput[index] ?? ''}
+                  maxLength={5}
+                  aria-label={`Soll-Stunden ${DAY_NAMES[index]}`}
+                  onChange={(event) => updateHours(index, event.target.value)}
+                />
+              </label>
+            ))}
+          </div>
+          <p className="form-hint">
+            Summe: <strong>{formatNumber(weeklyHours, Number.isInteger(weeklyHours) ? 0 : 2)} Std./Woche</strong> · 0 Std.
+            markiert einen freien Tag. Gilt geräteunabhängig für Wochenplan und Soll-Stunden der Person.
+          </p>
+          {planHint && (
+            <p className="rule-hint" role="note">
+              <AlertCircle size={15} aria-hidden="true" />
+              <span>{planHint}</span>
+            </p>
+          )}
+        </div>
+
+        <div className="form-field">
+          <label className="form-label" htmlFor={`${formId}-vacation`}>
+            Urlaubsanspruch pro Jahr <span className="form-optional">Arbeitstage</span>
+          </label>
+          <div className="input-affix team-vacation-input">
+            <input
+              id={`${formId}-vacation`}
+              type="text"
+              inputMode="decimal"
+              className="input"
+              value={vacationInput}
+              maxLength={6}
+              onChange={(event) => {
+                setVacationInput(event.target.value);
+                setError(null);
+              }}
+              required
+            />
+            <span className="input-affix__suffix">Tage</span>
+          </div>
+          <p className="form-hint">
+            Gilt geräteunabhängig für alle Urlaubsanträge, die Urlaubsstatistik und den Kalender dieser Person. Halbe
+            Tage sind möglich (z. B. 27,5).
+          </p>
+          {vacationHint && (
+            <p className="rule-hint" role="note">
+              <AlertCircle size={15} aria-hidden="true" />
+              <span>{vacationHint}</span>
+            </p>
+          )}
         </div>
 
         {member && (
@@ -582,11 +716,16 @@ export function TeamScreen() {
                       >
                         {memberRule.shortLabel}
                       </span>
+                      <span className="badge badge--neutral team-row__vacation" title="Urlaubsanspruch pro Jahr">
+                        <Palmtree size={12} aria-hidden="true" /> {formatVacationEntitlement(member.vacationDays)}{' '}
+                        {normalizeVacationEntitlement(member.vacationDays) === 1 ? 'Tag' : 'Tage'} Urlaub
+                      </span>
                       {!active && <span className="badge badge--rose">Deaktiviert</span>}
                     </div>
                     <span className="team-row__email">{member.email}</span>
                     <span className="team-row__meta">
-                      Dabei seit {formatDateMedium(new Date(member.createdAt))} · {memberRule.summary}
+                      Dabei seit {formatDateMedium(new Date(member.createdAt))} ·{' '}
+                      {formatWeeklyHours(member.dailyHours)} Std./Woche · {memberRule.summary}
                     </span>
                   </div>
                   <div className="team-row__actions">
@@ -604,7 +743,7 @@ export function TeamScreen() {
                       type="button"
                       className="btn btn--soft btn--sm"
                       onClick={() => openEdit(member)}
-                      aria-label={`${member.name} bearbeiten`}
+                      aria-label={`${member.name} bearbeiten – inkl. Arbeitszeit (${formatWeeklyHours(member.dailyHours)} Std./Woche) und Urlaubsanspruch (${formatVacationEntitlement(member.vacationDays)} Tage)`}
                     >
                       <Pencil size={14} aria-hidden="true" /> Bearbeiten
                     </button>

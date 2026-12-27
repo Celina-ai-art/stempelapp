@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error – Servermodul (JavaScript) ohne Typdeklarationen
-import { ApiError, normalizeVacationInput, sanitizeRequest } from '../../api/_lib/vacations.js';
+import { ApiError, canDecideRequest, normalizeVacationInput, sanitizeRequest } from '../../api/_lib/vacations.js';
 
 const base = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -90,5 +90,14 @@ describe('Urlaubsanträge – Serverlogik', () => {
     expect(() => normalizeVacationInput({ ...valid, endDate: '2028-01-05' })).toThrow(/höchstens ein Jahr/);
     expect(() => normalizeVacationInput({ ...valid, workingDays: 0 })).toThrow(/Arbeitstage/);
     expect(() => normalizeVacationInput({ ...valid, employeeEmail: 'kaputt' })).toThrow(/E-Mail-Adresse/);
+  });
+
+  it('erlaubt keine Selbst-Genehmigung – auch nicht für die Studioleitung', () => {
+    const ownerBound = { ...base, ownerId: 'chef-1', ownerRole: 'chef' };
+    expect(canDecideRequest({ id: 'chef-1', role: 'chef' }, ownerBound)).toBe(false);
+    expect(canDecideRequest({ id: 'chef-2', role: 'chef' }, ownerBound)).toBe(true);
+    expect(canDecideRequest({ id: 'emp-1', role: 'mitarbeiter' }, ownerBound)).toBe(false);
+    expect(canDecideRequest(null, ownerBound)).toBe(false);
+    expect(canDecideRequest({ id: 'emp-1', role: 'mitarbeiter' }, base)).toBe(true);
   });
 });

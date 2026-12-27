@@ -11,6 +11,10 @@ export const USER_COLORS = ['#2b3bff', '#ff5c35', '#0b9b78', '#8b5cf6', '#d98a00
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const ROLES = ['chef', 'mitarbeiter'];
 const EMPLOYMENT_TYPES = ['vollzeit', 'student'];
+export const DEFAULT_VACATION_DAYS = 28;
+export const MAX_VACATION_DAYS = 365;
+export const DEFAULT_DAILY_HOURS = [8, 8, 8, 8, 8, 0, 0];
+export const MAX_WEEKLY_HOURS = 60;
 
 function userPath(id) {
   return `${USER_PREFIX}${id}.json`;
@@ -57,6 +61,63 @@ export function normalizeEmploymentType(value) {
   return EMPLOYMENT_TYPES.includes(value) ? value : 'vollzeit';
 }
 
+/** Urlaubsanspruch in Arbeitstagen (0–365, halbe Tage). Bestandskonten: 28 Tage. */
+export function normalizeVacationDays(value) {
+  const numeric =
+    typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+  if (!Number.isFinite(numeric)) return DEFAULT_VACATION_DAYS;
+  const clamped = Math.min(MAX_VACATION_DAYS, Math.max(0, numeric));
+  return Math.round(clamped * 2) / 2;
+}
+
+export function validateVacationDays(value) {
+  if (typeof value !== 'number' && typeof value !== 'string') {
+    throw new ApiError(400, 'Bitte gib einen gültigen Urlaubsanspruch an.');
+  }
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric) || numeric < 0 || numeric > MAX_VACATION_DAYS) {
+    throw new ApiError(400, 'Der Urlaubsanspruch muss zwischen 0 und 365 Tagen liegen.');
+  }
+  return normalizeVacationDays(numeric);
+}
+
+/** Tägliche Soll-Stunden (Montag bis Sonntag); Bestandskonten: 40 Std. Mo–Fr. */
+export function normalizeDailyHours(value) {
+  if (!Array.isArray(value) || value.length !== 7) return [...DEFAULT_DAILY_HOURS];
+  return value.map((entry) => {
+    const numeric = typeof entry === 'number' ? entry : typeof entry === 'string' && entry.trim() !== '' ? Number(entry) : NaN;
+    if (!Number.isFinite(numeric)) return 0;
+    return Math.round(Math.min(24, Math.max(0, numeric)) * 100) / 100;
+  });
+}
+
+export function validateDailyHours(value) {
+  if (!Array.isArray(value) || value.length !== 7) {
+    throw new ApiError(400, 'Bitte gib die Arbeitszeit für alle sieben Wochentage an.');
+  }
+  let total = 0;
+  const normalized = value.map((entry, index) => {
+    const numeric =
+      typeof entry === 'number' ? entry : typeof entry === 'string' && entry.trim() !== '' ? Number(entry) : NaN;
+    if (!Number.isFinite(numeric) || numeric < 0 || numeric > 24) {
+      throw new ApiError(400, `Bitte gib für jeden Tag zwischen 0 und 24 Stunden an (Fehler bei Tag ${index + 1}).`);
+    }
+    total += numeric;
+    return Math.round(numeric * 100) / 100;
+  });
+  if (total <= 0) {
+    throw new ApiError(400, 'Bitte plane mindestens an einem Tag Arbeitsstunden ein.');
+  }
+  if (total > MAX_WEEKLY_HOURS) {
+    throw new ApiError(400, `Die Wochenarbeitszeit darf höchstens ${MAX_WEEKLY_HOURS} Stunden betragen.`);
+  }
+  return normalized;
+}
+
+export function weeklyHoursOf(dailyHours) {
+  return normalizeDailyHours(dailyHours).reduce((sum, hours) => sum + hours, 0);
+}
+
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16);
   const hash = crypto.scryptSync(password, salt, 64).toString('hex');
@@ -93,7 +154,17 @@ export async function listUsers() {
     .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
 }
 
-export function createUserRecord({ name, email, password, role, employmentType, color, existingCount = 0 }) {
+export function createUserRecord({
+  name,
+  email,
+  password,
+  role,
+  employmentType,
+  vacationDays,
+  dailyHours,
+  color,
+  existingCount = 0,
+}) {
   const nowIso = new Date().toISOString();
   const hashed = hashPassword(password);
   const chosenColor = USER_COLORS.includes(color) ? color : USER_COLORS[existingCount % USER_COLORS.length];
@@ -103,6 +174,9 @@ export function createUserRecord({ name, email, password, role, employmentType, 
     email: validateEmail(email),
     role: validateRole(role),
     employmentType: validateEmploymentType(employmentType ?? 'vollzeit'),
+    vacationDays: vacationDays === undefined || vacationDays === null ? DEFAULT_VACATION_DAYS : validateVacationDays(vacationDays),
+    dailyHours:
+      dailyHours === undefined || dailyHours === null ? [...DEFAULT_DAILY_HOURS] : validateDailyHours(dailyHours),
     color: chosenColor,
     active: true,
     passwordSalt: hashed.passwordSalt,
@@ -120,6 +194,8 @@ export function sanitizeSelf(user) {
     email: user.email,
     role: user.role,
     employmentType: normalizeEmploymentType(user.employmentType),
+    vacationDays: normalizeVacationDays(user.vacationDays),
+    dailyHours: normalizeDailyHours(user.dailyHours),
     color: user.color,
     active: user.active !== false,
     createdAt: user.createdAt,
@@ -143,6 +219,8 @@ export function sanitizeAdminUser(user) {
     email: user.email,
     role: user.role,
     employmentType: normalizeEmploymentType(user.employmentType),
+    vacationDays: normalizeVacationDays(user.vacationDays),
+    dailyHours: normalizeDailyHours(user.dailyHours),
     color: user.color,
     active: user.active !== false,
     createdAt: user.createdAt,

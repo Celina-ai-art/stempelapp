@@ -16,6 +16,50 @@ export const PAUSE_EXTENDED_AFTER_SECONDS = 9 * 3600;
 export const PAUSE_MIN_SECONDS = 30 * 60;
 export const PAUSE_EXTENDED_MIN_SECONDS = 45 * 60;
 export const STATUTORY_MIN_VACATION_DAYS = 20;
+export const DEFAULT_VACATION_DAYS = 28;
+export const MAX_VACATION_DAYS = 365;
+export const MAX_WEEKLY_HOURS = 60;
+export const DEFAULT_DAILY_HOURS: Settings['dailyHours'] = [...PRESET_DAILY_HOURS] as Settings['dailyHours'];
+
+/** Normalisiert Soll-Stunden pro Wochentag aus Kontodaten (7 Werte, 0–24, max. 2 Nachkommastellen). */
+export function normalizeDailyHours(
+  value: unknown,
+  fallback: Settings['dailyHours'] = DEFAULT_DAILY_HOURS,
+): Settings['dailyHours'] {
+  if (!Array.isArray(value) || value.length !== 7) return [...fallback] as Settings['dailyHours'];
+  return value.map((entry) => {
+    const numeric =
+      typeof entry === 'number' ? entry : typeof entry === 'string' && entry.trim() !== '' ? Number(entry) : NaN;
+    if (!Number.isFinite(numeric)) return 0;
+    return Math.round(Math.min(24, Math.max(0, numeric)) * 100) / 100;
+  }) as Settings['dailyHours'];
+}
+
+export function sameDailyHours(a: Settings['dailyHours'], b: Settings['dailyHours']): boolean {
+  return a.length === b.length && a.every((value, index) => Math.abs(value - b[index]) < 1e-9);
+}
+
+/** Kompakte Wochenstunden-Anzeige, z. B. „40“ oder „27,5“. */
+export function formatWeeklyHours(dailyHours: unknown): string {
+  const total = normalizeDailyHours(dailyHours).reduce((sum, hours) => sum + hours, 0);
+  const rounded = Math.round(total * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded).replace('.', ',');
+}
+
+/** Normalisiert den Urlaubsanspruch aus Kontodaten oder Eingaben (0–365, halbe Tage). */
+export function normalizeVacationEntitlement(value: unknown, fallback = DEFAULT_VACATION_DAYS): number {
+  const numeric =
+    typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+  if (!Number.isFinite(numeric)) return fallback;
+  const clamped = Math.min(MAX_VACATION_DAYS, Math.max(0, numeric));
+  return Math.round(clamped * 2) / 2;
+}
+
+/** Kompakte Anzeige des Urlaubsanspruchs, z. B. „28“ oder „27,5“. */
+export function formatVacationEntitlement(days: unknown): string {
+  const value = normalizeVacationEntitlement(days);
+  return Number.isInteger(value) ? String(value) : String(value).replace('.', ',');
+}
 
 export interface EmploymentRule {
   type: EmploymentType;

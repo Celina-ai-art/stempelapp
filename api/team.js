@@ -11,11 +11,14 @@ import {
   sanitizeAdminUser,
   sanitizeDirectoryUser,
   saveUser,
+  validateDailyHours,
   validateEmail,
   validateEmploymentType,
   validateName,
   validatePassword,
   validateRole,
+  validateVacationDays,
+  DEFAULT_DAILY_HOURS,
 } from './_lib/users.js';
 
 export default async function handler(request, response) {
@@ -47,6 +50,10 @@ export default async function handler(request, response) {
       const password = validatePassword(body.password);
       const role = validateRole(body.role || 'mitarbeiter');
       const employmentType = validateEmploymentType(body.employmentType || 'vollzeit');
+      const vacationDays =
+        body.vacationDays === undefined || body.vacationDays === null ? undefined : validateVacationDays(body.vacationDays);
+      const dailyHours =
+        body.dailyHours === undefined || body.dailyHours === null ? undefined : validateDailyHours(body.dailyHours);
       if (users.some((user) => user.email === email)) {
         throw new ApiError(409, 'Für diese E-Mail-Adresse gibt es bereits ein Konto.');
       }
@@ -56,6 +63,8 @@ export default async function handler(request, response) {
         password,
         role,
         employmentType,
+        vacationDays,
+        dailyHours,
         color: body.color,
         existingCount: users.length,
       });
@@ -73,7 +82,17 @@ export default async function handler(request, response) {
     const updated = { ...existing };
     if ('name' in body) updated.name = validateName(body.name);
     if ('role' in body) updated.role = validateRole(body.role);
-    if ('employmentType' in body) updated.employmentType = validateEmploymentType(body.employmentType);
+    if ('employmentType' in body) {
+      const nextEmploymentType = validateEmploymentType(body.employmentType);
+      // Wechselt der Mitarbeiter-Typ, gilt wieder die Vorgabe (40 Std., Mo–Fr 8 Std.),
+      // sofern die Studioleitung nicht zugleich individuelle Arbeitszeiten mitschickt.
+      if (nextEmploymentType !== (existing.employmentType || 'vollzeit') && !('dailyHours' in body)) {
+        updated.dailyHours = [...DEFAULT_DAILY_HOURS];
+      }
+      updated.employmentType = nextEmploymentType;
+    }
+    if ('vacationDays' in body) updated.vacationDays = validateVacationDays(body.vacationDays);
+    if ('dailyHours' in body) updated.dailyHours = validateDailyHours(body.dailyHours);
     if ('active' in body) updated.active = body.active === true;
     if ('email' in body && body.email !== existing.email) {
       const email = validateEmail(body.email);

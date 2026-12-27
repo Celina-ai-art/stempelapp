@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { MessagesOverview, Result, SessionUser } from '../types';
+import type { AppNotification, MessagesOverview, Result, SessionUser } from '../types';
 
 interface AuthResponse {
   ok: boolean;
@@ -30,6 +30,14 @@ interface AuthContextValue {
   unreadMessages: number;
   refreshUnread: () => Promise<void>;
   notifyMessagesChanged: () => void;
+  notifications: AppNotification[];
+  unreadNotifications: number;
+  notificationsLoading: boolean;
+  notificationPanelOpen: boolean;
+  setNotificationPanelOpen: (open: boolean) => void;
+  refreshNotifications: () => Promise<void>;
+  markNotificationRead: (id: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -63,8 +71,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [setupRequired, setSetupRequired] = useState(false);
   const [apiAvailable, setApiAvailable] = useState(true);
   const [unreadMessages, setUnreadMessages] = useState(0);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationPanelOpen, setNotificationPanelOpen] = useState(false);
   const userRef = useRef<SessionUser | null>(null);
   userRef.current = user;
+  const unreadNotifications = notifications.filter((item) => !item.readAt).length;
 
   const refreshAuth = useCallback(async () => {
     const result = await requestJson<AuthResponse>('/api/auth', { method: 'GET' });
@@ -94,8 +106,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const refreshNotifications = useCallback(async () => {
+    const currentUser = userRef.current;
+    if (!currentUser) {
+      setNotifications([]);
+      return;
+    }
+    const result = await requestJson<{ ok?: boolean; notifications?: AppNotification[] }>('/api/notifications', {
+      method: 'GET',
+    });
+    // Antwort für ein inzwischen abgemeldetes Konto verwerfen.
+    if (userRef.current?.id !== currentUser.id) return;
+    if (result.data?.ok && Array.isArray(result.data.notifications)) {
+      setNotifications(result.data.notifications);
+    }
+  }, []);
+
   useEffect(() => {
     void refreshAuth();
+    // Beim Zurückkehren in den Tab Konto-Daten (Rolle, Mitarbeiter-Typ,
+    // Urlaubsanspruch) frisch laden, damit Änderungen der Studioleitung ankommen.
+    const onFocus = () => {
+      void refreshAuth();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
   }, [refreshAuth]);
 
   useEffect(() => {
@@ -125,6 +160,70 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const notifyMessagesChanged = useCallback(() => {
     window.dispatchEvent(new Event('stempel:messages-updated'));
   }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setNotifications([]);
+      setNotificationsLoading(false);
+      setNotificationPanelOpen(false);
+      return;
+    }
+    setNotificationsLoading(true);
+    void refreshNotifications().finally(() => {
+      if (userRef.current?.id === user.id) setNotificationsLoading(false);
+    });
+    const timer = window.setInterval(() => {
+      void refreshNotifications();
+    }, 15000);
+    const onFocus = () => {
+      void refreshNotifications();
+    };
+    const onNotificationsChanged = () => {
+      void refreshNotifications();
+    };
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('stempel:notifications-updated', onNotificationsChanged);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('stempel:notifications-updated', onNotificationsChanged);
+    };
+  }, [user, refreshNotifications]);
+
+  const markNotificationRead = useCallback(
+    async (id: string) => {
+      if (!id) return;
+      const nowIso = new Date().toISOString();
+      setNotifications((current) =>
+        current.map((item) => (item.id === id && !item.readAt ? { ...item, readAt: nowIso } : item)),
+      );
+      const result = await requestJson<{ ok?: boolean; notification?: AppNotification }>('/api/notifications', {
+        method: 'POST',
+        body: JSON.stringify({ id }),
+      });
+      if (result.data?.ok && result.data.notification) {
+        const updated = result.data.notification;
+        setNotifications((current) => current.map((item) => (item.id === id ? updated : item)));
+      } else if (result.networkError || !result.data?.ok) {
+        void refreshNotifications();
+      }
+    },
+    [refreshNotifications],
+  );
+
+  const markAllNotificationsRead = useCallback(async () => {
+    const nowIso = new Date().toISOString();
+    setNotifications((current) =>
+      current.map((item) => (item.readAt ? item : { ...item, readAt: nowIso })),
+    );
+    const result = await requestJson<{ ok?: boolean; updated?: number }>('/api/notifications', {
+      method: 'POST',
+      body: JSON.stringify({ all: true }),
+    });
+    if (result.networkError || !result.data?.ok) {
+      void refreshNotifications();
+    }
+  }, [refreshNotifications]);
 
   const login = useCallback(async (email: string, password: string): Promise<Result<SessionUser>> => {
     const result = await requestJson<AuthResponse>('/api/auth', {
@@ -164,6 +263,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await requestJson('/api/auth', { method: 'POST', body: JSON.stringify({ action: 'logout' }) });
     setUser(null);
     setUnreadMessages(0);
+    setNotifications([]);
+    setNotificationPanelOpen(false);
     setSetupRequired(false);
   }, []);
 
@@ -203,8 +304,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       unreadMessages,
       refreshUnread,
       notifyMessagesChanged,
+      notifications,
+      unreadNotifications,
+      notificationsLoading,
+      notificationPanelOpen,
+      setNotificationPanelOpen,
+      refreshNotifications,
+      markNotificationRead,
+      markAllNotificationsRead,
     }),
-    [user, loading, setupRequired, apiAvailable, login, setupStudio, logout, changePassword, refreshAuth, unreadMessages, refreshUnread, notifyMessagesChanged],
+    [
+      user,
+      loading,
+      setupRequired,
+      apiAvailable,
+      login,
+      setupStudio,
+      logout,
+      changePassword,
+      refreshAuth,
+      unreadMessages,
+      refreshUnread,
+      notifyMessagesChanged,
+      notifications,
+      unreadNotifications,
+      notificationsLoading,
+      notificationPanelOpen,
+      refreshNotifications,
+      markNotificationRead,
+      markAllNotificationsRead,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

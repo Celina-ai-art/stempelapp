@@ -24,6 +24,7 @@ import { canManageStudio } from '../lib/permissions';
 import { cycleTheme } from '../lib/theme';
 import { getActiveEntry, getDayStats, rawEntrySeconds, todayKey } from '../lib/time';
 import { Brand } from './Logo';
+import { NotificationBell } from './NotificationCenter';
 
 const primaryItems = [
   { to: '/', label: 'Heute', icon: LayoutDashboard, end: true },
@@ -203,6 +204,7 @@ export function Sidebar() {
             </>
           )}
         </Link>
+        <NotificationBell variant="sidebar" />
         <button
           type="button"
           className="sidebar__theme"

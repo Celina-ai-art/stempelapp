@@ -195,7 +195,9 @@ export function buildApprovalRequestEmail(request, approvalUrl, baseUrl) {
   const rows = detailsRows(request);
   rows.splice(2, 0, ['Mitarbeiter/in', request.employeeName]);
   const intro = `${escapeHtml(request.employeeName)} hat Urlaub für den Zeitraum <strong>${escapeHtml(range)}</strong> eingereicht. Bitte prüfe den Antrag und entscheide über die Genehmigung.`;
-  const note = `Über die Schaltfläche öffnest du die Antragsseite. Dort kannst du den Urlaub genehmigen oder ablehnen. Der Link ist 30 Tage gültig. Nach deiner Entscheidung erhält ${escapeHtml(firstName(request.employeeName))} automatisch eine Bestätigung per E-Mail.`;
+  const note = request.ownerId
+    ? `Über die Schaltfläche öffnest du die Antragsseite (Anmeldung als Studioleitung erforderlich). Dort kannst du den Urlaub genehmigen oder ablehnen; alternativ direkt in der Stempel-App unter „Abwesenheiten“. Der Link ist 30 Tage gültig. Nach deiner Entscheidung erhält ${escapeHtml(firstName(request.employeeName))} automatisch eine Bestätigung per E-Mail und eine Benachrichtigung in der App.`
+    : `Über die Schaltfläche öffnest du die Antragsseite. Dort kannst du den Urlaub genehmigen oder ablehnen. Der Link ist 30 Tage gültig. Nach deiner Entscheidung erhält ${escapeHtml(firstName(request.employeeName))} automatisch eine Bestätigung per E-Mail.`;
   const subject = `Urlaubsantrag von ${request.employeeName} prüfen (${range})`;
   return {
     to: request.approverEmail,

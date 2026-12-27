@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   CalendarDays,
@@ -101,7 +102,11 @@ export function SettingsScreen() {
     setVacationInput(String(state.settings.vacationDays).replace('.', ','));
   }, [state.settings, dirty]);
 
-  const parsedHours = hoursInput.map((value) => parseDecimalInput(value) ?? 0);
+  // Bei angemeldeten Konten ist der Wochenplan serverseitig im Team gepflegt.
+  const effectiveHoursInput = user
+    ? state.settings.dailyHours.map((hour) => String(hour).replace('.', ','))
+    : hoursInput;
+  const parsedHours = effectiveHoursInput.map((value) => parseDecimalInput(value) ?? 0);
   const weeklyHours = parsedHours.reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0);
   const plannedDays = parsedHours.filter((value) => value > 0).length;
 
@@ -118,6 +123,7 @@ export function SettingsScreen() {
   };
 
   const handleApplyEmploymentPreset = () => {
+    if (user) return;
     setHoursInput(employmentRule.presetDailyHours.map((hour) => String(hour)));
     if (employmentRule.minVacationDays !== null) {
       const currentVacation = parseDecimalInput(vacationInput) ?? 0;
@@ -166,7 +172,7 @@ export function SettingsScreen() {
       setFormError('Bitte plane mindestens an einem Tag Arbeitsstunden ein.');
       return;
     }
-    const vacation = parseDecimalInput(vacationInput);
+    const vacation = user ? state.settings.vacationDays : parseDecimalInput(vacationInput);
     if (vacation === null || vacation < 0 || vacation > 365) {
       setFormError('Der Urlaubsanspruch muss zwischen 0 und 365 Tagen liegen.');
       return;
@@ -313,7 +319,13 @@ export function SettingsScreen() {
                     ? 'Festgelegt durch die Studioleitung in „Team“. Abweichungen werden nur als Hinweis angezeigt.'
                     : 'Melde dich an, damit dein Mitarbeiter-Typ aus dem Team übernommen wird.'}
                 </span>
-                <button type="button" className="btn btn--soft btn--sm" onClick={handleApplyEmploymentPreset}>
+                <button
+                  type="button"
+                  className="btn btn--soft btn--sm"
+                  onClick={handleApplyEmploymentPreset}
+                  disabled={Boolean(user)}
+                  title={user ? 'Wird von der Studioleitung im Team gepflegt' : undefined}
+                >
                   <RotateCcw size={14} aria-hidden="true" /> Vorgabe übernehmen
                 </button>
               </div>
@@ -395,14 +407,15 @@ export function SettingsScreen() {
               <div>
                 <h2 className="settings-section__title">Wochenplan</h2>
                 <p className="settings-section__desc">
-                  Wie viele Stunden möchtest du an welchen Tagen arbeiten? Daraus berechnet Stempel dein Soll und
-                  deinen Saldo.
+                  {user
+                    ? 'Dein Wochenplan wird von der Studioleitung im Team gepflegt. Daraus berechnet Stempel dein Soll und deinen Saldo.'
+                    : 'Wie viele Stunden möchtest du an welchen Tagen arbeiten? Daraus berechnet Stempel dein Soll und deinen Saldo.'}
                 </p>
               </div>
             </div>
 
             <div className="weekday-grid">
-              {hoursInput.map((value, index) => (
+              {effectiveHoursInput.map((value, index) => (
                 <div key={DAY_LABELS[index]} className="weekday-field">
                   <label htmlFor={`settings-day-${index}`} title={DAY_NAMES[index]}>
                     {DAY_LABELS[index]}
@@ -416,6 +429,7 @@ export function SettingsScreen() {
                       value={value}
                       placeholder="0"
                       aria-label={`${DAY_NAMES[index]}: Stunden`}
+                      disabled={Boolean(user)}
                       onChange={(event) => updateHours(index, event.target.value)}
                     />
                     <span>Std.</span>
@@ -447,7 +461,9 @@ export function SettingsScreen() {
               </p>
             )}
             <p className="form-hint">
-              Tipp: Mit 0 Std. markierst du einen freien Tag. Samstag und Sonntag sind standardmäßig frei.
+              {user
+                ? 'Arbeitszeit und Urlaubsanspruch werden von der Studioleitung unter Team → Bearbeiten gepflegt und gelten auf allen Geräten.'
+                : 'Tipp: Mit 0 Std. markierst du einen freien Tag. Samstag und Sonntag sind standardmäßig frei.'}
             </p>
           </div>
 
@@ -495,7 +511,9 @@ export function SettingsScreen() {
               <div>
                 <h2 className="settings-section__title">Urlaub</h2>
                 <p className="settings-section__desc">
-                  Dein jährlicher Urlaubsanspruch in Arbeitstagen. Er gilt für jedes Kalenderjahr.
+                  {user
+                    ? 'Dein jährlicher Urlaubsanspruch in Arbeitstagen – festgelegt von der Studioleitung im Team.'
+                    : 'Dein jährlicher Urlaubsanspruch in Arbeitstagen. Er gilt für jedes Kalenderjahr.'}
                 </p>
               </div>
             </div>
@@ -509,7 +527,8 @@ export function SettingsScreen() {
                   type="text"
                   inputMode="decimal"
                   className="input"
-                  value={vacationInput}
+                  value={user ? String(state.settings.vacationDays).replace('.', ',') : vacationInput}
+                  disabled={Boolean(user)}
                   onChange={(event) => {
                     setVacationInput(event.target.value);
                     markDirty();
@@ -517,6 +536,17 @@ export function SettingsScreen() {
                 />
                 <span className="input-affix__suffix">Tage</span>
               </div>
+              {user && (
+                <p className="form-hint">
+                  {user.role === 'chef' ? (
+                    <>
+                      Deinen eigenen Anspruch änderst du unter <Link to="/team">Team → Bearbeiten</Link>.
+                    </>
+                  ) : (
+                    'Dein Urlaubsanspruch wird von der Studioleitung im Team gepflegt und gilt auf allen Geräten.'
+                  )}
+                </p>
+              )}
             </div>
             {vacationHint && (
               <p className="rule-hint" role="note">

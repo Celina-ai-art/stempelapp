@@ -18,6 +18,7 @@ import { initialsOf } from '../lib/format';
 import { isRestrictedEmployee } from '../lib/permissions';
 import { cycleTheme } from '../lib/theme';
 import { Brand } from './Logo';
+import { NotificationBell } from './NotificationCenter';
 
 const themeLabels = { light: 'Hell', dark: 'Dunkel', system: 'System' } as const;
 
@@ -43,6 +44,7 @@ export function MobileTopbar() {
         <Brand compact />
       </Link>
       <div className="mobile-top__right">
+        <NotificationBell />
         <button
           type="button"
           className="icon-btn icon-btn--soft"

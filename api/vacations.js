@@ -1,6 +1,12 @@
 import { methodNotAllowed, readJsonBody, sendJson } from './_lib/http.js';
-import { ApiError, createVacationRequest, listPendingRequests, listRequests } from './_lib/vacations.js';
-import { requireChef } from './_lib/users.js';
+import {
+  ApiError,
+  createVacationRequest,
+  listOwnRequests,
+  listPendingRequests,
+  listRequests,
+} from './_lib/vacations.js';
+import { requireChef, requireSessionUser } from './_lib/users.js';
 
 export default async function handler(request, response) {
   try {
@@ -18,8 +24,14 @@ export default async function handler(request, response) {
       const scope = Array.isArray(rawScope) ? rawScope[0] : rawScope;
       if (scope === 'pending') {
         // Nur die Studioleitung sieht alle offenen Anträge des Teams.
-        await requireChef(request, 'Nur die Studioleitung kann offene Urlaubsanträge einsehen.');
-        const requests = await listPendingRequests();
+        const chef = await requireChef(request, 'Nur die Studioleitung kann offene Urlaubsanträge einsehen.');
+        const requests = await listPendingRequests(chef);
+        return sendJson(response, 200, { ok: true, requests });
+      }
+      if (scope === 'mine') {
+        // Eigene Anträge des Kontos – geräteunabhängig, inklusive Entscheidungen.
+        const me = await requireSessionUser(request);
+        const requests = await listOwnRequests(me.id);
         return sendJson(response, 200, { ok: true, requests });
       }
       const rawIds = request.query?.ids;

@@ -5,6 +5,7 @@ import { de } from 'date-fns/locale';
 import {
   AlertCircle,
   ArrowRight,
+  Bell,
   Briefcase,
   CalendarDays,
   ChevronDown,
@@ -23,6 +24,7 @@ import {
 import { AbsenceBadge } from '../components/AbsenceBadge';
 import { EntryModal } from '../components/EntryModal';
 import { EmptyState } from '../components/EmptyState';
+import { NotificationIcon, notificationTone } from '../components/NotificationCenter';
 import { PageHeader } from '../components/PageHeader';
 import { ProjectModal } from '../components/ProjectModal';
 import { ProgressRing } from '../components/ProgressRing';
@@ -44,6 +46,7 @@ import {
   firstNameOf,
   formatClock,
   formatDateLong,
+  formatDateTime,
   formatDuration,
   formatDurationWords,
   formatSignedDuration,
@@ -71,7 +74,13 @@ import type { TimeEntry } from '../types';
 
 export function HomeScreen() {
   const { state, clockIn, startBreak, resumeWork, clockOut, updateActiveProject } = useApp();
-  const { user } = useAuth();
+  const {
+    user,
+    notifications,
+    unreadNotifications,
+    markNotificationRead,
+    setNotificationPanelOpen,
+  } = useAuth();
   const { toast } = useToast();
   const active = getActiveEntry(state.entries);
   const now = useNow(active ? 250 : 1000);
@@ -718,6 +727,50 @@ export function HomeScreen() {
           )}
         </section>
       </div>
+
+      {user && notifications.length > 0 && (
+        <section className="card home-notif" aria-label="Benachrichtigungen">
+          <header className="card-head">
+            <div>
+              <p className="card-kicker">Für dich</p>
+              <h2 className="card-title">
+                Benachrichtigungen{' '}
+                {unreadNotifications > 0 && <span className="home-notif__count">{unreadNotifications}</span>}
+              </h2>
+            </div>
+            <button
+              type="button"
+              className="btn btn--soft btn--sm"
+              onClick={() => setNotificationPanelOpen(true)}
+            >
+              <Bell size={15} aria-hidden="true" /> Alle anzeigen
+            </button>
+          </header>
+          <div className="home-notif__list">
+            {notifications.slice(0, 3).map((item) => (
+              <Link
+                key={item.id}
+                to={item.link || '/abwesenheiten'}
+                className={`home-notif__item ${item.readAt ? '' : 'is-unread'}`}
+                onClick={() => {
+                  void markNotificationRead(item.id);
+                  if (item.requestId) window.dispatchEvent(new Event('stempel:vacations-updated'));
+                }}
+              >
+                <span className={`notif-icon notif-icon--${notificationTone(item.type)}`} aria-hidden="true">
+                  <NotificationIcon type={item.type} size={16} />
+                </span>
+                <span className="home-notif__body">
+                  <strong>{item.title}</strong>
+                  <span>{item.message}</span>
+                </span>
+                <span className="home-notif__time">{formatDateTime(item.createdAt)}</span>
+                <ArrowRight size={15} className="home-notif__chev" aria-hidden="true" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="home-row home-row--bottom">
         <section className="card recent-card">

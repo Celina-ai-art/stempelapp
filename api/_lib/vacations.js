@@ -10,9 +10,10 @@ import {
   buildSubmissionEmail,
   sendEmail,
 } from './email.js';
+import { createNotification, formatVacationRange } from './notifications.js';
 import { listJson, loadRequest, saveRequest, isValidRequestId } from './store.js';
 import { signToken, verifyToken } from './tokens.js';
-import { getSessionUser, requireChef } from './users.js';
+import { getSessionUser, listUsers, requireChef } from './users.js';
 
 export class ApiError extends Error {
   constructor(status, message, extra = null) {
@@ -121,13 +122,47 @@ function requireSecret() {
   return secret;
 }
 
+/** Aktive Studioleitungskonten – Empfänger der Genehmigungsanfragen. */
+async function loadActiveChefs() {
+  try {
+    const users = await listUsers();
+    return users.filter((user) => user.role === 'chef' && user.active !== false && typeof user.email === 'string' && user.email);
+  } catch (error) {
+    console.error('Studioleitung konnte nicht geladen werden:', error instanceof Error ? error.message : error);
+    return [];
+  }
+}
+
+async function notifyUsers(userIds, data) {
+  const unique = Array.from(new Set(userIds.filter((id) => typeof id === 'string' && id)));
+  if (unique.length === 0) return;
+  const results = await Promise.allSettled(unique.map((userId) => createNotification(userId, data)));
+  for (const result of results) {
+    if (result.status === 'rejected') {
+      console.error('Benachrichtigung konnte nicht gespeichert werden:', result.reason instanceof Error ? result.reason.message : result.reason);
+    }
+  }
+}
+
 export async function createVacationRequest(request, rawBody) {
   const secret = requireSecret();
-  const input = normalizeVacationInput(rawBody);
   // Angemeldete Mitarbeiter:innen: Der Antrag gehört zu ihrem Konto und kann
-  // ausschließlich von der Studioleitung entschieden werden. Gäste-Anträge
-  // (lokaler Modus) bleiben über den signierten Link entscheidbar.
+  // ausschließlich von der Studioleitung entschieden werden. Name und E-Mail
+  // stammen aus dem Konto; die Studioleitung wird automatisch benachrichtigt.
+  // Gäste-Anträge (lokaler Modus) bleiben über den signierten Link entscheidbar.
   const sessionUser = await getSessionUser(request).catch(() => null);
+  const activeChefs = sessionUser ? await loadActiveChefs() : [];
+  const chefEmails = activeChefs.map((chef) => chef.email);
+  const normalizedRaw = sessionUser
+    ? {
+        ...rawBody,
+        employeeName: sessionUser.name,
+        employeeEmail: sessionUser.email,
+        approverEmail: chefEmails[0] || rawBody?.approverEmail || sessionUser.email,
+      }
+    : rawBody;
+  const input = normalizeVacationInput(normalizedRaw);
+
   const id = crypto.randomUUID();
   const manageToken = crypto.randomBytes(24).toString('base64url');
   const nowIso = new Date().toISOString();
@@ -155,15 +190,28 @@ export async function createVacationRequest(request, rawBody) {
   const baseUrl = getBaseUrl(request);
   const token = signToken({ rid: id, typ: 'vacation-approval' }, secret, APPROVAL_TOKEN_TTL_MS);
   const approvalUrl = `${baseUrl}/urlaub/genehmigen?token=${encodeURIComponent(token)}`;
+  const approvalRecipients = sessionUser
+    ? Array.from(new Set(chefEmails.length > 0 ? chefEmails : [record.approverEmail]))
+    : [record.approverEmail];
 
-  const [submitted, approvalRequested] = await Promise.all([
+  const [submitted, ...approvalResults] = await Promise.all([
     sendEmail(buildSubmissionEmail(record, baseUrl)),
-    sendEmail(buildApprovalRequestEmail(record, approvalUrl, baseUrl)),
+    ...approvalRecipients.map((email) =>
+      sendEmail(buildApprovalRequestEmail({ ...record, approverEmail: email }, approvalUrl, baseUrl)),
+    ),
   ]);
+
+  const approvalStatuses = approvalResults.map((result) => result.status);
+  const approvalRequestedStatus =
+    approvalStatuses.length === 0 || approvalStatuses.every((status) => status === 'not_configured')
+      ? 'not_configured'
+      : approvalStatuses.includes('sent')
+        ? 'sent'
+        : 'failed';
 
   record.emailStatus = {
     submitted: submitted.status,
-    approvalRequested: approvalRequested.status,
+    approvalRequested: approvalRequestedStatus,
   };
   record.updatedAt = new Date().toISOString();
   try {
@@ -171,6 +219,28 @@ export async function createVacationRequest(request, rawBody) {
   } catch (error) {
     // Der Antrag ist bereits gespeichert; der Status wird beim nächsten Sync nachgezogen.
     console.error('E-Mail-Status konnte nicht gespeichert werden:', error instanceof Error ? error.message : error);
+  }
+
+  // Benachrichtigungen für das Dashboard: Bestätigung für die antragstellende
+  // Person und offene Anfrage für die Studioleitung.
+  if (sessionUser) {
+    const range = formatVacationRange(record.startDate, record.endDate);
+    const days = `${record.workingDays} ${record.workingDays === 1 ? 'Arbeitstag' : 'Arbeitstage'}`;
+    await notifyUsers([sessionUser.id], {
+      type: 'vacation-requested',
+      title: 'Urlaubsantrag eingereicht',
+      message: `Dein Antrag für ${range} (${days}) ist eingegangen und wartet auf die Entscheidung der Studioleitung.`,
+      link: '/abwesenheiten',
+      requestId: record.id,
+    });
+    const chefIds = activeChefs.map((chef) => chef.id).filter((chefId) => chefId !== sessionUser.id);
+    await notifyUsers(chefIds, {
+      type: 'vacation-requested',
+      title: 'Neuer Urlaubsantrag',
+      message: `${record.employeeName} beantragt Urlaub: ${range} (${days}).`,
+      link: '/abwesenheiten',
+      requestId: record.id,
+    });
   }
 
   return {
@@ -194,6 +264,22 @@ export async function listRequests(ids) {
   return loaded.filter(Boolean).map(sanitizeRequest);
 }
 
+/** Eigene Urlaubsanträge des angemeldeten Kontos (auch von anderen Geräten). */
+export async function listOwnRequests(userId) {
+  if (!isValidRequestId(userId)) return [];
+  let loaded;
+  try {
+    loaded = await listJson('vacation-requests/');
+  } catch (error) {
+    throw safeLoadError(error);
+  }
+  return loaded
+    .map((entry) => entry.data)
+    .filter((item) => item && item.ownerId === userId && isValidRequestId(item.id))
+    .map(sanitizeRequest)
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+
 function requireTokenRequest(token) {
   const secret = requireSecret();
   const payload = verifyToken(token, secret);
@@ -215,7 +301,7 @@ async function loadOrThrow(id) {
 }
 
 /** Alle offenen Urlaubsanträge für die Studioleitung (ohne Tokens). */
-export async function listPendingRequests() {
+export async function listPendingRequests(viewer = null) {
   let loaded;
   try {
     loaded = await listJson('vacation-requests/');
@@ -225,13 +311,20 @@ export async function listPendingRequests() {
   return loaded
     .map((entry) => entry.data)
     .filter((item) => item && item.status === 'pending' && isValidRequestId(item.id))
-    .map(sanitizeRequest)
+    .map((item) => ({
+      ...sanitizeRequest(item),
+      // Eigene Anträge der Studioleitung dürfen nicht selbst entschieden werden.
+      ownRequest: Boolean(viewer && item.ownerId && item.ownerId === viewer.id),
+    }))
     .sort((a, b) => String(a.startDate).localeCompare(String(b.startDate)) || String(a.createdAt).localeCompare(String(b.createdAt)));
 }
 
-function canDecideRequest(sessionUser, record) {
-  if (!record.ownerId) return true;
-  return sessionUser?.role === 'chef';
+/** Eigene Anträge kann niemand selbst genehmigen oder ablehnen. */
+export function canDecideRequest(sessionUser, record) {
+  if (!record?.ownerId) return true;
+  if (sessionUser?.role !== 'chef') return false;
+  if (sessionUser.id === record.ownerId) return false;
+  return true;
 }
 
 export async function getDecisionPreview(request, token) {
@@ -242,6 +335,7 @@ export async function getDecisionPreview(request, token) {
     request: sanitizeRequest(record),
     canDecide: canDecideRequest(sessionUser, record),
     viewerRole: sessionUser?.role ?? null,
+    viewerIsOwner: Boolean(sessionUser && record.ownerId && sessionUser.id === record.ownerId),
   };
 }
 
@@ -282,6 +376,9 @@ export async function decideRequest(request, rawBody) {
   }
 
   const record = await loadOrThrow(id);
+  if (chef && record.ownerId && chef.id === record.ownerId) {
+    throw new ApiError(403, 'Du kannst deinen eigenen Urlaubsantrag nicht selbst genehmigen oder ablehnen.');
+  }
   if (!canDecideRequest(chef, record)) {
     throw new ApiError(403, 'Nur die Studioleitung kann Urlaubsanträge genehmigen oder ablehnen.');
   }
@@ -307,19 +404,42 @@ export async function decideRequest(request, rawBody) {
   record.emailStatus = { ...(record.emailStatus || {}), decision: delivery.status };
   await persistOrThrow(record);
 
+  if (record.ownerId) {
+    const range = formatVacationRange(record.startDate, record.endDate);
+    const decidedBy = record.decidedByName || 'der Studioleitung';
+    const approved = decision === 'approved';
+    const reasonNote = !approved && record.rejectionReason ? ` Begründung: ${record.rejectionReason}` : '';
+    await notifyUsers([record.ownerId], {
+      type: approved ? 'vacation-approved' : 'vacation-rejected',
+      title: approved ? 'Urlaubsantrag genehmigt' : 'Urlaubsantrag abgelehnt',
+      message: approved
+        ? `Dein Antrag für ${range} wurde von ${decidedBy} genehmigt und als bezahlte Abwesenheit angerechnet.`
+        : `Dein Antrag für ${range} wurde von ${decidedBy} abgelehnt.${reasonNote}`,
+      link: '/abwesenheiten',
+      requestId: record.id,
+    });
+  }
+
   return { request: sanitizeRequest(record) };
 }
 
-export async function withdrawRequest(rawBody) {
+export async function withdrawRequest(request, rawBody) {
   if (!rawBody || typeof rawBody !== 'object') throw new ApiError(400, 'Ungültige Anfrage.');
   const id = typeof rawBody.id === 'string' ? rawBody.id : '';
   const manageToken = typeof rawBody.manageToken === 'string' ? rawBody.manageToken : '';
-  if (!isValidRequestId(id) || !manageToken) throw new ApiError(400, 'Ungültige Anfrage.');
+  if (!isValidRequestId(id)) throw new ApiError(400, 'Ungültige Anfrage.');
 
   const record = await loadOrThrow(id);
   const expected = Buffer.from(String(record.manageToken || ''));
   const provided = Buffer.from(manageToken);
-  if (expected.length === 0 || expected.length !== provided.length || !crypto.timingSafeEqual(expected, provided)) {
+  let allowed = Boolean(
+    manageToken && expected.length > 0 && expected.length === provided.length && crypto.timingSafeEqual(expected, provided),
+  );
+  if (!allowed && record.ownerId) {
+    const sessionUser = await getSessionUser(request).catch(() => null);
+    allowed = Boolean(sessionUser && sessionUser.id === record.ownerId);
+  }
+  if (!allowed) {
     throw new ApiError(403, 'Dieser Antrag kann nicht zurückgezogen werden.');
   }
   if (record.status !== 'pending') {
@@ -329,5 +449,18 @@ export async function withdrawRequest(rawBody) {
   record.status = 'withdrawn';
   record.updatedAt = nowIso;
   await persistOrThrow(record);
+
+  if (record.ownerId) {
+    const activeChefs = await loadActiveChefs();
+    const chefIds = activeChefs.map((chef) => chef.id).filter((chefId) => chefId !== record.ownerId);
+    await notifyUsers(chefIds, {
+      type: 'vacation-withdrawn',
+      title: 'Urlaubsantrag zurückgezogen',
+      message: `${record.employeeName} hat den Antrag für ${formatVacationRange(record.startDate, record.endDate)} zurückgezogen.`,
+      link: '/abwesenheiten',
+      requestId: record.id,
+    });
+  }
+
   return { request: sanitizeRequest(record) };
 }

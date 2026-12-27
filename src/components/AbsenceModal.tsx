@@ -3,6 +3,7 @@ import {
   AlertCircle,
   CalendarDays,
   CircleSlash,
+  Lock,
   Mail,
   Palmtree,
   PartyPopper,
@@ -105,13 +106,14 @@ export function AbsenceModal({
     if (requestMode) {
       setSaving(true);
       setError(null);
+      // Angemeldete Konten: Name, E-Mail und Studioleitung kommen vom Server.
       const result = await submitVacationRequest({
         startDate,
         endDate,
         note,
-        employeeName,
-        employeeEmail,
-        approverEmail,
+        employeeName: user ? user.name : employeeName,
+        employeeEmail: user ? user.email : employeeEmail,
+        approverEmail: user ? state.settings.approverEmail || user.email : approverEmail,
         workingDays: workDays,
       });
       setSaving(false);
@@ -120,16 +122,38 @@ export function AbsenceModal({
         return;
       }
       // Kontaktdaten für das nächste Mal merken.
-      updateSettings({
-        ...state.settings,
-        name: employeeName.trim() || state.settings.name,
-        email: employeeEmail.trim(),
-        approverEmail: approverEmail.trim(),
-      });
+      if (user) {
+        updateSettings({
+          ...state.settings,
+          name: user.name,
+          email: user.email,
+        });
+      } else {
+        updateSettings({
+          ...state.settings,
+          name: employeeName.trim() || state.settings.name,
+          email: employeeEmail.trim(),
+          approverEmail: approverEmail.trim(),
+        });
+      }
       onClose();
       const submittedSent = result.data.emailStatus?.submitted === 'sent';
-      const requestedSent = result.data.emailStatus?.approvalRequested === 'sent';
       const pendingInfo = 'Dein Antrag ist in Bearbeitung, bis er genehmigt oder abgelehnt wird.';
+      if (user) {
+        if (submittedSent) {
+          toast(
+            `Urlaub eingereicht – ${pendingInfo} Deine Bestätigung ist per E-Mail unterwegs. Die Studioleitung wird benachrichtigt und entscheidet.`,
+          );
+        } else {
+          toast(
+            `Urlaub eingereicht – ${pendingInfo} Die Studioleitung sieht deinen Antrag in ihrem Bereich und entscheidet dort.`,
+            'info',
+          );
+        }
+        onRequestSubmitted?.(result.data);
+        return;
+      }
+      const requestedSent = result.data.emailStatus?.approvalRequested === 'sent';
       if (submittedSent && requestedSent) {
         toast(`Urlaub eingereicht – ${pendingInfo} Bestätigung und Genehmigungsanfrage sind per E-Mail unterwegs.`);
       } else if (submittedSent) {
@@ -245,74 +269,95 @@ export function AbsenceModal({
 
         {requestMode && (
           <>
-            <div className="form-field">
-              <label className="form-label" htmlFor={`${formId}-name`}>
-                Dein Name
-              </label>
-              <input
-                id={`${formId}-name`}
-                type="text"
-                className="input"
-                placeholder="z. B. Alex Berger"
-                value={employeeName}
-                maxLength={80}
-                onChange={(event) => {
-                  setEmployeeName(event.target.value);
-                  setError(null);
-                }}
-                required
-              />
-            </div>
-            <div className="form-grid form-grid--two">
-              <div className="form-field">
-                <label className="form-label" htmlFor={`${formId}-email`}>
-                  Deine E-Mail <span className="form-optional">für die Bestätigung</span>
-                </label>
-                <input
-                  id={`${formId}-email`}
-                  type="email"
-                  inputMode="email"
-                  autoComplete="email"
-                  className="input"
-                  placeholder="du@beispiel.de"
-                  value={employeeEmail}
-                  maxLength={254}
-                  onChange={(event) => {
-                    setEmployeeEmail(event.target.value);
-                    setError(null);
-                  }}
-                  required
-                />
+            {user ? (
+              <div className="request-identity" aria-label="Antragsdaten aus deinem Konto">
+                <div className="request-identity__row">
+                  <span className="request-identity__icon" aria-hidden="true">
+                    <Lock size={16} />
+                  </span>
+                  <div>
+                    <strong>{user.name}</strong>
+                    <small>{user.email}</small>
+                  </div>
+                </div>
+                <p>
+                  Dein Antrag wird deinem Konto zugeordnet. Die <strong>Bestätigung</strong> geht per E-Mail an deine
+                  Konto-Adresse; die <strong>Studioleitung</strong> wird automatisch per E-Mail und im Dashboard
+                  benachrichtigt. Du kannst deinen eigenen Urlaub nicht selbst genehmigen.
+                </p>
               </div>
-              <div className="form-field">
-                <label className="form-label" htmlFor={`${formId}-approver`}>
-                  E-Mail Genehmigung <span className="form-optional">Führungskraft</span>
-                </label>
-                <input
-                  id={`${formId}-approver`}
-                  type="email"
-                  inputMode="email"
-                  className="input"
-                  placeholder="führung@beispiel.de"
-                  value={approverEmail}
-                  maxLength={254}
-                  onChange={(event) => {
-                    setApproverEmail(event.target.value);
-                    setError(null);
-                  }}
-                  required
-                />
-              </div>
-            </div>
-            <div className="mail-notice">
-              <span className="mail-notice__icon" aria-hidden="true">
-                <Mail size={17} />
-              </span>
-              <p>
-                Nach dem Einreichen bekommst du eine <strong>Bestätigung per E-Mail</strong>. Die Führungskraft erhält
-                eine Genehmigungsanfrage mit Link – sobald sie entscheidet, bekommst du eine weitere E-Mail.
-              </p>
-            </div>
+            ) : (
+              <>
+                <div className="form-field">
+                  <label className="form-label" htmlFor={`${formId}-name`}>
+                    Dein Name
+                  </label>
+                  <input
+                    id={`${formId}-name`}
+                    type="text"
+                    className="input"
+                    placeholder="z. B. Alex Berger"
+                    value={employeeName}
+                    maxLength={80}
+                    onChange={(event) => {
+                      setEmployeeName(event.target.value);
+                      setError(null);
+                    }}
+                    required
+                  />
+                </div>
+                <div className="form-grid form-grid--two">
+                  <div className="form-field">
+                    <label className="form-label" htmlFor={`${formId}-email`}>
+                      Deine E-Mail <span className="form-optional">für die Bestätigung</span>
+                    </label>
+                    <input
+                      id={`${formId}-email`}
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      className="input"
+                      placeholder="du@beispiel.de"
+                      value={employeeEmail}
+                      maxLength={254}
+                      onChange={(event) => {
+                        setEmployeeEmail(event.target.value);
+                        setError(null);
+                      }}
+                      required
+                    />
+                  </div>
+                  <div className="form-field">
+                    <label className="form-label" htmlFor={`${formId}-approver`}>
+                      E-Mail Genehmigung <span className="form-optional">Führungskraft</span>
+                    </label>
+                    <input
+                      id={`${formId}-approver`}
+                      type="email"
+                      inputMode="email"
+                      className="input"
+                      placeholder="führung@beispiel.de"
+                      value={approverEmail}
+                      maxLength={254}
+                      onChange={(event) => {
+                        setApproverEmail(event.target.value);
+                        setError(null);
+                      }}
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="mail-notice">
+                  <span className="mail-notice__icon" aria-hidden="true">
+                    <Mail size={17} />
+                  </span>
+                  <p>
+                    Nach dem Einreichen bekommst du eine <strong>Bestätigung per E-Mail</strong>. Die Führungskraft erhält
+                    eine Genehmigungsanfrage mit Link – sobald sie entscheidet, bekommst du eine weitere E-Mail.
+                  </p>
+                </div>
+              </>
+            )}
           </>
         )}
 

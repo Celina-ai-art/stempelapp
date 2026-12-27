@@ -8,7 +8,7 @@ export default async function handler(request, response) {
     if (!body || typeof body !== 'object') {
       return sendJson(response, 400, { ok: false, error: 'Ungültige Anfrage.' });
     }
-    const result = await withdrawRequest(body);
+    const result = await withdrawRequest(request, body);
     return sendJson(response, 200, { ok: true, ...result });
   } catch (error) {
     if (error instanceof ApiError) {

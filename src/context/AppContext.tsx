@@ -27,7 +27,13 @@ import type {
 import { useAuth } from './AuthContext';
 import { parseBackup } from '../lib/backup';
 import { createDefaultProjects } from '../lib/categories';
-import { applyEmploymentPreset, normalizeEmploymentType } from '../lib/employment';
+import {
+  applyEmploymentPreset,
+  normalizeDailyHours,
+  normalizeEmploymentType,
+  normalizeVacationEntitlement,
+  sameDailyHours,
+} from '../lib/employment';
 import { newId } from '../lib/id';
 import { createInitialState, STORAGE_KEY } from '../lib/seed';
 import { earliestEntryDate, getActiveEntry, sortEntriesDesc } from '../lib/time';
@@ -224,6 +230,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
       settings: applyEmploymentPreset(prev.settings, authEmploymentType),
     }));
   }, [authEmploymentType, commit]);
+
+  // Der Urlaubsanspruch wird von der Studioleitung im Team pro Konto gepflegt
+  // und gilt geräteunabhängig. Der lokale Wert spiegelt ihn für Statistiken,
+  // Anträge und den Kalender.
+  const authVacationDays = user?.vacationDays ?? null;
+  useEffect(() => {
+    if (authVacationDays === null) return;
+    const entitlement = normalizeVacationEntitlement(authVacationDays);
+    if (stateRef.current.settings.vacationDays === entitlement) return;
+    commit((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, vacationDays: entitlement },
+    }));
+  }, [authVacationDays, commit]);
+
+  // Auch der Wochenplan (Soll-Stunden) wird von der Studioleitung im Team pro
+  // Konto gepflegt und geräteunabhängig übernommen.
+  const authDailyHours = user?.dailyHours ?? null;
+  useEffect(() => {
+    if (!authDailyHours) return;
+    const hours = normalizeDailyHours(authDailyHours, stateRef.current.settings.dailyHours);
+    if (sameDailyHours(stateRef.current.settings.dailyHours, hours)) return;
+    commit((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, dailyHours: hours },
+    }));
+  }, [authDailyHours, commit]);
 
   useEffect(() => {
     try {
@@ -751,6 +784,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             : [...current.vacationRequests, localRequest],
         };
       });
+      window.dispatchEvent(new Event('stempel:notifications-updated'));
       return { ok: true, data: localRequest };
     },
     [commit],
@@ -758,24 +792,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const syncVacationRequests = useCallback((): Promise<Result<{ changed: number }>> => {
     if (syncInFlight.current) return syncInFlight.current;
+    const currentUserId = user?.id ?? null;
 
     const run = async (): Promise<Result<{ changed: number }>> => {
       const prev = stateRef.current;
-      const ids = prev.vacationRequests.map((request) => request.id);
-      if (ids.length === 0) return { ok: true, data: { changed: 0 } };
+      const localIds = prev.vacationRequests.map((request) => request.id);
+      if (!currentUserId && localIds.length === 0) return { ok: true, data: { changed: 0 } };
 
-      const result = await apiRequest<ListVacationResponse>(
-        `/api/vacations?ids=${encodeURIComponent(ids.join(','))}`,
-        { method: 'GET' },
-      );
-      if (!result.ok) return result;
+      const remoteRequests: VacationRequest[] = [];
+      // Angemeldet: eigene Anträge geräteunabhängig laden (inkl. Entscheidungen).
+      if (currentUserId) {
+        const mine = await apiRequest<ListVacationResponse>('/api/vacations?scope=mine', { method: 'GET' });
+        if (!mine.ok) return mine;
+        if (Array.isArray(mine.data.requests)) remoteRequests.push(...mine.data.requests);
+      }
+      // Zusätzlich lokal bekannte Anträge (z. B. Gast-Anträge) abgleichen.
+      if (localIds.length > 0) {
+        const byIds = await apiRequest<ListVacationResponse>(
+          `/api/vacations?ids=${encodeURIComponent(localIds.join(','))}`,
+          { method: 'GET' },
+        );
+        if (!byIds.ok) return byIds;
+        if (Array.isArray(byIds.data.requests)) remoteRequests.push(...byIds.data.requests);
+      }
 
-      const remoteList = Array.isArray(result.data.requests) ? result.data.requests : [];
-      const remoteMap = new Map(remoteList.map((request) => [request.id, request]));
+      const remoteMap = new Map(remoteRequests.map((request) => [request.id, request]));
       let changed = 0;
 
       commit((current) => {
-        const nextRequests = current.vacationRequests.map((local) => {
+        const localMap = new Map(current.vacationRequests.map((request) => [request.id, request]));
+        const mergedList: VacationRequest[] = current.vacationRequests.map((local) => {
           const remote = remoteMap.get(local.id);
           if (!remote) return local;
           const merged: VacationRequest = {
@@ -793,6 +839,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
           }
           return merged;
         });
+        for (const remote of remoteRequests) {
+          if (localMap.has(remote.id)) continue;
+          mergedList.push(remote);
+          changed += 1;
+        }
+        const nextRequests = mergedList.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 
         const approvedIds = new Set(
           nextRequests.filter((request) => request.status === 'approved').map((request) => request.id),
@@ -841,7 +893,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       syncInFlight.current = null;
     });
     return syncInFlight.current;
-  }, [commit]);
+  }, [commit, user?.id]);
 
   const withdrawVacationRequest = useCallback(
     async (id: string): Promise<Result<VacationRequest>> => {
@@ -850,7 +902,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (local.status !== 'pending') {
         return { ok: false, error: 'Nur offene Urlaubsanträge können zurückgezogen werden.' };
       }
-      if (!local.manageToken) {
+      // Kontogebundene Anträge kann das Konto auch auf einem anderen Gerät
+      // zurückziehen (der Server prüft die Sitzung); Gast-Anträge brauchen das
+      // Management-Token aus dem ursprünglichen Browser.
+      if (!local.manageToken && !(user?.id && local.ownerBound)) {
         return {
           ok: false,
           error: 'Dieser Antrag kann nur in dem Browser zurückgezogen werden, in dem er eingereicht wurde.',
@@ -858,7 +913,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       const result = await apiRequest<WithdrawVacationResponse>('/api/vacation-withdraw', {
         method: 'POST',
-        body: JSON.stringify({ id, manageToken: local.manageToken }),
+        body: JSON.stringify({ id, ...(local.manageToken ? { manageToken: local.manageToken } : {}) }),
       });
       if (!result.ok) return result;
       const updated: VacationRequest = {
@@ -876,7 +931,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }));
       return { ok: true, data: updated };
     },
-    [commit],
+    [commit, user?.id],
   );
 
   // Entscheidung der Studioleitung – der Server prüft die Rolle. Ist der Antrag
@@ -894,6 +949,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       });
       if (!result.ok) return result;
       const updated = result.data.request;
+      window.dispatchEvent(new Event('stempel:notifications-updated'));
       if (stateRef.current.vacationRequests.some((request) => request.id === id)) {
         await syncVacationRequests();
       }

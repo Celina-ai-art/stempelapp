@@ -143,8 +143,8 @@ export function ChefVacationInbox({ onChanged }: ChefVacationInboxProps) {
       <p className="chef-inbox__hint">
         <Clock size={14} aria-hidden="true" />
         <span>
-          Anträge von Mitarbeiter:innen bleiben „In Bearbeitung“, bis du hier genehmigst oder ablehnst. Die antragstellende
-          Person kann ihren eigenen Urlaub nicht freigeben.
+          Anträge von Mitarbeiter:innen bleiben „In Bearbeitung“, bis du hier genehmigst oder ablehnst. Niemand kann den
+          eigenen Urlaub selbst freigeben – auch die Studioleitung nicht.
         </span>
       </p>
 
@@ -177,6 +177,7 @@ export function ChefVacationInbox({ onChanged }: ChefVacationInboxProps) {
                   <div className="chef-inbox__title">
                     <strong>{item.employeeName || 'Unbekannt'}</strong>
                     <span className="badge badge--pending">In Bearbeitung</span>
+                    {item.ownRequest && <span className="badge badge--sky">Dein Antrag</span>}
                   </div>
                   <p className="chef-inbox__dates">
                     <CalendarDays size={14} aria-hidden="true" />
@@ -187,32 +188,39 @@ export function ChefVacationInbox({ onChanged }: ChefVacationInboxProps) {
                   </p>
                   {item.note && <p className="chef-inbox__note">„{item.note}“</p>}
                 </div>
-                <div className="chef-inbox__actions">
-                  <button
-                    type="button"
-                    className="btn btn--soft btn--sm"
-                    onClick={() => {
-                      setReason('');
-                      setRejectTarget(item);
-                    }}
-                    disabled={busy}
-                  >
-                    <X size={15} aria-hidden="true" /> Ablehnen
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--primary btn--sm"
-                    onClick={() => setApproveTarget(item)}
-                    disabled={busy}
-                  >
-                    {busy ? (
-                      <RefreshCw size={15} className="spin" aria-hidden="true" />
-                    ) : (
-                      <Check size={15} aria-hidden="true" />
-                    )}
-                    {busy ? 'Wird gespeichert …' : 'Genehmigen'}
-                  </button>
-                </div>
+                {item.ownRequest ? (
+                  <p className="chef-inbox__own-note">
+                    Eigener Antrag – eine andere Studioleitung muss entscheiden. Du kannst deinen Urlaub nicht selbst
+                    genehmigen.
+                  </p>
+                ) : (
+                  <div className="chef-inbox__actions">
+                    <button
+                      type="button"
+                      className="btn btn--soft btn--sm"
+                      onClick={() => {
+                        setReason('');
+                        setRejectTarget(item);
+                      }}
+                      disabled={busy}
+                    >
+                      <X size={15} aria-hidden="true" /> Ablehnen
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--primary btn--sm"
+                      onClick={() => setApproveTarget(item)}
+                      disabled={busy}
+                    >
+                      {busy ? (
+                        <RefreshCw size={15} className="spin" aria-hidden="true" />
+                      ) : (
+                        <Check size={15} aria-hidden="true" />
+                      )}
+                      {busy ? 'Wird gespeichert …' : 'Genehmigen'}
+                    </button>
+                  </div>
+                )}
               </article>
             );
           })}

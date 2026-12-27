@@ -113,6 +113,8 @@ export interface VacationRequest {
   ownerBound?: boolean;
   /** Name der Person, die den Antrag entschieden hat (Studioleitung). */
   decidedByName?: string;
+  /** Vom Server für die Studioleitung gesetzt: eigener Antrag – nicht selbst entscheidbar. */
+  ownRequest?: boolean;
 }
 
 export interface VacationRequestInput {
@@ -171,6 +173,10 @@ export interface SessionUser {
   email: string;
   role: UserRole;
   employmentType: EmploymentType;
+  /** Von der Studioleitung im Team gepflegter Urlaubsanspruch (Arbeitstage/Jahr). */
+  vacationDays: number;
+  /** Von der Studioleitung im Team gepflegte Soll-Stunden pro Wochentag (Montag zuerst). */
+  dailyHours: Settings['dailyHours'];
   color: string;
   active: boolean;
   createdAt: string;
@@ -187,6 +193,8 @@ export interface DirectoryUser {
 export interface AdminUser extends DirectoryUser {
   email: string;
   employmentType: EmploymentType;
+  vacationDays: number;
+  dailyHours: Settings['dailyHours'];
   createdAt: string;
   updatedAt?: string;
 }
@@ -211,6 +219,25 @@ export interface ConversationSummary {
 export interface MessagesOverview {
   conversations: ConversationSummary[];
   directory: DirectoryUser[];
+}
+
+/* ---------- Benachrichtigungen ---------- */
+export type NotificationType =
+  | 'vacation-requested'
+  | 'vacation-approved'
+  | 'vacation-rejected'
+  | 'vacation-withdrawn';
+
+export interface AppNotification {
+  id: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  /** Ziel in der App, z. B. /abwesenheiten */
+  link: string;
+  requestId: string | null;
+  createdAt: string;
+  readAt: string | null;
 }
 
 /* ---------- Ideen & Feedback ---------- */

@@ -1,13 +1,17 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { MobileNav, MobileTopbar } from './MobileChrome';
+import { NotificationCenter } from './NotificationCenter';
 import { Sidebar } from './Sidebar';
 
 export function AppShell() {
   const location = useLocation();
   const { state, syncVacationRequests } = useApp();
+  const { user } = useAuth();
   const hasVacationRequests = state.vacationRequests.length > 0;
+  const shouldSyncVacations = Boolean(user) || hasVacationRequests;
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -40,14 +44,22 @@ export function AppShell() {
   // Genehmigung über den E-Mail-Link erfolgt ist), sobald die App geöffnet
   // oder wieder in den Vordergrund geholt wird.
   useEffect(() => {
-    if (!hasVacationRequests) return;
+    if (!shouldSyncVacations) return;
     void syncVacationRequests();
     const onFocus = () => {
       void syncVacationRequests();
     };
+    const timer = window.setInterval(() => {
+      void syncVacationRequests();
+    }, 30000);
     window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
-  }, [hasVacationRequests, syncVacationRequests]);
+    window.addEventListener('stempel:vacations-updated', onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('stempel:vacations-updated', onFocus);
+    };
+  }, [shouldSyncVacations, syncVacationRequests]);
 
   return (
     <div className="app-shell">
@@ -59,6 +71,7 @@ export function AppShell() {
         </main>
       </div>
       <MobileNav />
+      <NotificationCenter />
     </div>
   );
 }

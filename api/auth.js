@@ -1,6 +1,6 @@
 import { methodNotAllowed, readJsonBody, sendJson } from './_lib/http.js';
 import { applyCors } from './_lib/cors.js';
-import { ApiError, handleApiError } from './_lib/errors.js';
+import { ApiError, handleApiError, isStorageUnavailable } from './_lib/errors.js';
 import {
   clearSessionCookie,
   createUserRecord,
@@ -47,13 +47,22 @@ export default async function handler(request, response) {
   if (applyCors(request, response)) return;
   try {
     if (request.method === 'GET') {
-      const user = await getSessionUser(request);
-      const users = await listUsers();
-      return sendJson(response, 200, {
-        ok: true,
-        user: user ? sanitizeSelf(user) : null,
-        setupRequired: users.length === 0,
-      });
+      try {
+        const user = await getSessionUser(request);
+        const users = await listUsers();
+        return sendJson(response, 200, {
+          ok: true,
+          user: user ? sanitizeSelf(user) : null,
+          setupRequired: users.length === 0,
+        });
+      } catch (error) {
+        if (isStorageUnavailable(error)) {
+          // Bei einem Speicher-Ausfall niemals setupRequired=true melden:
+          // Das Studio besteht weiter, nur der Speicher ist gerade nicht erreichbar.
+          return handleApiError(response, error, 'Auth-API (Speicherstatus)');
+        }
+        throw error;
+      }
     }
 
     if (request.method !== 'POST') return methodNotAllowed(response, ['GET', 'POST']);

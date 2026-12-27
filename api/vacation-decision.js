@@ -1,5 +1,6 @@
 import { methodNotAllowed, readJsonBody, sendJson } from './_lib/http.js';
 import { applyCors } from './_lib/cors.js';
+import { handleApiError } from './_lib/errors.js';
 import { ApiError, decideRequest, getDecisionPreview } from './_lib/vacations.js';
 
 export default async function handler(request, response) {
@@ -26,10 +27,6 @@ export default async function handler(request, response) {
     if (error instanceof ApiError) {
       return sendJson(response, error.status, { ok: false, error: error.message, ...(error.extra ?? {}) });
     }
-    console.error('Urlaubsentscheidung-API:', error instanceof Error ? error.message : error);
-    return sendJson(response, 500, {
-      ok: false,
-      error: 'Die Entscheidung konnte nicht gespeichert werden. Bitte versuche es später erneut.',
-    });
+    return handleApiError(response, error, 'Genehmigungs-API');
   }
 }

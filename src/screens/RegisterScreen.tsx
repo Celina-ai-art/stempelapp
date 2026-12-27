@@ -24,7 +24,7 @@ import { useToast } from '../context/ToastContext';
  * weitere Arbeitgeber- oder Mitarbeiterkonten legt die Studioleitung im Team an.
  */
 export function RegisterScreen() {
-  const { user, loading, setupRequired, apiAvailable, setupStudio } = useAuth();
+  const { user, loading, setupRequired, apiAvailable, storageError, setupStudio, refreshAuth } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -113,6 +113,25 @@ export function RegisterScreen() {
             <div className="auth-loading">
               <RefreshCw size={22} className="spin" aria-hidden="true" />
               <p>Registrierung wird geprüft …</p>
+            </div>
+          ) : storageError ? (
+            <div className="auth-message" role="alert">
+              <span className="auth-message__icon" aria-hidden="true">
+                <AlertCircle size={26} />
+              </span>
+              <p className="eyebrow">Registrierung · nur für Arbeitgeber:innen</p>
+              <h1>Datenspeicher vorübergehend nicht erreichbar.</h1>
+              <p>{storageError}</p>
+              <p>
+                Die Registrierung pausiert, solange der Speicher nicht lesbar ist. Bereits vorhandene Studios und Konten
+                werden so nie versehentlich überschrieben.
+              </p>
+              <button type="button" className="btn btn--primary btn--lg btn--full" onClick={() => void refreshAuth()}>
+                <RefreshCw size={17} aria-hidden="true" /> Verbindung erneut prüfen
+              </button>
+              <p className="auth-note">
+                Du möchtest lokal deine Zeit erfassen? <Link to="/">Ohne Anmeldung weitermachen</Link>
+              </p>
             </div>
           ) : !apiAvailable ? (
             <div className="auth-message">

@@ -16,6 +16,7 @@ interface AuthResponse {
   user?: SessionUser | null;
   setupRequired?: boolean;
   error?: string;
+  storageUnavailable?: boolean;
 }
 
 interface AuthContextValue {
@@ -23,6 +24,8 @@ interface AuthContextValue {
   loading: boolean;
   setupRequired: boolean;
   apiAvailable: boolean;
+  /** Gesetzt, wenn der Server-Speicher gerade nicht lesbar ist (z. B. Blob-Limit). */
+  storageError: string | null;
   login: (email: string, password: string) => Promise<Result<SessionUser>>;
   setupStudio: (name: string, email: string, password: string) => Promise<Result<SessionUser>>;
   logout: () => Promise<void>;
@@ -71,16 +74,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [setupRequired, setSetupRequired] = useState(false);
   const [apiAvailable, setApiAvailable] = useState(true);
+  const [storageError, setStorageError] = useState<string | null>(null);
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationPanelOpen, setNotificationPanelOpen] = useState(false);
   const userRef = useRef<SessionUser | null>(null);
   userRef.current = user;
+  const authRequestSeqRef = useRef(0);
   const unreadNotifications = notifications.filter((item) => !item.readAt).length;
 
   const refreshAuth = useCallback(async () => {
+    const seq = ++authRequestSeqRef.current;
     const result = await requestJson<AuthResponse>('/api/auth', { method: 'GET' });
+    // Nur die Antwort der neuesten Anfrage anwenden (Fokus + Polling + Retry parallel).
+    if (seq !== authRequestSeqRef.current) return;
+    if (result.data?.storageUnavailable || result.status === 503) {
+      // Speicher-Ausfall: API ist grundsätzlich da, aber Konten sind nicht lesbar.
+      setApiAvailable(true);
+      setSetupRequired(false);
+      setStorageError(
+        result.data?.error ||
+          'Der Datenspeicher ist gerade nicht erreichbar. Bestehende Konten bleiben erhalten – bitte versuche es in Kürze erneut.',
+      );
+      setLoading(false);
+      return;
+    }
     if (result.networkError || result.status === 404 || result.status >= 500) {
       setApiAvailable(false);
       setLoading(false);
@@ -88,6 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setApiAvailable(true);
     if (result.data?.ok) {
+      setStorageError(null);
       setUser(result.data.user ?? null);
       setSetupRequired(Boolean(result.data.setupRequired));
     } else {
@@ -240,6 +260,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setApiAvailable(true);
       return { ok: true, data: result.data.user };
     }
+    if (result.data?.storageUnavailable || result.status === 503) {
+      const msg = result.data?.error || 'Der Datenspeicher ist gerade nicht erreichbar. Bitte versuche es später erneut.';
+      setStorageError(msg);
+      return { ok: false, error: msg };
+    }
     return { ok: false, error: result.data?.error || 'Die Anmeldung ist fehlgeschlagen.' };
   }, []);
 
@@ -256,6 +281,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSetupRequired(false);
       setApiAvailable(true);
       return { ok: true, data: result.data.user };
+    }
+    if (result.data?.storageUnavailable || result.status === 503) {
+      const msg = result.data?.error || 'Der Datenspeicher ist gerade nicht erreichbar. Bitte versuche es später erneut.';
+      setStorageError(msg);
+      return { ok: false, error: msg };
     }
     return { ok: false, error: result.data?.error || 'Das Studio konnte nicht eingerichtet werden.' };
   }, []);
@@ -297,6 +327,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       setupRequired,
       apiAvailable,
+      storageError,
       login,
       setupStudio,
       logout,
@@ -319,6 +350,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       setupRequired,
       apiAvailable,
+      storageError,
       login,
       setupStudio,
       logout,

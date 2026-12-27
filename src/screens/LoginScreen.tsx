@@ -29,7 +29,7 @@ function safeNext(value: string | null): string {
  * sie nur beim allerersten Start verlinkt, solange noch kein Studio besteht.
  */
 export function LoginScreen() {
-  const { user, loading, setupRequired, apiAvailable, login } = useAuth();
+  const { user, loading, setupRequired, apiAvailable, storageError, login, refreshAuth } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -104,6 +104,25 @@ export function LoginScreen() {
             <div className="auth-loading">
               <RefreshCw size={22} className="spin" aria-hidden="true" />
               <p>Anmeldung wird geprüft …</p>
+            </div>
+          ) : storageError ? (
+            <div className="auth-message" role="alert">
+              <span className="auth-message__icon" aria-hidden="true">
+                <AlertCircle size={26} />
+              </span>
+              <p className="eyebrow">Verbindung zum Datenspeicher</p>
+              <h1>Datenspeicher vorübergehend nicht erreichbar.</h1>
+              <p>{storageError}</p>
+              <p>
+                Bestehende Konten und Urlaubsanträge bleiben dabei erhalten. Sobald der Speicher wieder erreichbar ist,
+                kannst du dich wie gewohnt anmelden.
+              </p>
+              <button type="button" className="btn btn--primary btn--lg btn--full" onClick={() => void refreshAuth()}>
+                <RefreshCw size={17} aria-hidden="true" /> Verbindung erneut prüfen
+              </button>
+              <p className="auth-note">
+                Du möchtest lokal deine Zeit erfassen? <Link to="/">Ohne Anmeldung weitermachen</Link>
+              </p>
             </div>
           ) : !apiAvailable ? (
             <div className="auth-message">

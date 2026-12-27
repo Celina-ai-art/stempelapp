@@ -1,5 +1,6 @@
 import { methodNotAllowed, readJsonBody, sendJson } from './_lib/http.js';
 import { applyCors } from './_lib/cors.js';
+import { handleApiError } from './_lib/errors.js';
 import {
   ApiError,
   createVacationRequest,
@@ -58,10 +59,6 @@ export default async function handler(request, response) {
     if (error instanceof ApiError) {
       return sendJson(response, error.status, { ok: false, error: error.message, ...(error.extra ?? {}) });
     }
-    console.error('Urlaubsantrag-API:', error instanceof Error ? error.message : error);
-    return sendJson(response, 500, {
-      ok: false,
-      error: 'Der Urlaubsantrag konnte nicht verarbeitet werden. Bitte versuche es später erneut.',
-    });
+    return handleApiError(response, error, 'Urlaubsantrag-API');
   }
 }

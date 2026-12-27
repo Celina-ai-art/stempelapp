@@ -18,6 +18,7 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { useNow } from '../hooks/useNow';
 import {
+  MONTH_NAMES,
   WEEKDAY_SHORT,
   absencesOnDay,
   buildMonthGrid,
@@ -179,7 +180,10 @@ export function CalendarScreen() {
     if (parseMonthKey(value)) openMonth(value);
   };
 
-  const displayedYear = parseMonthKey(monthKey)?.year ?? now.getFullYear();
+  const parsedMonth = parseMonthKey(monthKey) ?? { year: now.getFullYear(), month: now.getMonth() + 1 };
+  const displayedMonthName = MONTH_NAMES[parsedMonth.month - 1];
+  const displayedMonthDays = new Date(parsedMonth.year, parsedMonth.month, 0).getDate();
+  const displayedYear = parsedMonth.year;
   const vacation = getVacationSummary(state, displayedYear);
   const sickDays = countDaysInYear(state.absences, 'krank', displayedYear, state.settings);
   const holidayDays = countDaysInYear(state.absences, 'feiertag', displayedYear, state.settings);
@@ -214,6 +218,11 @@ export function CalendarScreen() {
         }
       />
 
+      <div className="cal-year-overview">
+        <p className="cal-year-overview__caption">
+          Jahresübersicht {displayedYear}{' '}
+          <span className="cal-year-overview__hint"> · Jahreszahlen für das Kalenderjahr des gewählten Monats</span>
+        </p>
       <div className="cal-stats" aria-label={`Jahresübersicht ${displayedYear}`}>
         <section className="card cal-stat cal-stat--vacation" aria-label="Urlaubsübersicht">
           <div className="cal-stat__head">
@@ -277,6 +286,8 @@ export function CalendarScreen() {
         </section>
       </div>
 
+      </div>
+
       <div className="cal-layout">
         <section className="card cal-card" aria-label={`Kalender ${monthLabel(monthKey)}`}>
           <header className="cal-toolbar">
@@ -290,9 +301,14 @@ export function CalendarScreen() {
               >
                 <ChevronLeft size={18} aria-hidden="true" />
               </button>
-              <h2 className="cal-toolbar__title" aria-live="polite">
-                {monthLabel(monthKey)}
-              </h2>
+              <div className="cal-toolbar__month">
+                <h2 className="cal-toolbar__title" aria-live="polite">
+                  {displayedMonthName} <span className="cal-toolbar__year">{parsedMonth.year}</span>
+                </h2>
+                <p className="cal-toolbar__range">
+                  1. – {displayedMonthDays}. {displayedMonthName} {parsedMonth.year}
+                </p>
+              </div>
               <button
                 type="button"
                 className="icon-btn icon-btn--soft"

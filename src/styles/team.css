@@ -5417,3 +5417,54 @@
 .employer-audit__meta > span {
   min-width: 0;
 }
+
+.cal-year-overview {
+  margin-bottom: 18px;
+}
+
+.cal-year-overview .cal-stats {
+  margin-bottom: 0;
+}
+
+.cal-year-overview__caption {
+  margin: 0 0 8px 4px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+.cal-year-overview__hint {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+.cal-toolbar__month {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.cal-toolbar__year {
+  font-size: 0.74em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink-2);
+}
+
+.cal-toolbar__range {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--ink-3);
+  text-align: center;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .cal-year-overview__hint {
+    display: none;
+  }
+}

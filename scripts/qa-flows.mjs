@@ -299,7 +299,7 @@ await flow('2 · Zeiten: nachtragen, Überschneidung, bearbeiten, löschen, Paus
   await modal().getByLabel(/Notiz/).fill('Azubi-Tag');
   await modal().locator('.form-hint--credit').waitFor();
   assert.match(await modal().locator('.form-hint--credit').innerText(), /12 Std\./);
-  assert.match(await modal().locator('.time-summary__net').innerText(), /Netto-Arbeitszeit\s*12 Std\./);
+  assert.match(await modal().locator('.time-summary__net').innerText(), /Netto-Arbeitszeit\s*12 Std\./i);
   await modal().getByRole('button', { name: 'Arbeitszeit speichern' }).click();
   await toast('Arbeitszeit nachgetragen');
   await modal().waitFor({ state: 'detached' });

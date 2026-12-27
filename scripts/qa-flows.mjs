@@ -428,12 +428,28 @@ await flow('4 · Urlaub einreichen, per Link genehmigen, E-Mail-Status, Zurückz
 
   let requestRow = page.locator('.request-row', { hasText: 'Winterurlaub in den Bergen' });
   await requestRow.waitFor();
-  assert.match(await requestRow.innerText(), /Eingereicht/i);
+  assert.match(await requestRow.innerText(), /In Bearbeitung/i);
+  assert.match(await requestRow.locator('.request-row__status').innerText(), /wartet auf Genehmigung oder Ablehnung/);
   assert.match(await requestRow.innerText(), /3\s+Arbeitstage/);
   assert.match(await requestRow.innerText(), /E-Mail-Versand derzeit nicht eingerichtet/);
   assert.equal(await requestRow.locator('.request-row__approval-link').count(), 1);
   assert.match(await page.locator('.abs-card--vacation').innerText(), /28 Tage übrig/);
-  assert.match(await page.locator('.abs-card--vacation').innerText(), /3 Tage beantragt/);
+  assert.match(await page.locator('.abs-card--vacation').innerText(), /3 Tage in Bearbeitung/);
+
+  // Auf der Startseite erscheint der offene Antrag als „In Bearbeitung“, bevor er genehmigt wurde.
+  await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+  const pendingUpcoming = page.locator('.upcoming--pending');
+  await pendingUpcoming.waitFor();
+  const pendingText = await pendingUpcoming.innerText();
+  assert.match(pendingText, /In Bearbeitung/);
+  assert.match(pendingText, /wartet auf Entscheidung/);
+  assert.match(pendingText, /3 Arbeitstage/);
+  assert.match(pendingText, /Winterurlaub in den Bergen/);
+  assert.equal(
+    await page.locator('.upcoming:not(.upcoming--pending)').filter({ hasText: 'Winterurlaub in den Bergen' }).count(),
+    0,
+    'Offener Antrag zählt noch nicht als genehmigter Urlaub',
+  );
 
   // Genehmigungsseite über den Link öffnen und genehmigen
   await page.goto(approvalUrl, { waitUntil: 'networkidle' });
@@ -468,6 +484,15 @@ await flow('4 · Urlaub einreichen, per Link genehmigen, E-Mail-Status, Zurückz
   const approvedAbsence = state.absences.find((a) => a.requestId === request.id);
   assert.ok(approvedAbsence);
   assert.equal(approvedAbsence.type, 'urlaub');
+
+  // Nach der Genehmigung verschwindet „In Bearbeitung“ – auf der Startseite und in den Abwesenheiten.
+  assert.equal(await page.getByText('In Bearbeitung', { exact: true }).count(), 0);
+  await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+  assert.equal(await page.locator('.upcoming--pending').count(), 0);
+  const approvedUpcoming = await page.locator('.upcoming').first().innerText();
+  assert.match(approvedUpcoming, /Urlaub/);
+  assert.doesNotMatch(approvedUpcoming, /In Bearbeitung/);
+  await page.goto(`${base}/abwesenheiten`, { waitUntil: 'networkidle' });
   assert.equal(approvedAbsence.startDate, '2026-12-28');
   assert.equal(approvedAbsence.endDate, '2026-12-30');
 
@@ -737,8 +762,69 @@ await flow('7 · 404-Seite', async () => {
 });
 
 /* ------------------------------------------------------------------ */
+await flow('8 · Kalender: Monatsnavigation, Tag auswählen, Krank eintragen, Urlaub-Dialog, Tagesdetails', async () => {
+  const monthNames = [
+    'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
+    'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',
+  ];
+  const currentMonthLabel = `${monthNames[now.getMonth()]} ${now.getFullYear()}`;
+  const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const selectedDate = `${currentMonthKey}-15`;
+
+  await page.goto(`${base}/kalender`, { waitUntil: 'networkidle' });
+  await page.locator('.cal-day').first().waitFor();
+  assert.match(await page.locator('.page-head__title').innerText(), /Urlaub, Krankheit/);
+  assert.equal(await page.locator('.cal-day').count(), 42);
+  assert.equal(await page.locator('.cal-toolbar__title').innerText(), currentMonthLabel);
+  assert.match(await page.locator('.sidebar').innerText(), /Kalender/);
+
+  // Unbegrenzte Monatsnavigation: vor, zurück, Sprung in die Zukunft und „Heute“
+  await page.getByRole('button', { name: 'Nächster Monat' }).click();
+  assert.notEqual(await page.locator('.cal-toolbar__title').innerText(), currentMonthLabel);
+  await page.getByRole('button', { name: 'Vorheriger Monat' }).click();
+  assert.equal(await page.locator('.cal-toolbar__title').innerText(), currentMonthLabel);
+  await page.locator('.cal-month-input').fill('2035-05');
+  assert.equal(await page.locator('.cal-toolbar__title').innerText(), 'Mai 2035');
+  await page.locator('.cal-month-input').fill('1999-02');
+  assert.equal(await page.locator('.cal-toolbar__title').innerText(), 'Februar 1999');
+  await page.getByRole('button', { name: 'Heute', exact: true }).click();
+  assert.equal(await page.locator('.cal-toolbar__title').innerText(), currentMonthLabel);
+
+  // Tag auswählen → Tagesdetails, Krankmeldung für genau diesen Tag erfassen
+  const day = page.locator(`.cal-day[data-date="${selectedDate}"]`);
+  await day.click();
+  await day.waitFor();
+  assert.equal(await day.getAttribute('aria-pressed'), 'true');
+  assert.match(await page.locator('.cal-day-card__title').innerText(), /15\./);
+  await page.getByRole('button', { name: 'Krank eintragen' }).click();
+  await modal().waitFor();
+  assert.equal(await modal().getByLabel('Von', { exact: true }).inputValue(), selectedDate);
+  assert.equal(await modal().getByRole('radio', { name: /Krank/ }).getAttribute('aria-checked'), 'true');
+  await modal().getByRole('button', { name: 'Abwesenheit speichern' }).click();
+  await toast('Abwesenheit eingetragen');
+  await modal().waitFor({ state: 'detached' });
+  await page.locator('.cal-absence--krank').waitFor();
+  assert.equal(await day.locator('.cal-bar--krank').count(), 1);
+  const calendarState = await readState();
+  assert.equal(
+    calendarState.absences.some((absence) => absence.type === 'krank' && absence.startDate === selectedDate),
+    true,
+  );
+
+  // Urlaub für den gewählten Tag öffnet den Antragsdialog vorausgefüllt (ohne einzureichen)
+  await page.getByRole('button', { name: 'Urlaub eintragen' }).click();
+  await modal().waitFor();
+  assert.equal(await modal().getByLabel('Von', { exact: true }).inputValue(), selectedDate);
+  assert.equal(await modal().getByRole('button', { name: 'Urlaub einreichen' }).isVisible(), true);
+  await modal().getByRole('button', { name: 'Abbrechen' }).click();
+  await modal().waitFor({ state: 'detached' });
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: path.join(outDir, 'desktop-kalender.png'), fullPage: true });
+});
+
+/* ------------------------------------------------------------------ */
 let mobileContext;
-await flow('8 · Mobile: Standard-Kategorien, Azubispot-Hinweis, Navigation, kein Überlauf, Bottom-Sheet', async () => {
+await flow('9 · Mobile: Standard-Kategorien, Azubispot-Hinweis, Navigation, kein Überlauf, Bottom-Sheet', async () => {
   mobileContext = await browser.newContext({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
@@ -754,6 +840,20 @@ await flow('8 · Mobile: Standard-Kategorien, Azubispot-Hinweis, Navigation, kei
   await mobilePage.goto(`${base}/`, { waitUntil: 'networkidle' });
   await mobilePage.locator('.mobile-nav').waitFor();
   assert.equal(await mobilePage.locator('.sidebar').isVisible(), false);
+  const mobileNavText = await mobilePage.locator('.mobile-nav').innerText();
+  for (const label of ['Heute', 'Zeiten', 'Kalender', 'Chats', 'Projekte', 'Mehr']) {
+    assert.match(mobileNavText, new RegExp(label), `Mobiler Tab ${label} fehlt`);
+  }
+  const mobileTabFit = await mobilePage.evaluate(() => {
+    const nav = document.querySelector('.mobile-nav');
+    const items = [...nav.querySelectorAll('.mobile-nav__item')];
+    return {
+      labelOverflow: Math.max(...items.map((item) => item.scrollWidth - item.clientWidth)),
+      navOverflow: nav.scrollWidth - nav.clientWidth,
+    };
+  });
+  assert.ok(mobileTabFit.labelOverflow <= 1, `Mobile-Tab-Beschriftung läuft über: ${JSON.stringify(mobileTabFit)}`);
+  assert.ok(mobileTabFit.navOverflow <= 1, `Mobile-Navigation läuft über: ${JSON.stringify(mobileTabFit)}`);
   const overflow = await mobilePage.evaluate(() => ({
     doc: document.documentElement.scrollWidth,
     win: window.innerWidth,
@@ -795,6 +895,12 @@ await flow('8 · Mobile: Standard-Kategorien, Azubispot-Hinweis, Navigation, kei
     ['Azubispot', 'PowerPoint', 'Schulen', 'Vertrieb', 'Studenten', 'Mobiles Projekt'],
   );
 
+  await mobilePage.locator('.mobile-nav').getByRole('link', { name: 'Kalender' }).click();
+  await mobilePage.waitForURL(`${base}/kalender`);
+  await mobilePage.locator('.cal-day').first().waitFor();
+  await mobilePage.locator('.mobile-nav').getByRole('link', { name: 'Heute' }).click();
+  await mobilePage.waitForURL(`${base}/`);
+
   await mobilePage.locator('.mobile-nav').getByRole('link', { name: 'Mehr' }).click();
   await mobilePage.waitForURL(`${base}/mehr`);
   await mobilePage.locator('.more-tile', { hasText: 'Abwesenheiten' }).click();
@@ -802,7 +908,7 @@ await flow('8 · Mobile: Standard-Kategorien, Azubispot-Hinweis, Navigation, kei
   await mobilePage.locator('.mobile-nav').getByRole('link', { name: 'Heute' }).click();
   await mobilePage.waitForURL(`${base}/`);
 
-  for (const route of ['/zeiten', '/projekte', '/berichte', '/abwesenheiten', '/einstellungen', '/mehr']) {
+  for (const route of ['/zeiten', '/kalender', '/projekte', '/berichte', '/abwesenheiten', '/einstellungen', '/mehr']) {
     await mobilePage.goto(`${base}${route}`, { waitUntil: 'networkidle' });
     await mobilePage.waitForTimeout(250);
     const sizes = await mobilePage.evaluate(() => ({ doc: document.documentElement.scrollWidth, win: window.innerWidth }));

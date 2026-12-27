@@ -21,6 +21,7 @@ import {
   UserPlus,
   UsersRound,
 } from 'lucide-react';
+import { ChefVacationInbox } from '../components/ChefVacationInbox';
 import { EmptyState } from '../components/EmptyState';
 import { BrandMark } from '../components/Logo';
 import { Modal } from '../components/Modal';
@@ -37,13 +38,24 @@ import {
   pluralize,
 } from '../lib/format';
 import {
+  EMPLOYMENT_RULES,
+  actualWorkSecondsForWeek,
+  employmentRuleBullets,
+  normalizeEmploymentType,
+  vacationDaysHint,
+  weekRuleHints,
+  weeklyHoursOf,
+  weeklyPlanHint,
+} from '../lib/employment';
+import {
   buildActivityLog,
   getPersonalStats,
   getVacationSummary,
   type ActivityEvent,
   type ActivityKind,
 } from '../lib/personal';
-import { getDayStats, getRangeStats, toDateKey, todayKey } from '../lib/time';
+import { canManageStudio } from '../lib/permissions';
+import { formatDateRange, getDayStats, getRangeStats, toDateKey, todayKey } from '../lib/time';
 import type { MessagesOverview, UserRole } from '../types';
 
 function roleLabel(role: UserRole): string {
@@ -143,7 +155,9 @@ export function MeinBereichScreen() {
   const weekStartKey = toDateKey(startOfWeek(today, { weekStartsOn: 1 }));
   const todayStats = getDayStats(todayK, state, nowMs);
   const weekStats = getRangeStats(weekStartKey, todayK, state, nowMs);
-  const pendingRequests = state.vacationRequests.filter((request) => request.status === 'pending');
+  const pendingRequests = state.vacationRequests
+    .filter((request) => request.status === 'pending')
+    .sort((a, b) => (a.startDate < b.startDate ? -1 : a.startDate > b.startDate ? 1 : 0));
   const pendingDays = pendingRequests.reduce((sum, request) => sum + request.workingDays, 0);
 
   const firstName = user.name.trim().split(/\s+/)[0] || user.name;
@@ -151,6 +165,14 @@ export function MeinBereichScreen() {
   const directory = overview?.directory ?? [];
   const colleagues = directory.filter((person) => person.id !== user.id);
   const isChef = user.role === 'chef';
+  const studioAccess = canManageStudio(user);
+  const employmentType = normalizeEmploymentType(user.employmentType);
+  const employmentRule = EMPLOYMENT_RULES[employmentType];
+  const employmentHints = [
+    weeklyPlanHint(employmentType, weeklyHoursOf(state.settings.dailyHours)),
+    vacationDaysHint(employmentType, state.settings.vacationDays),
+    ...weekRuleHints(employmentType, actualWorkSecondsForWeek(state, weekStartKey, nowMs)).map((hint) => hint.text),
+  ].filter((hint): hint is string => Boolean(hint));
   const year = today.getFullYear();
   const vacation = getVacationSummary(state, year);
   const stats = getPersonalStats(state, year, nowMs);
@@ -315,6 +337,10 @@ export function MeinBereichScreen() {
               <strong>{user.email}</strong>
             </div>
             <div>
+              <span>Mitarbeiter-Typ</span>
+              <strong>{employmentRule.label}</strong>
+            </div>
+            <div>
               <span>Dabei seit</span>
               <strong>{formatDateMedium(new Date(user.createdAt))}</strong>
             </div>
@@ -358,13 +384,13 @@ export function MeinBereichScreen() {
               <span className="me-tile__icon" aria-hidden="true">
                 <CalendarDays size={18} />
               </span>
-              <span>Offene Anträge</span>
+              <span>In Bearbeitung</span>
             </span>
             <strong className="me-tile__value">{pendingRequests.length}</strong>
             <span className="me-tile__sub">
               {pendingRequests.length > 0
-                ? `${pendingDays} ${pendingDays === 1 ? 'Arbeitstag' : 'Arbeitstage'} beantragt`
-                : 'Keine offenen Urlaubsanträge'}
+                ? `${pendingDays} ${pendingDays === 1 ? 'Arbeitstag' : 'Arbeitstage'} beantragt · wartet auf Genehmigung`
+                : 'Keine Urlaubsanträge in Bearbeitung'}
             </span>
           </Link>
 
@@ -437,11 +463,30 @@ export function MeinBereichScreen() {
           </div>
           <p className="me-vacation__hint">
             {vacation.planned > 0
-              ? `${vacation.planned} ${pluralize(vacation.planned, 'Tag', 'Tage')} aus offenen Anträgen sind reserviert – genehmigt werden sie erst nach Freigabe angerechnet.`
+              ? `${vacation.planned} ${pluralize(vacation.planned, 'Tag', 'Tage')} aus offenen Anträgen sind in Bearbeitung – genehmigt und angerechnet werden sie erst nach der Freigabe.`
               : vacation.entitlement > 0
-                ? 'Genehmigter Urlaub wird direkt angerechnet; offene Anträge erscheinen als „Geplant“.'
+                ? 'Genehmigter Urlaub wird direkt angerechnet; Anträge in Bearbeitung erscheinen als „Geplant“.'
                 : 'Lege deinen Jahresurlaub in den Einstellungen fest, um dein Urlaubskonto zu sehen.'}
           </p>
+
+          {pendingRequests.length > 0 && (
+            <ul className="me-vacation__pending" aria-label="Urlaubsanträge in Bearbeitung">
+              {pendingRequests.map((request) => (
+                <li key={request.id} className="me-vacation__pending-item">
+                  <span className="badge badge--pending">In Bearbeitung</span>
+                  <span>
+                    {formatDateRange(
+                      new Date(`${request.startDate}T00:00:00`),
+                      new Date(`${request.endDate}T00:00:00`),
+                    )}
+                    {' · '}
+                    {request.workingDays} {pluralize(request.workingDays, 'Arbeitstag', 'Arbeitstage')}
+                    {request.note ? ` · ${request.note}` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
 
           <div className="me-actions">
             <Link to="/abwesenheiten?neu=urlaub" className="me-action">
@@ -566,6 +611,41 @@ export function MeinBereichScreen() {
           )}
         </section>
       </div>
+
+      <ChefVacationInbox onChanged={() => void syncVacationRequests()} />
+
+      <section className="card me-card me-employment" aria-label="Mitarbeiter-Typ und Regeln">
+        <header className="card-head">
+          <div>
+            <p className="card-kicker">Dein Mitarbeiter-Typ</p>
+            <h2 className="card-title">{employmentRule.label}</h2>
+          </div>
+          <span className={`badge ${employmentType === 'student' ? 'badge--pending' : 'badge--mint'}`}>
+            {employmentRule.shortLabel}
+          </span>
+        </header>
+        <p className="me-employment__summary">{employmentRule.summary}</p>
+        <ul className="employment-rules">
+          {employmentRuleBullets(employmentType).map((rule) => (
+            <li key={rule}>{rule}</li>
+          ))}
+        </ul>
+        {employmentHints.length > 0 && (
+          <div className="me-employment__hints">
+            {employmentHints.map((hint) => (
+              <p key={hint} className="rule-hint" role="note">
+                <AlertCircle size={15} aria-hidden="true" />
+                <span>{hint}</span>
+              </p>
+            ))}
+          </div>
+        )}
+        <p className="me-employment__foot">
+          {studioAccess
+            ? 'Deinen Mitarbeiter-Typ legt die Studioleitung in „Team“ fest. Wochenplan und Urlaubstage stellst du in den Einstellungen ein; Abweichungen erscheinen nur als Hinweis – die App blockiert nie.'
+            : 'Deinen Mitarbeiter-Typ legt die Studioleitung in „Team“ fest. Wochenplan und Urlaubstage werden als Vorgabe automatisch übernommen; Abweichungen erscheinen nur als Hinweis – die App blockiert nie.'}
+        </p>
+      </section>
 
       <div className="me-row">
         <section className="card me-card" aria-label="Meine Statistik">

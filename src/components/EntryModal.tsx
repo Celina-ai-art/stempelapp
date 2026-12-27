@@ -2,8 +2,10 @@ import { useId, useLayoutEffect, useMemo, useState, type FormEvent } from 'react
 import { addDays, format } from 'date-fns';
 import { AlertCircle, Briefcase, Clock, Coffee, MoonStar } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { AZUBISPOT_CATEGORY, getCategoryCreditSeconds } from '../lib/categories';
+import { normalizeEmploymentType, workEntryRuleHints } from '../lib/employment';
 import { dateKeyToDate, formatDurationWords } from '../lib/format';
 import { combineDateAndTime, rawEntrySeconds, toDateKey } from '../lib/time';
 import type { EntryDraft, EntryType, PauseInterval, TimeEntry } from '../types';
@@ -84,6 +86,7 @@ function buildPauseInterval(
 
 export function EntryModal({ open, onClose, entry, defaultDate, defaultProjectId, onSaved }: EntryModalProps) {
   const { state, addEntry, updateEntry, addWorkEntry, updateWorkEntry } = useApp();
+  const { user } = useAuth();
   const { toast } = useToast();
   const formId = useId();
   const [mode, setMode] = useState<Mode>('work');
@@ -204,6 +207,31 @@ export function EntryModal({ open, onClose, entry, defaultDate, defaultProjectId
   const selectedWorkProject =
     mode === 'work' ? selectableProjects.find((project) => project.id === form.projectId) ?? null : null;
   const creditSeconds = mode === 'work' ? getCategoryCreditSeconds(selectedWorkProject?.name) : null;
+
+  const employmentType = normalizeEmploymentType(user?.employmentType ?? state.settings.employmentType);
+  const workRuleHints = useMemo(() => {
+    if (mode !== 'work') return [];
+    const timesValid = Boolean(dates.start && dates.end) && (isRunning || !dates.equal);
+    if (!timesValid) return [];
+    const pausesKnown = !isRunning && !dates.equal && (!form.pauseEnabled || pauseValid);
+    const pauseSeconds = form.pauseEnabled && pauseValid ? pauseData.seconds : 0;
+    return workEntryRuleHints(employmentType, {
+      netSeconds,
+      pauseSeconds,
+      pausesKnown,
+    });
+  }, [
+    mode,
+    dates.start,
+    dates.end,
+    dates.equal,
+    isRunning,
+    form.pauseEnabled,
+    pauseValid,
+    pauseData.seconds,
+    netSeconds,
+    employmentType,
+  ]);
 
   const autoPlacePause = (minutes: number): PauseInterval | null => {
     if (!dates.start || !dates.end || dates.equal) return null;
@@ -630,6 +658,21 @@ export function EntryModal({ open, onClose, entry, defaultDate, defaultProjectId
               <span>Pausendauer</span>
               <strong>{dates.equal ? 'Bitte Ende anpassen' : formatDurationWords(dates.grossSeconds)}</strong>
             </div>
+          </div>
+        )}
+
+        {workRuleHints.length > 0 && (
+          <div className="entry-rule-hints" aria-live="polite">
+            {workRuleHints.map((hint) => (
+              <p
+                key={hint.id}
+                className={`rule-hint ${hint.tone === 'danger' ? 'rule-hint--danger' : ''}`}
+                role="note"
+              >
+                <AlertCircle size={15} aria-hidden="true" />
+                <span>{hint.text}</span>
+              </p>
+            ))}
           </div>
         )}
 

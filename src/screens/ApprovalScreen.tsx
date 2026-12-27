@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Lock,
   Mail,
   Palmtree,
   RefreshCw,
@@ -28,7 +29,7 @@ function statusLabel(status: VacationRequest['status']): string {
   if (status === 'approved') return 'Genehmigt';
   if (status === 'rejected') return 'Abgelehnt';
   if (status === 'withdrawn') return 'Zurückgezogen';
-  return 'Eingereicht';
+  return 'In Bearbeitung';
 }
 
 export function ApprovalScreen() {
@@ -41,6 +42,8 @@ export function ApprovalScreen() {
   const [showReject, setShowReject] = useState(false);
   const [reason, setReason] = useState('');
   const [justDecided, setJustDecided] = useState<'approved' | 'rejected' | null>(null);
+  // Kontogebundene Anträge darf nur die Studioleitung entscheiden (Server prüft mit).
+  const [canDecide, setCanDecide] = useState(true);
 
   const load = useCallback(async () => {
     if (!token) {
@@ -61,6 +64,7 @@ export function ApprovalScreen() {
         return;
       }
       setRequest(data.request);
+      setCanDecide(data.canDecide !== false);
     } catch {
       setRequest(null);
       setError('Der Server ist gerade nicht erreichbar. Bitte versuche es in einem Moment erneut.');
@@ -259,13 +263,29 @@ export function ApprovalScreen() {
               </div>
             )}
 
-            <div className="approval-info">
-              <Mail size={17} aria-hidden="true" />
-              <p>
-                Nach deiner Entscheidung erhält <strong>{request.employeeEmail}</strong> automatisch eine Bestätigung
-                per E-Mail. Der Antrag wird anschließend in der Zeiterfassung berücksichtigt.
-              </p>
-            </div>
+            {canDecide ? (
+              <div className="approval-info">
+                <Mail size={17} aria-hidden="true" />
+                <p>
+                  Nach deiner Entscheidung erhält <strong>{request.employeeEmail}</strong> automatisch eine Bestätigung
+                  per E-Mail. Der Antrag wird anschließend in der Zeiterfassung berücksichtigt.
+                </p>
+              </div>
+            ) : (
+              <div className="approval-restricted" role="status">
+                <span className="approval-restricted__icon" aria-hidden="true">
+                  <Lock size={18} />
+                </span>
+                <div>
+                  <strong>Nur die Studioleitung kann entscheiden</strong>
+                  <p>
+                    Dieser Antrag bleibt in Bearbeitung, bis die Studioleitung ihn genehmigt oder ablehnt. Sie sieht ihn
+                    in ihrem Bereich unter „Offene Urlaubsanträge“ – Mitarbeiter:innen können ihren eigenen Urlaub nicht
+                    freigeben.
+                  </p>
+                </div>
+              </div>
+            )}
 
             {error && (
               <div className="form-error" role="alert">
@@ -274,7 +294,7 @@ export function ApprovalScreen() {
               </div>
             )}
 
-            {!showReject ? (
+            {!canDecide ? null : !showReject ? (
               <div className="approval-actions">
                 <button
                   type="button"

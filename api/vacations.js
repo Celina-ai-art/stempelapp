@@ -1,5 +1,6 @@
 import { methodNotAllowed, readJsonBody, sendJson } from './_lib/http.js';
-import { ApiError, createVacationRequest, listRequests } from './_lib/vacations.js';
+import { ApiError, createVacationRequest, listPendingRequests, listRequests } from './_lib/vacations.js';
+import { requireChef } from './_lib/users.js';
 
 export default async function handler(request, response) {
   try {
@@ -13,6 +14,14 @@ export default async function handler(request, response) {
     }
 
     if (request.method === 'GET') {
+      const rawScope = request.query?.scope;
+      const scope = Array.isArray(rawScope) ? rawScope[0] : rawScope;
+      if (scope === 'pending') {
+        // Nur die Studioleitung sieht alle offenen Anträge des Teams.
+        await requireChef(request, 'Nur die Studioleitung kann offene Urlaubsanträge einsehen.');
+        const requests = await listPendingRequests();
+        return sendJson(response, 200, { ok: true, requests });
+      }
       const rawIds = request.query?.ids;
       const idsString = Array.isArray(rawIds) ? rawIds.join(',') : String(rawIds ?? '');
       const ids = idsString.split(',').map((id) => id.trim()).filter(Boolean).slice(0, 50);

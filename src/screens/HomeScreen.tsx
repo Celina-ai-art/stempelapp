@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { addDays, differenceInCalendarDays, format, getISOWeek, startOfMonth, startOfWeek } from 'date-fns';
 import { de } from 'date-fns/locale';
 import {
+  AlertCircle,
   ArrowRight,
   Briefcase,
   CalendarDays,
@@ -33,6 +34,13 @@ import { useNow } from '../hooks/useNow';
 import { getProjectCreditSeconds } from '../lib/categories';
 import { ABSENCE_LABELS } from '../lib/catalog';
 import {
+  actualWorkSecondsForDay,
+  actualWorkSecondsForWeek,
+  dayRuleHints,
+  normalizeEmploymentType,
+  weekRuleHints,
+} from '../lib/employment';
+import {
   firstNameOf,
   formatClock,
   formatDateLong,
@@ -44,6 +52,7 @@ import {
   pluralize,
 } from '../lib/format';
 import { getProjectColor, projectInk, projectTint } from '../lib/palette';
+import { canManageStudio } from '../lib/permissions';
 import {
   entrySeconds,
   formatDateRange,
@@ -142,7 +151,29 @@ export function HomeScreen() {
     [state.absences, todayK],
   );
 
+  const pendingVacationRequests = useMemo(
+    () =>
+      state.vacationRequests
+        .filter((request) => request.status === 'pending' && request.endDate >= todayK)
+        .sort((a, b) => (a.startDate < b.startDate ? -1 : a.startDate > b.startDate ? 1 : 0)),
+    [state.vacationRequests, todayK],
+  );
+
   const weekTotalProjectWork = topProjects.reduce((sum, item) => sum + (item.totals?.weekSeconds ?? 0), 0);
+
+  // Mitarbeiter-Typ & Regelhinweise: Projekte und Einstellungen verwaltet die
+  // Studioleitung; Mitarbeiter:innen stempeln, tragen nach und sehen Hinweise.
+  const studioAccess = canManageStudio(user);
+  const employmentType = normalizeEmploymentType(user?.employmentType ?? state.settings.employmentType);
+  const todayActualWorkSeconds = actualWorkSecondsForDay(state, todayK, nowMs);
+  const weekActualWorkSeconds = actualWorkSecondsForWeek(state, weekStartKey, nowMs);
+  const ruleHints = [
+    ...dayRuleHints(employmentType, {
+      workSeconds: todayActualWorkSeconds,
+      breakSeconds: todayStats.breakSeconds,
+    }),
+    ...weekRuleHints(employmentType, weekActualWorkSeconds),
+  ];
 
   // Fortschritt & Texte für die Tageskarte
   const target = todayStats.targetSeconds;
@@ -177,9 +208,12 @@ export function HomeScreen() {
     hintLine = `Seit ${formatClock(active.start)} Uhr – Pausen zählen nicht zur Arbeitszeit.`;
   } else if (!state.trackingStartDate) {
     statusLine = 'Noch keine Zeiten erfasst.';
-    hintLine = activeProjects.length > 0
-      ? 'Starte deinen ersten Stempel – dein Saldo beginnt bei null.'
-      : 'Lege dein erstes Projekt selbst an und starte dann deinen ersten Stempel.';
+    hintLine =
+      activeProjects.length > 0
+        ? 'Starte deinen ersten Stempel – dein Saldo beginnt bei null.'
+        : studioAccess
+          ? 'Lege dein erstes Projekt selbst an und starte dann deinen ersten Stempel.'
+          : 'Stempel einfach mit „Ohne Projekt“ – die Kategorien legt die Studioleitung an.';
   } else if (todayStats.absenceType && target > 0) {
     statusLine = `${ABSENCE_LABELS[todayStats.absenceType]} ist eingetragen.`;
     hintLine = 'Dein Tagessoll gilt als erfüllt. Du musst nicht stempeln.';
@@ -246,7 +280,9 @@ export function HomeScreen() {
     : todayStats.workSeconds > 0
       ? 'heute insgesamt gearbeitet'
       : activeProjects.length === 0
-        ? 'startklar – lege zuerst dein eigenes Projekt an'
+        ? studioAccess
+          ? 'startklar – lege zuerst dein eigenes Projekt an'
+          : 'startklar – stempel einfach mit „Ohne Projekt“'
         : 'noch keine Zeit heute erfasst';
 
   const statusPill = active
@@ -259,6 +295,11 @@ export function HomeScreen() {
   const greeting = greetingFor(today);
   const nextAbsence = upcomingAbsences[0] ?? null;
   const nextAbsenceDays = nextAbsence ? workingDaysBetween(nextAbsence.startDate, nextAbsence.endDate, state.settings) : 0;
+  const nextPendingRequest = pendingVacationRequests[0] ?? null;
+  const nextPendingRequestDays = nextPendingRequest
+    ? workingDaysBetween(nextPendingRequest.startDate, nextPendingRequest.endDate, state.settings)
+    : 0;
+  const furtherPendingRequests = Math.max(0, pendingVacationRequests.length - 1);
   const nextAbsenceActive = nextAbsence ? nextAbsence.startDate <= todayK && nextAbsence.endDate >= todayK : false;
   const nextAbsenceStartsIn = nextAbsence
     ? differenceInCalendarDays(new Date(`${nextAbsence.startDate}T00:00:00`), today)
@@ -358,17 +399,19 @@ export function HomeScreen() {
                   </select>
                   <ChevronDown className="clock-select__chevron" size={15} aria-hidden="true" />
                 </div>
-                <button
-                  type="button"
-                  className="clock-add-btn"
-                  onClick={() => setProjectModalOpen(true)}
-                  aria-label="Neues Projekt anlegen"
-                  title="Neues Projekt anlegen"
-                >
-                  <Plus size={16} aria-hidden="true" />
-                </button>
+                {studioAccess && (
+                  <button
+                    type="button"
+                    className="clock-add-btn"
+                    onClick={() => setProjectModalOpen(true)}
+                    aria-label="Neues Projekt anlegen"
+                    title="Neues Projekt anlegen"
+                  >
+                    <Plus size={16} aria-hidden="true" />
+                  </button>
+                )}
               </>
-            ) : (
+            ) : studioAccess ? (
               <button
                 type="button"
                 className="clock-select-wrap clock-select-wrap--link"
@@ -376,6 +419,10 @@ export function HomeScreen() {
               >
                 <Plus size={15} aria-hidden="true" /> Eigenes Projekt anlegen
               </button>
+            ) : (
+              <span className="clock-card__project-empty">
+                Ohne Projekt – die Kategorien legt die Studioleitung an.
+              </span>
             )}
           </div>
 
@@ -390,7 +437,7 @@ export function HomeScreen() {
           )}
 
           <div className="clock-card__actions">
-            {!active && activeProjects.length === 0 && (
+            {!active && activeProjects.length === 0 && studioAccess && (
               <>
                 <button
                   type="button"
@@ -413,7 +460,7 @@ export function HomeScreen() {
                 </button>
               </>
             )}
-            {!active && activeProjects.length > 0 && (
+            {!active && (activeProjects.length > 0 || !studioAccess) && (
               <>
                 <button type="button" className="btn btn--accent btn--lg clock-action-main" onClick={handleClockIn}>
                   <Play size={18} fill="currentColor" aria-hidden="true" />
@@ -539,6 +586,21 @@ export function HomeScreen() {
         </section>
       </div>
 
+      {ruleHints.length > 0 && (
+        <div className="home-rule-hints" aria-live="polite" aria-label="Hinweise zu Arbeitszeit-Regeln">
+          {ruleHints.map((hint) => (
+            <p
+              key={hint.id}
+              className={`rule-hint ${hint.tone === 'danger' ? 'rule-hint--danger' : ''}`}
+              role="note"
+            >
+              <AlertCircle size={15} aria-hidden="true" />
+              <span>{hint.text}</span>
+            </p>
+          ))}
+        </div>
+      )}
+
       <div className="home-row home-row--charts">
         <section className="card week-card">
           <header className="card-head">
@@ -587,7 +649,11 @@ export function HomeScreen() {
               <p className="card-kicker">Projekte</p>
               <h2 className="card-title">Wo deine Zeit hingeht</h2>
             </div>
-            <Link to="/projekte" className="icon-btn icon-btn--soft" aria-label="Alle Projekte ansehen">
+            <Link
+              to={studioAccess ? '/projekte' : '/zeiten'}
+              className="icon-btn icon-btn--soft"
+              aria-label={studioAccess ? 'Alle Projekte ansehen' : 'Alle Zeiten ansehen'}
+            >
               <ArrowRight size={17} aria-hidden="true" />
             </Link>
           </header>
@@ -636,11 +702,17 @@ export function HomeScreen() {
               compact
               icon={<FolderKanban size={22} />}
               title="Noch keine Projekte"
-              description="Lege dein erstes Projekt selbst an – Kategorie, kurze Notiz und Farbe bestimmst du."
+              description={
+                studioAccess
+                  ? 'Lege dein erstes Projekt selbst an – Kategorie, kurze Notiz und Farbe bestimmst du.'
+                  : 'Die Studioleitung legt die Kategorien an. Deine Zeiten erfasst du trotzdem – wähle einfach „Ohne Projekt“.'
+              }
               action={
-                <button type="button" className="btn btn--soft btn--sm" onClick={() => setProjectModalOpen(true)}>
-                  <Plus size={15} aria-hidden="true" /> Eigenes Projekt anlegen
-                </button>
+                studioAccess ? (
+                  <button type="button" className="btn btn--soft btn--sm" onClick={() => setProjectModalOpen(true)}>
+                    <Plus size={15} aria-hidden="true" /> Eigenes Projekt anlegen
+                  </button>
+                ) : undefined
               }
             />
           )}
@@ -779,6 +851,32 @@ export function HomeScreen() {
             </Link>
           </header>
 
+          {nextPendingRequest && (
+            <div className="upcoming upcoming--pending">
+              <div className="upcoming__top">
+                <span className="badge badge--pending">In Bearbeitung</span>
+                <span className="upcoming__when">wartet auf Entscheidung</span>
+              </div>
+              <p className="upcoming__dates">
+                {formatDateRange(
+                  new Date(`${nextPendingRequest.startDate}T00:00:00`),
+                  new Date(`${nextPendingRequest.endDate}T00:00:00`),
+                )}
+              </p>
+              <p className="upcoming__meta">
+                Urlaub beantragt · {nextPendingRequestDays}{' '}
+                {pluralize(nextPendingRequestDays, 'Arbeitstag', 'Arbeitstage')}
+                {furtherPendingRequests > 0
+                  ? ` · ${furtherPendingRequests} ${pluralize(furtherPendingRequests, 'weiterer Antrag', 'weitere Anträge')} in Bearbeitung`
+                  : ''}
+              </p>
+              <p className="upcoming__note">
+                Dein Antrag ist in Bearbeitung, bis er genehmigt oder abgelehnt wird.
+                {nextPendingRequest.note ? ` Notiz: ${nextPendingRequest.note}` : ''}
+              </p>
+            </div>
+          )}
+
           {nextAbsence ? (
             <div className={`upcoming ${nextAbsenceActive ? 'is-current' : ''}`}>
               <div className="upcoming__top">
@@ -794,12 +892,14 @@ export function HomeScreen() {
               <p className="upcoming__note">{nextAbsence.note || 'Keine Notiz hinterlegt.'}</p>
             </div>
           ) : (
-            <EmptyState
-              compact
-              icon={<Palmtree size={22} />}
-              title="Freie Tage im Blick"
-              description="Reiche deinen Urlaub ein – mit Bestätigung per E-Mail und Genehmigung."
-            />
+            !nextPendingRequest && (
+              <EmptyState
+                compact
+                icon={<Palmtree size={22} />}
+                title="Freie Tage im Blick"
+                description="Reiche deinen Urlaub ein – mit Bestätigung per E-Mail und Genehmigung."
+              />
+            )
           )}
 
           <div className="upcoming-card__foot">
@@ -823,11 +923,13 @@ export function HomeScreen() {
         entry={editEntry}
         defaultProjectId={selectedProjectId || null}
       />
-      <ProjectModal
-        open={projectModalOpen}
-        onClose={() => setProjectModalOpen(false)}
-        onSaved={(project) => setManualProjectId(project.id)}
-      />
+      {studioAccess && (
+        <ProjectModal
+          open={projectModalOpen}
+          onClose={() => setProjectModalOpen(false)}
+          onSaved={(project) => setManualProjectId(project.id)}
+        />
+      )}
     </div>
   );
 }

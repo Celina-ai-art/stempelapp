@@ -10,8 +10,9 @@ import {
   buildSubmissionEmail,
   sendEmail,
 } from './email.js';
-import { loadRequest, saveRequest, isValidRequestId } from './store.js';
+import { listJson, loadRequest, saveRequest, isValidRequestId } from './store.js';
 import { signToken, verifyToken } from './tokens.js';
+import { getSessionUser, requireChef } from './users.js';
 
 export class ApiError extends Error {
   constructor(status, message, extra = null) {
@@ -98,6 +99,9 @@ export function sanitizeRequest(request) {
     decidedAt: request.decidedAt ?? null,
     rejectionReason: request.rejectionReason ?? null,
     emailStatus: request.emailStatus ?? {},
+    // Von einem angemeldeten Konto eingereicht: Entscheidung nur durch die Studioleitung.
+    ownerBound: Boolean(request.ownerId),
+    decidedByName: typeof request.decidedByName === 'string' ? request.decidedByName : '',
   };
 }
 
@@ -120,6 +124,10 @@ function requireSecret() {
 export async function createVacationRequest(request, rawBody) {
   const secret = requireSecret();
   const input = normalizeVacationInput(rawBody);
+  // Angemeldete Mitarbeiter:innen: Der Antrag gehört zu ihrem Konto und kann
+  // ausschließlich von der Studioleitung entschieden werden. Gäste-Anträge
+  // (lokaler Modus) bleiben über den signierten Link entscheidbar.
+  const sessionUser = await getSessionUser(request).catch(() => null);
   const id = crypto.randomUUID();
   const manageToken = crypto.randomBytes(24).toString('base64url');
   const nowIso = new Date().toISOString();
@@ -133,6 +141,8 @@ export async function createVacationRequest(request, rawBody) {
     decidedAt: null,
     rejectionReason: null,
     manageToken,
+    ownerId: sessionUser?.id ?? null,
+    ownerRole: sessionUser?.role ?? null,
     emailStatus: {},
   };
 
@@ -165,7 +175,9 @@ export async function createVacationRequest(request, rawBody) {
 
   return {
     request: sanitizeRequest(record),
-    approvalUrl,
+    // Der Genehmigungslink wird bei kontogebundenen Anträgen nicht an den
+    // Browser der antragstellenden Person zurückgegeben (kein Selbst-Genehmigen).
+    approvalUrl: record.ownerId ? undefined : approvalUrl,
     manageToken,
   };
 }
@@ -202,10 +214,35 @@ async function loadOrThrow(id) {
   return found;
 }
 
-export async function getDecisionPreview(token) {
+/** Alle offenen Urlaubsanträge für die Studioleitung (ohne Tokens). */
+export async function listPendingRequests() {
+  let loaded;
+  try {
+    loaded = await listJson('vacation-requests/');
+  } catch (error) {
+    throw safeLoadError(error);
+  }
+  return loaded
+    .map((entry) => entry.data)
+    .filter((item) => item && item.status === 'pending' && isValidRequestId(item.id))
+    .map(sanitizeRequest)
+    .sort((a, b) => String(a.startDate).localeCompare(String(b.startDate)) || String(a.createdAt).localeCompare(String(b.createdAt)));
+}
+
+function canDecideRequest(sessionUser, record) {
+  if (!record.ownerId) return true;
+  return sessionUser?.role === 'chef';
+}
+
+export async function getDecisionPreview(request, token) {
   const id = requireTokenRequest(token);
   const record = await loadOrThrow(id);
-  return { request: sanitizeRequest(record) };
+  const sessionUser = await getSessionUser(request).catch(() => null);
+  return {
+    request: sanitizeRequest(record),
+    canDecide: canDecideRequest(sessionUser, record),
+    viewerRole: sessionUser?.role ?? null,
+  };
 }
 
 async function persistOrThrow(record) {
@@ -218,13 +255,36 @@ async function persistOrThrow(record) {
 
 export async function decideRequest(request, rawBody) {
   if (!rawBody || typeof rawBody !== 'object') throw new ApiError(400, 'Ungültige Anfrage.');
-  const id = requireTokenRequest(rawBody.token);
   const decision = rawBody.decision === 'approved' || rawBody.decision === 'rejected' ? rawBody.decision : null;
   if (!decision) throw new ApiError(400, 'Bitte wähle „genehmigen“ oder „ablehnen“.');
   const reason = typeof rawBody.reason === 'string' ? rawBody.reason.trim() : '';
   if (reason.length > 280) throw new ApiError(400, 'Die Begründung darf höchstens 280 Zeichen lang sein.');
 
+  let id;
+  let chef = null;
+  if (typeof rawBody.token === 'string' && rawBody.token) {
+    id = requireTokenRequest(rawBody.token);
+    if (isValidRequestId(id)) {
+      const preview = await loadOrThrow(id).catch(() => null);
+      if (preview?.ownerId) {
+        const sessionUser = await getSessionUser(request).catch(() => null);
+        if (sessionUser?.role !== 'chef') {
+          throw new ApiError(403, 'Nur die Studioleitung kann Urlaubsanträge genehmigen oder ablehnen.');
+        }
+        chef = sessionUser;
+      }
+    }
+  } else {
+    // Entscheidung direkt aus der App – ausschließlich für die Studioleitung.
+    chef = await requireChef(request, 'Nur die Studioleitung kann Urlaubsanträge genehmigen oder ablehnen.');
+    id = typeof rawBody.id === 'string' ? rawBody.id : '';
+    if (!isValidRequestId(id)) throw new ApiError(400, 'Ungültige Anfrage.');
+  }
+
   const record = await loadOrThrow(id);
+  if (!canDecideRequest(chef, record)) {
+    throw new ApiError(403, 'Nur die Studioleitung kann Urlaubsanträge genehmigen oder ablehnen.');
+  }
   if (record.status !== 'pending') {
     const label =
       record.status === 'approved'
@@ -240,6 +300,7 @@ export async function decideRequest(request, rawBody) {
   record.decidedAt = nowIso;
   record.updatedAt = nowIso;
   record.rejectionReason = decision === 'rejected' ? reason || null : null;
+  if (chef?.name) record.decidedByName = chef.name;
 
   const baseUrl = getBaseUrl(request);
   const delivery = await sendEmail(buildDecisionEmail(record, decision, baseUrl));

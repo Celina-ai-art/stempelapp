@@ -2,12 +2,15 @@ import { useEffect } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { RequireAuth } from './components/RequireAuth';
+import { StudioOnly } from './components/RequireAccess';
 import { AppProvider, useApp } from './context/AppContext';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { resolveTheme } from './lib/theme';
 import { AbsencesScreen } from './screens/AbsencesScreen';
 import { ApprovalScreen } from './screens/ApprovalScreen';
+import { CalendarScreen } from './screens/CalendarScreen';
+import { FeedbackScreen } from './screens/FeedbackScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { LoginScreen } from './screens/LoginScreen';
 import { MeinBereichScreen } from './screens/MeinBereichScreen';
@@ -54,10 +57,25 @@ export default function App() {
               <Route element={<AppShell />}>
                 <Route path="/" element={<HomeScreen />} />
                 <Route path="/zeiten" element={<TimesScreen />} />
-                <Route path="/projekte" element={<ProjectsScreen />} />
+                <Route path="/kalender" element={<CalendarScreen />} />
+                <Route
+                  path="/projekte"
+                  element={
+                    <StudioOnly area="projekte">
+                      <ProjectsScreen />
+                    </StudioOnly>
+                  }
+                />
                 <Route path="/berichte" element={<ReportsScreen />} />
                 <Route path="/abwesenheiten" element={<AbsencesScreen />} />
-                <Route path="/einstellungen" element={<SettingsScreen />} />
+                <Route
+                  path="/einstellungen"
+                  element={
+                    <StudioOnly area="einstellungen">
+                      <SettingsScreen />
+                    </StudioOnly>
+                  }
+                />
                 <Route path="/mehr" element={<MoreScreen />} />
                 <Route
                   path="/mein-bereich"
@@ -72,6 +90,14 @@ export default function App() {
                   element={
                     <RequireAuth>
                       <MessagesScreen />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/feedback"
+                  element={
+                    <RequireAuth>
+                      <FeedbackScreen />
                     </RequireAuth>
                   }
                 />

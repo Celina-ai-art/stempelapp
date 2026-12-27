@@ -14,6 +14,7 @@ import type {
   VacationStatus,
 } from '../types';
 import { ABSENCE_TYPES } from './catalog';
+import { normalizeEmploymentType } from './employment';
 import { downloadTextFile, toDateKeySafe } from './format';
 import { PROJECT_COLORS } from './palette';
 import { APP_VERSION, cloneDefaultSettings } from './seed';
@@ -45,6 +46,7 @@ function normalizeSettings(value: unknown): Settings {
     : 0;
   const themes: ThemeMode[] = ['light', 'dark', 'system'];
   const theme = themes.includes(value.theme as ThemeMode) ? (value.theme as ThemeMode) : base.theme;
+  const employmentType = normalizeEmploymentType(value.employmentType ?? base.employmentType);
 
   return {
     name,
@@ -55,6 +57,7 @@ function normalizeSettings(value: unknown): Settings {
     vacationDays,
     roundingMinutes,
     theme,
+    employmentType,
   };
 }
 
@@ -183,6 +186,8 @@ function normalizeVacationRequest(value: unknown, index: number): VacationReques
     emailStatus: normalizeEmailStatus(value.emailStatus),
     approvalUrl: typeof value.approvalUrl === 'string' ? value.approvalUrl : undefined,
     manageToken: typeof value.manageToken === 'string' ? value.manageToken : undefined,
+    ownerBound: value.ownerBound === true ? true : undefined,
+    decidedByName: typeof value.decidedByName === 'string' ? value.decidedByName.slice(0, 80) : undefined,
   };
 }
 

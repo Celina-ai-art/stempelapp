@@ -1,5 +1,5 @@
 export const APP_NAME = 'Stempel';
-export const APP_RELEASE = '1.7.0';
+export const APP_RELEASE = '1.8.0';
 export const APPROVAL_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export function getBaseUrl(request) {

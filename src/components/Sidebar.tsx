@@ -5,6 +5,7 @@ import {
   Clock,
   FolderKanban,
   LayoutDashboard,
+  Lightbulb,
   LogIn,
   MessageCircle,
   Monitor,
@@ -19,6 +20,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNow } from '../hooks/useNow';
 import { formatTimer, initialsOf } from '../lib/format';
 import { getProjectColor } from '../lib/palette';
+import { canManageStudio } from '../lib/permissions';
 import { cycleTheme } from '../lib/theme';
 import { getActiveEntry, getDayStats, rawEntrySeconds, todayKey } from '../lib/time';
 import { Brand } from './Logo';
@@ -26,6 +28,7 @@ import { Brand } from './Logo';
 const primaryItems = [
   { to: '/', label: 'Heute', icon: LayoutDashboard, end: true },
   { to: '/zeiten', label: 'Zeiten', icon: Clock, end: false },
+  { to: '/kalender', label: 'Kalender', icon: CalendarDays, end: false },
   { to: '/projekte', label: 'Projekte', icon: FolderKanban, end: false },
   { to: '/berichte', label: 'Berichte', icon: BarChart3, end: false },
 ];
@@ -53,6 +56,11 @@ export function Sidebar() {
   const today = getDayStats(todayKey(now), state, nowMs);
   const ThemeIcon = state.settings.theme === 'light' ? Sun : state.settings.theme === 'dark' ? Moon : Monitor;
   const nextTheme = cycleTheme(state.settings.theme);
+  // Mitarbeiter:innen sehen nur ihre eigenen Bereiche: Stempeluhr, Zeiten,
+  // Abwesenheiten, Berichte, Nachrichten, Mein Bereich und Ideen & Feedback.
+  const studioAccess = canManageStudio(user);
+  const visiblePrimary = primaryItems.filter((item) => studioAccess || item.to !== '/projekte');
+  const visibleSecondary = secondaryItems.filter((item) => studioAccess || item.to !== '/einstellungen');
 
   return (
     <aside className="sidebar">
@@ -66,7 +74,7 @@ export function Sidebar() {
 
       <nav className="sidebar__nav" aria-label="Hauptnavigation">
         <p className="sidebar__nav-label">Arbeiten</p>
-        {primaryItems.map((item) => {
+        {visiblePrimary.map((item) => {
           const Icon = item.icon;
           return (
             <NavLink
@@ -101,6 +109,13 @@ export function Sidebar() {
             </span>
           )}
         </NavLink>
+        <NavLink
+          to="/feedback"
+          className={({ isActive }) => `nav-item ${isActive ? 'is-active' : ''}`}
+        >
+          <Lightbulb size={19} strokeWidth={2} aria-hidden="true" />
+          <span>Ideen &amp; Feedback</span>
+        </NavLink>
         {user?.role === 'chef' && (
           <NavLink to="/team" className={({ isActive }) => `nav-item ${isActive ? 'is-active' : ''}`}>
             <UsersRound size={19} strokeWidth={2} aria-hidden="true" />
@@ -109,7 +124,7 @@ export function Sidebar() {
         )}
 
         <p className="sidebar__nav-label sidebar__nav-label--spaced">Organisieren</p>
-        {secondaryItems.map((item) => {
+        {visibleSecondary.map((item) => {
           const Icon = item.icon;
           return (
             <NavLink

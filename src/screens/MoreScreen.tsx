@@ -3,10 +3,12 @@ import { Link } from 'react-router-dom';
 import {
   BarChart3,
   CalendarDays,
+  CalendarRange,
   CheckCircle2,
   ChevronRight,
   Database,
   Download,
+  Lightbulb,
   LogIn,
   MessageCircle,
   Monitor,
@@ -25,7 +27,9 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { downloadBackup } from '../lib/backup';
+import { employmentTypeLabel, normalizeEmploymentType } from '../lib/employment';
 import { initialsOf } from '../lib/format';
+import { canManageStudio, isRestrictedEmployee } from '../lib/permissions';
 import { APP_RELEASE } from '../lib/seed';
 import { cycleTheme } from '../lib/theme';
 import type { ThemeMode } from '../types';
@@ -44,6 +48,13 @@ export function MoreScreen() {
   const [installHelpOpen, setInstallHelpOpen] = useState(false);
   const nextTheme = cycleTheme(state.settings.theme);
   const ThemeIcon = state.settings.theme === 'light' ? Sun : state.settings.theme === 'dark' ? Moon : Monitor;
+  const restricted = isRestrictedEmployee(user);
+  const studioAccess = canManageStudio(user);
+  const profileRole = user
+    ? user.role === 'chef'
+      ? 'Studioleitung'
+      : `Mitarbeiter:in · ${employmentTypeLabel(normalizeEmploymentType(user.employmentType))}`
+    : '';
 
   const handleExport = () => {
     downloadBackup(state);
@@ -87,7 +98,11 @@ export function MoreScreen() {
             Alles an <em>einem Ort.</em>
           </>
         }
-        subtitle="Dein Bereich, private Nachrichten, Team, freie Tage und Einstellungen – schnell erreichbar."
+        subtitle={
+          restricted
+            ? 'Dein Bereich, private Nachrichten, freie Tage, Berichte und Ideen & Feedback – schnell erreichbar.'
+            : 'Dein Bereich, private Nachrichten, Team, freie Tage, Ideen & Feedback und Einstellungen – schnell erreichbar.'
+        }
       />
 
       {user ? (
@@ -97,7 +112,7 @@ export function MoreScreen() {
           </span>
           <span className="more-profile__text">
             <strong>{user.name}</strong>
-            <small>{user.role === 'chef' ? 'Studioleitung' : 'Mitarbeiter:in'} · Angemeldet</small>
+            <small>{profileRole} · Angemeldet</small>
           </span>
           <ChevronRight size={19} aria-hidden="true" />
         </Link>
@@ -108,7 +123,7 @@ export function MoreScreen() {
           </span>
           <span className="more-profile__text">
             <strong>Team-Login</strong>
-            <small>Anmelden für Mein Bereich, Team &amp; private Nachrichten</small>
+            <small>Anmelden für Mein Bereich, Ideen &amp; Feedback und private Nachrichten</small>
           </span>
           <ChevronRight size={19} aria-hidden="true" />
         </Link>
@@ -136,14 +151,28 @@ export function MoreScreen() {
           </span>
           <ChevronRight size={18} aria-hidden="true" />
         </Link>
+        <Link to="/feedback" className="card more-tile more-tile--lilac">
+          <span className="more-tile__icon" aria-hidden="true">
+            <Lightbulb size={21} />
+          </span>
+          <span className="more-tile__text">
+            <strong>Ideen &amp; Feedback</strong>
+            <small>
+              {user?.role === 'chef'
+                ? 'Ideen und Erfahrungen aus dem Team lesen und beantworten'
+                : 'Erfahrung teilen und Ideen an die Studioleitung schicken'}
+            </small>
+          </span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </Link>
         {user?.role === 'chef' && (
-          <Link to="/team" className="card more-tile more-tile--lilac">
+          <Link to="/team" className="card more-tile more-tile--sky">
             <span className="more-tile__icon" aria-hidden="true">
               <UsersRound size={21} />
             </span>
             <span className="more-tile__text">
               <strong>Team</strong>
-              <small>Zugänge, Rollen &amp; Passwörter verwalten</small>
+              <small>Zugänge, Rollen, Mitarbeiter-Typen &amp; Passwörter verwalten</small>
             </span>
             <ChevronRight size={18} aria-hidden="true" />
           </Link>
@@ -158,6 +187,16 @@ export function MoreScreen() {
           </span>
           <ChevronRight size={18} aria-hidden="true" />
         </Link>
+        <Link to="/kalender" className="card more-tile more-tile--sage">
+          <span className="more-tile__icon" aria-hidden="true">
+            <CalendarRange size={21} />
+          </span>
+          <span className="more-tile__text">
+            <strong>Kalender</strong>
+            <small>Urlaub, Krankheit &amp; Zeiten Tag für Tag</small>
+          </span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </Link>
         <Link to="/berichte" className="card more-tile more-tile--sage">
           <span className="more-tile__icon" aria-hidden="true">
             <BarChart3 size={21} />
@@ -168,16 +207,18 @@ export function MoreScreen() {
           </span>
           <ChevronRight size={18} aria-hidden="true" />
         </Link>
-        <Link to="/einstellungen" className="card more-tile more-tile--sky">
-          <span className="more-tile__icon" aria-hidden="true">
-            <Settings2 size={21} />
-          </span>
-          <span className="more-tile__text">
-            <strong>Einstellungen</strong>
-            <small>Profil, Wochenplan &amp; Design</small>
-          </span>
-          <ChevronRight size={18} aria-hidden="true" />
-        </Link>
+        {studioAccess && (
+          <Link to="/einstellungen" className="card more-tile more-tile--sky">
+            <span className="more-tile__icon" aria-hidden="true">
+              <Settings2 size={21} />
+            </span>
+            <span className="more-tile__text">
+              <strong>Einstellungen</strong>
+              <small>Profil, Wochenplan &amp; Design</small>
+            </span>
+            <ChevronRight size={18} aria-hidden="true" />
+          </Link>
+        )}
         <button type="button" className="card more-tile more-tile--lilac" onClick={() => setTheme(nextTheme)}>
           <span className="more-tile__icon" aria-hidden="true">
             <ThemeIcon size={21} />
@@ -202,21 +243,29 @@ export function MoreScreen() {
           </span>
           {installed ? <CheckCircle2 size={18} aria-hidden="true" /> : <Download size={18} aria-hidden="true" />}
         </button>
-        <button type="button" className="card more-tile more-tile--butter more-tile--wide" onClick={handleExport}>
-          <span className="more-tile__icon" aria-hidden="true">
-            <Database size={21} />
-          </span>
-          <span className="more-tile__text">
-            <strong>Backup exportieren</strong>
-            <small>Alle Zeiten, Projekte und Einstellungen als JSON sichern</small>
-          </span>
-          <ChevronRight size={18} aria-hidden="true" />
-        </button>
+        {studioAccess && (
+          <button type="button" className="card more-tile more-tile--butter more-tile--wide" onClick={handleExport}>
+            <span className="more-tile__icon" aria-hidden="true">
+              <Database size={21} />
+            </span>
+            <span className="more-tile__text">
+              <strong>Backup exportieren</strong>
+              <small>Alle Zeiten, Projekte und Einstellungen als JSON sichern</small>
+            </span>
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       <p className="more-foot">
-        Stempel Studio {APP_RELEASE} · Deine Zeiten bleiben lokal in diesem Browser. Import und weitere Datenoptionen
-        findest du in den <Link to="/einstellungen">Einstellungen</Link>.
+        Stempel Studio {APP_RELEASE} · Deine Zeiten bleiben lokal in diesem Browser.{' '}
+        {studioAccess ? (
+          <>
+            Import und weitere Datenoptionen findest du in den <Link to="/einstellungen">Einstellungen</Link>.
+          </>
+        ) : (
+          'Projekte, Einstellungen und Team verwaltet die Studioleitung.'
+        )}
       </p>
 
       <Modal

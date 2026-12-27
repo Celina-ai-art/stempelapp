@@ -18,8 +18,14 @@ import { Modal } from '../components/Modal';
 import { PageHeader } from '../components/PageHeader';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import {
+  EMPLOYMENT_RULES,
+  EMPLOYMENT_TYPES,
+  employmentRuleBullets,
+  normalizeEmploymentType,
+} from '../lib/employment';
 import { formatDateMedium, initialsOf } from '../lib/format';
-import type { AdminUser, DirectoryUser, UserRole } from '../types';
+import type { AdminUser, DirectoryUser, EmploymentType, UserRole } from '../types';
 
 function roleLabel(role: UserRole): string {
   return role === 'chef' ? 'Studioleitung' : 'Mitarbeiter:in';
@@ -85,6 +91,7 @@ function MemberModal({ open, onClose, member, isSelf, onSaved }: MemberModalProp
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<UserRole>('mitarbeiter');
+  const [employmentType, setEmploymentType] = useState<EmploymentType>('vollzeit');
   const [active, setActive] = useState(true);
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -98,12 +105,14 @@ function MemberModal({ open, onClose, member, isSelf, onSaved }: MemberModalProp
       setName(member.name);
       setEmail(member.email);
       setRole(member.role);
+      setEmploymentType(normalizeEmploymentType(member.employmentType));
       setActive(member.active !== false);
       setPassword('');
     } else {
       setName('');
       setEmail('');
       setRole('mitarbeiter');
+      setEmploymentType('vollzeit');
       setActive(true);
       setPassword('');
     }
@@ -135,6 +144,7 @@ function MemberModal({ open, onClose, member, isSelf, onSaved }: MemberModalProp
           name: name.trim(),
           email: email.trim(),
           role,
+          employmentType,
           active,
           ...(password && !isSelf ? { password } : {}),
         }),
@@ -142,7 +152,7 @@ function MemberModal({ open, onClose, member, isSelf, onSaved }: MemberModalProp
     } else {
       result = await teamRequest('/api/team', {
         method: 'POST',
-        body: JSON.stringify({ name: name.trim(), email: email.trim(), role, password }),
+        body: JSON.stringify({ name: name.trim(), email: email.trim(), role, employmentType, password }),
       });
     }
     setSaving(false);
@@ -288,6 +298,37 @@ function MemberModal({ open, onClose, member, isSelf, onSaved }: MemberModalProp
               member && <p className="form-hint">Bei Passwort-Reset werden alle laufenden Sitzungen dieser Person abgemeldet.</p>
             )}
           </div>
+        </div>
+
+        <div className="form-field">
+          <label className="form-label" htmlFor={`${formId}-employment`}>
+            Mitarbeiter-Typ
+          </label>
+          <select
+            id={`${formId}-employment`}
+            className="input select"
+            value={employmentType}
+            onChange={(event) => {
+              setEmploymentType(event.target.value as EmploymentType);
+              setError(null);
+            }}
+          >
+            {EMPLOYMENT_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {EMPLOYMENT_RULES[type].label}
+              </option>
+            ))}
+          </select>
+          <p className="form-hint">{EMPLOYMENT_RULES[employmentType].summary}</p>
+          <ul className="employment-rules">
+            {employmentRuleBullets(employmentType).map((rule) => (
+              <li key={rule}>{rule}</li>
+            ))}
+          </ul>
+          <p className="form-hint">
+            Die Person übernimmt die Vorgaben beim nächsten Öffnen der App in ihren Einstellungen; Abweichungen werden
+            dort und bei der Zeiterfassung als Hinweis angezeigt.
+          </p>
         </div>
 
         {member && (
@@ -521,6 +562,8 @@ export function TeamScreen() {
             {sortedMembers.map((member) => {
               const isSelf = member.id === user.id;
               const active = member.active !== false;
+              const memberType = normalizeEmploymentType(member.employmentType);
+              const memberRule = EMPLOYMENT_RULES[memberType];
               return (
                 <article key={member.id} className={`team-row ${active ? '' : 'is-inactive'}`}>
                   <span className="chat-avatar" style={{ backgroundColor: member.color }} aria-hidden="true">
@@ -533,10 +576,18 @@ export function TeamScreen() {
                       <span className={`badge ${member.role === 'chef' ? 'badge--sky' : 'badge--neutral'}`}>
                         {roleLabel(member.role)}
                       </span>
+                      <span
+                        className={`badge ${memberType === 'student' ? 'badge--pending' : 'badge--mint'}`}
+                        title={memberRule.summary}
+                      >
+                        {memberRule.shortLabel}
+                      </span>
                       {!active && <span className="badge badge--rose">Deaktiviert</span>}
                     </div>
                     <span className="team-row__email">{member.email}</span>
-                    <span className="team-row__meta">Dabei seit {formatDateMedium(new Date(member.createdAt))}</span>
+                    <span className="team-row__meta">
+                      Dabei seit {formatDateMedium(new Date(member.createdAt))} · {memberRule.summary}
+                    </span>
                   </div>
                   <div className="team-row__actions">
                     {!isSelf && active && (

@@ -12,6 +12,7 @@ import {
   sanitizeDirectoryUser,
   saveUser,
   validateEmail,
+  validateEmploymentType,
   validateName,
   validatePassword,
   validateRole,
@@ -45,6 +46,7 @@ export default async function handler(request, response) {
       const email = validateEmail(body.email);
       const password = validatePassword(body.password);
       const role = validateRole(body.role || 'mitarbeiter');
+      const employmentType = validateEmploymentType(body.employmentType || 'vollzeit');
       if (users.some((user) => user.email === email)) {
         throw new ApiError(409, 'Für diese E-Mail-Adresse gibt es bereits ein Konto.');
       }
@@ -53,6 +55,7 @@ export default async function handler(request, response) {
         email,
         password,
         role,
+        employmentType,
         color: body.color,
         existingCount: users.length,
       });
@@ -70,6 +73,7 @@ export default async function handler(request, response) {
     const updated = { ...existing };
     if ('name' in body) updated.name = validateName(body.name);
     if ('role' in body) updated.role = validateRole(body.role);
+    if ('employmentType' in body) updated.employmentType = validateEmploymentType(body.employmentType);
     if ('active' in body) updated.active = body.active === true;
     if ('email' in body && body.email !== existing.email) {
       const email = validateEmail(body.email);

@@ -673,6 +673,37 @@
   margin-top: 1px;
 }
 
+.rule-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 9px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--butter-ink);
+  background: color-mix(in srgb, var(--butter) 42%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--butter-ink) 22%, transparent);
+  border-radius: 12px;
+}
+
+.rule-hint svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.rule-hint--danger {
+  color: var(--danger-ink);
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--danger-ink) 26%, transparent);
+}
+
+.rule-hint--ok {
+  color: var(--mint-ink);
+  background: color-mix(in srgb, var(--pastel-mint) 55%, var(--surface));
+  border-color: color-mix(in srgb, var(--mint-ink) 22%, transparent);
+}
+
 .form-error {
   display: flex;
   align-items: flex-start;

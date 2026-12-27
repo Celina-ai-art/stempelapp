@@ -6,7 +6,7 @@ export default async function handler(request, response) {
     if (request.method === 'GET') {
       const rawToken = request.query?.token;
       const token = Array.isArray(rawToken) ? rawToken[0] : String(rawToken ?? '');
-      const result = await getDecisionPreview(token);
+      const result = await getDecisionPreview(request, token);
       return sendJson(response, 200, { ok: true, ...result });
     }
 

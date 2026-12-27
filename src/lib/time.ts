@@ -169,6 +169,20 @@ export function workEntrySeconds(
 ): number {
   const credit = workEntryCreditSeconds(work, projects);
   if (credit !== null) return credit;
+  return actualWorkEntrySeconds(work, entries, nowMs, roundingMinutes);
+}
+
+/**
+ * Tatsächlich gestempelte Netto-Arbeitszeit eines Arbeitsblocks – ohne
+ * Sonderregeln wie die Azubispot-Gutschrift. Wird für die Prüfung gesetzlicher
+ * Arbeitszeit- und Pausenregeln benötigt.
+ */
+export function actualWorkEntrySeconds(
+  work: TimeEntry,
+  entries: TimeEntry[],
+  nowMs: number = Date.now(),
+  roundingMinutes: RoundingMinutes = 0,
+): number {
   const net = Math.max(0, rawEntrySeconds(work, nowMs) - linkedBreakSecondsForWork(work, entries));
   if (work.type === 'work' && work.end !== null) {
     return roundSeconds(net, roundingMinutes);

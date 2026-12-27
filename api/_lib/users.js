@@ -10,6 +10,7 @@ export const SESSION_COOKIE = 'stempel_session';
 export const USER_COLORS = ['#2b3bff', '#ff5c35', '#0b9b78', '#8b5cf6', '#d98a00', '#d6457a', '#128a8a', '#5b6475'];
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const ROLES = ['chef', 'mitarbeiter'];
+const EMPLOYMENT_TYPES = ['vollzeit', 'student'];
 
 function userPath(id) {
   return `${USER_PREFIX}${id}.json`;
@@ -44,6 +45,16 @@ export function validatePassword(value) {
 export function validateRole(value) {
   if (!ROLES.includes(value)) throw new ApiError(400, 'Unbekannte Rolle.');
   return value;
+}
+
+export function validateEmploymentType(value) {
+  if (!EMPLOYMENT_TYPES.includes(value)) throw new ApiError(400, 'Unbekannter Mitarbeiter-Typ.');
+  return value;
+}
+
+/** Bestehende Konten ohne Angabe gelten als Vollzeit-Mitarbeiter:in. */
+export function normalizeEmploymentType(value) {
+  return EMPLOYMENT_TYPES.includes(value) ? value : 'vollzeit';
 }
 
 export function hashPassword(password) {
@@ -82,7 +93,7 @@ export async function listUsers() {
     .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
 }
 
-export function createUserRecord({ name, email, password, role, color, existingCount = 0 }) {
+export function createUserRecord({ name, email, password, role, employmentType, color, existingCount = 0 }) {
   const nowIso = new Date().toISOString();
   const hashed = hashPassword(password);
   const chosenColor = USER_COLORS.includes(color) ? color : USER_COLORS[existingCount % USER_COLORS.length];
@@ -91,6 +102,7 @@ export function createUserRecord({ name, email, password, role, color, existingC
     name: validateName(name),
     email: validateEmail(email),
     role: validateRole(role),
+    employmentType: validateEmploymentType(employmentType ?? 'vollzeit'),
     color: chosenColor,
     active: true,
     passwordSalt: hashed.passwordSalt,
@@ -107,6 +119,7 @@ export function sanitizeSelf(user) {
     name: user.name,
     email: user.email,
     role: user.role,
+    employmentType: normalizeEmploymentType(user.employmentType),
     color: user.color,
     active: user.active !== false,
     createdAt: user.createdAt,
@@ -129,6 +142,7 @@ export function sanitizeAdminUser(user) {
     name: user.name,
     email: user.email,
     role: user.role,
+    employmentType: normalizeEmploymentType(user.employmentType),
     color: user.color,
     active: user.active !== false,
     createdAt: user.createdAt,
@@ -202,10 +216,10 @@ export async function requireSessionUser(request) {
   return user;
 }
 
-export async function requireChef(request) {
+export async function requireChef(request, message = 'Nur die Studioleitung kann das Team verwalten.') {
   const user = await requireSessionUser(request);
   if (user.role !== 'chef') {
-    throw new ApiError(403, 'Nur die Studioleitung kann das Team verwalten.');
+    throw new ApiError(403, message);
   }
   return user;
 }

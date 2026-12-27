@@ -6,6 +6,9 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 
 export type RoundingMinutes = 0 | 5 | 10 | 15;
 
+/** Mitarbeiter-Typ mit eigenen Soll- und Regelvorgaben. */
+export type EmploymentType = 'vollzeit' | 'student';
+
 export type ProjectColorId =
   | 'coral'
   | 'sage'
@@ -28,6 +31,8 @@ export interface Settings {
   vacationDays: number;
   roundingMinutes: RoundingMinutes;
   theme: ThemeMode;
+  /** Zuletzt angewendeter Mitarbeiter-Typ (wird von der Studioleitung im Team gesetzt). */
+  employmentType: EmploymentType;
 }
 
 export interface Project {
@@ -104,6 +109,10 @@ export interface VacationRequest {
   approvalUrl?: string;
   /** Nur lokal: Token, mit dem ein eigener Antrag zurückgezogen werden kann. */
   manageToken?: string;
+  /** Vom Server gesetzt: Antrag gehört zu einem angemeldeten Konto – nur die Studioleitung entscheidet. */
+  ownerBound?: boolean;
+  /** Name der Person, die den Antrag entschieden hat (Studioleitung). */
+  decidedByName?: string;
 }
 
 export interface VacationRequestInput {
@@ -161,6 +170,7 @@ export interface SessionUser {
   name: string;
   email: string;
   role: UserRole;
+  employmentType: EmploymentType;
   color: string;
   active: boolean;
   createdAt: string;
@@ -176,6 +186,7 @@ export interface DirectoryUser {
 
 export interface AdminUser extends DirectoryUser {
   email: string;
+  employmentType: EmploymentType;
   createdAt: string;
   updatedAt?: string;
 }
@@ -200,4 +211,24 @@ export interface ConversationSummary {
 export interface MessagesOverview {
   conversations: ConversationSummary[];
   directory: DirectoryUser[];
+}
+
+/* ---------- Ideen & Feedback ---------- */
+export type FeedbackCategory = 'idee' | 'verbesserung' | 'erfahrung' | 'fehler';
+export type FeedbackStatus = 'open' | 'done';
+
+export interface FeedbackItem {
+  id: string;
+  category: FeedbackCategory;
+  title: string;
+  text: string;
+  authorId: string;
+  authorName: string;
+  authorRole: UserRole;
+  createdAt: string;
+  updatedAt: string;
+  status: FeedbackStatus;
+  response: string;
+  respondedAt: string | null;
+  respondedByName: string;
 }

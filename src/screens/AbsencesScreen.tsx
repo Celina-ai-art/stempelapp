@@ -4,6 +4,8 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  Lock,
   Mail,
   Palmtree,
   Pencil,
@@ -15,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { ABSENCE_ICONS, AbsenceModal } from '../components/AbsenceModal';
+import { ChefVacationInbox } from '../components/ChefVacationInbox';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EmptyState } from '../components/EmptyState';
 import { PageHeader } from '../components/PageHeader';
@@ -77,7 +80,7 @@ const REQUEST_STATUS_ORDER: Record<VacationRequest['status'], number> = {
 function requestStatusBadge(status: VacationRequest['status']): { label: string; className: string } {
   switch (status) {
     case 'pending':
-      return { label: 'Eingereicht', className: 'badge badge--pending' };
+      return { label: 'In Bearbeitung', className: 'badge badge--pending' };
     case 'approved':
       return { label: 'Genehmigt', className: 'badge badge--mint' };
     case 'rejected':
@@ -352,7 +355,7 @@ export function AbsencesScreen() {
           <p className="abs-card__sub">
             {vacationUsed} von {vacationEntitlement} {pluralize(vacationEntitlement, 'Tag', 'Tagen')} genehmigt
             {vacationPending > 0
-              ? ` · ${vacationPending} ${pluralize(vacationPending, 'Tag', 'Tage')} beantragt`
+              ? ` · ${vacationPending} ${pluralize(vacationPending, 'Tag', 'Tage')} in Bearbeitung`
               : ''}
           </p>
         </section>
@@ -393,6 +396,8 @@ export function AbsencesScreen() {
         </section>
       </div>
 
+      <ChefVacationInbox onChanged={() => void handleSync()} />
+
       <section className="card requests-card">
         <header className="card-head">
           <div>
@@ -423,6 +428,7 @@ export function AbsencesScreen() {
               const emailInfo = emailInfoFor(request);
               const showApprovalFallback =
                 request.status === 'pending' &&
+                !request.ownerBound &&
                 Boolean(request.approvalUrl) &&
                 request.emailStatus?.approvalRequested !== 'sent';
               const decidedAtLabel =
@@ -443,6 +449,14 @@ export function AbsencesScreen() {
                       <CalendarDays size={14} aria-hidden="true" />
                       {formatDateRange(parseDateKey(request.startDate), parseDateKey(request.endDate))}
                     </p>
+                    {request.status === 'pending' && (
+                      <p className="request-row__status">
+                        <Clock size={14} aria-hidden="true" />
+                        <span>
+                          In Bearbeitung – wartet auf Genehmigung oder Ablehnung durch die Studioleitung.
+                        </span>
+                      </p>
+                    )}
                     {request.note && <p className="request-row__note">{request.note}</p>}
                     <p className="request-row__meta">
                       Eingereicht am {formatDateTime(request.createdAt)}
@@ -462,6 +476,15 @@ export function AbsencesScreen() {
                         <ShieldCheck size={15} aria-hidden="true" />
                         Genehmigungslink öffnen <span>(E-Mail noch nicht versendet)</span>
                       </a>
+                    )}
+                    {request.status === 'pending' && request.ownerBound && (
+                      <p className="request-row__owner-note">
+                        <Lock size={13} aria-hidden="true" />
+                        <span>
+                          Nur die Studioleitung kann diesen Antrag genehmigen oder ablehnen – sie sieht ihn in ihrem
+                          Bereich. Du musst nichts weiter tun.
+                        </span>
+                      </p>
                     )}
                   </div>
                   <div className="request-row__aside">
@@ -585,8 +608,8 @@ export function AbsencesScreen() {
       <div className="absence-footnote">
         <p>
           <strong>So wird gerechnet:</strong> Urlaub wird als Antrag eingereicht und erst nach der Genehmigung als
-          bezahlte Abwesenheit angerechnet – dein Tagessoll bleibt dann bestehen und gilt als erfüllt. Offene Anträge
-          werden noch nicht auf dein Urlaubskonto angerechnet. Krankheit und Feiertage werden direkt als bezahlte
+          bezahlte Abwesenheit angerechnet – dein Tagessoll bleibt dann bestehen und gilt als erfüllt. Anträge in
+          Bearbeitung werden noch nicht auf dein Urlaubskonto angerechnet. Krankheit und Feiertage werden direkt als bezahlte
           Abwesenheit gewertet; unbezahlte und sonstige Abwesenheiten setzen das Soll für den Zeitraum aus. Gezählt
           werden die Arbeitstage laut deinem Wochenplan.
         </p>

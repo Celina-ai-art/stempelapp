@@ -24,8 +24,10 @@ import type {
   VacationRequest,
   VacationRequestInput,
 } from '../types';
+import { useAuth } from './AuthContext';
 import { parseBackup } from '../lib/backup';
 import { createDefaultProjects } from '../lib/categories';
+import { applyEmploymentPreset, normalizeEmploymentType } from '../lib/employment';
 import { newId } from '../lib/id';
 import { createInitialState, STORAGE_KEY } from '../lib/seed';
 import { earliestEntryDate, getActiveEntry, sortEntriesDesc } from '../lib/time';
@@ -50,6 +52,11 @@ interface ListVacationResponse {
 }
 
 interface WithdrawVacationResponse {
+  ok: true;
+  request: VacationRequest;
+}
+
+interface DecideVacationResponse {
   ok: true;
   request: VacationRequest;
 }
@@ -79,6 +86,7 @@ interface AppContextValue {
   submitVacationRequest: (input: VacationRequestInput) => Promise<Result<VacationRequest>>;
   syncVacationRequests: () => Promise<Result<{ changed: number }>>;
   withdrawVacationRequest: (id: string) => Promise<Result<VacationRequest>>;
+  decideVacationRequest: (id: string, decision: 'approved' | 'rejected', reason?: string) => Promise<Result<VacationRequest>>;
   forgetVacationRequest: (id: string) => void;
 }
 
@@ -156,6 +164,7 @@ function sanitizeSettings(input: Settings, previous: Settings): Settings {
     vacationDays,
     roundingMinutes: input.roundingMinutes,
     theme: input.theme,
+    employmentType: normalizeEmploymentType(input.employmentType ?? previous.employmentType),
   };
 }
 
@@ -192,6 +201,7 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<Result<T
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
   const [state, setState] = useState<AppState>(readInitialState);
   const stateRef = useRef(state);
   const syncInFlight = useRef<Promise<Result<{ changed: number }>> | null>(null);
@@ -201,6 +211,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     stateRef.current = next;
     setState(next);
   }, []);
+
+  // Der Mitarbeiter-Typ wird von der Studioleitung im Team gepflegt. Ändert er
+  // sich, übernimmt der lokale Wochenplan einmalig die passende Vorgabe
+  // (Student: 40 Std./Woche, Vollzeit: 40 Std./Woche + mind. 20 Urlaubstage).
+  const authEmploymentType = user?.employmentType ?? null;
+  useEffect(() => {
+    if (!authEmploymentType) return;
+    if (stateRef.current.settings.employmentType === authEmploymentType) return;
+    commit((prev) => ({
+      ...prev,
+      settings: applyEmploymentPreset(prev.settings, authEmploymentType),
+    }));
+  }, [authEmploymentType, commit]);
 
   useEffect(() => {
     try {
@@ -856,6 +879,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
+  // Entscheidung der Studioleitung – der Server prüft die Rolle. Ist der Antrag
+  // auch lokal vorhanden (z. B. eigener Antrag der Studioleitung), wird der
+  // Status anschließend über den normalen Sync inkl. Abwesenheit übernommen.
+  const decideVacationRequest = useCallback(
+    async (id: string, decision: 'approved' | 'rejected', reason?: string): Promise<Result<VacationRequest>> => {
+      const result = await apiRequest<DecideVacationResponse>('/api/vacation-decision', {
+        method: 'POST',
+        body: JSON.stringify({
+          id,
+          decision,
+          reason: decision === 'rejected' ? reason?.trim() || undefined : undefined,
+        }),
+      });
+      if (!result.ok) return result;
+      const updated = result.data.request;
+      if (stateRef.current.vacationRequests.some((request) => request.id === id)) {
+        await syncVacationRequests();
+      }
+      return { ok: true, data: updated };
+    },
+    [syncVacationRequests],
+  );
+
   const forgetVacationRequest = useCallback(
     (id: string) => {
       commit((current) => {
@@ -897,6 +943,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       submitVacationRequest,
       syncVacationRequests,
       withdrawVacationRequest,
+      decideVacationRequest,
       forgetVacationRequest,
     }),
     [
@@ -925,6 +972,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       syncVacationRequests,
       withdrawVacationRequest,
       forgetVacationRequest,
+      decideVacationRequest,
     ],
   );
 

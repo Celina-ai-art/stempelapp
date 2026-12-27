@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  AlertCircle,
   CalendarDays,
   CheckCircle2,
   ChevronRight,
@@ -13,6 +14,7 @@ import {
   Palmtree,
   RotateCcw,
   Save,
+  Scale,
   Smartphone,
   Sun,
   Trash2,
@@ -22,9 +24,17 @@ import {
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PageHeader } from '../components/PageHeader';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { downloadBackup } from '../lib/backup';
+import {
+  EMPLOYMENT_RULES,
+  employmentRuleBullets,
+  normalizeEmploymentType,
+  vacationDaysHint,
+  weeklyPlanHint,
+} from '../lib/employment';
 import { formatNumber, initialsOf, parseDecimalInput } from '../lib/format';
 import { APP_RELEASE } from '../lib/seed';
 import { isValidEmail } from '../lib/validation';
@@ -53,6 +63,7 @@ interface PendingImport {
 
 export function SettingsScreen() {
   const { state, updateSettings, setTheme, clearAllData, importBackup, withdrawVacationRequest } = useApp();
+  const { user } = useAuth();
   const { toast } = useToast();
   const { canInstall, installed, isIos, isAndroid, promptInstall } = useInstallPrompt();
 
@@ -94,9 +105,28 @@ export function SettingsScreen() {
   const weeklyHours = parsedHours.reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0);
   const plannedDays = parsedHours.filter((value) => value > 0).length;
 
+  const activeEmploymentType = normalizeEmploymentType(user?.employmentType ?? state.settings.employmentType);
+  const employmentRule = EMPLOYMENT_RULES[activeEmploymentType];
+  const planHint = weeklyPlanHint(activeEmploymentType, weeklyHours);
+  const parsedVacation = parseDecimalInput(vacationInput);
+  const vacationHint =
+    parsedVacation !== null ? vacationDaysHint(activeEmploymentType, parsedVacation) : null;
+
   const markDirty = () => {
     setDirty(true);
     setFormError(null);
+  };
+
+  const handleApplyEmploymentPreset = () => {
+    setHoursInput(employmentRule.presetDailyHours.map((hour) => String(hour)));
+    if (employmentRule.minVacationDays !== null) {
+      const currentVacation = parseDecimalInput(vacationInput) ?? 0;
+      if (currentVacation < employmentRule.minVacationDays) {
+        setVacationInput(String(employmentRule.minVacationDays));
+      }
+    }
+    markDirty();
+    toast('Vorgabe übernommen – bitte noch speichern.', 'info');
   };
 
   const updateField = <K extends keyof Settings>(key: K, value: Settings[K]) => {
@@ -149,6 +179,7 @@ export function SettingsScreen() {
       dailyHours: parsedHours as Settings['dailyHours'],
       vacationDays: Math.round(vacation * 2) / 2,
       theme: state.settings.theme,
+      employmentType: normalizeEmploymentType(user?.employmentType ?? state.settings.employmentType),
     };
     updateSettings(next);
     setDirty(false);
@@ -249,6 +280,44 @@ export function SettingsScreen() {
               <span className="avatar avatar--lime avatar--sm">{initialsOf(form.name || 'Du')}</span>
               Vorschau: „{form.name.trim() ? `Hallo, ${namePreview}.` : 'Hallo, willkommen.'}“
             </p>
+          </div>
+
+          <div className="settings-section">
+            <div className="settings-section__head">
+              <span className="settings-section__icon settings-section__icon--teal" aria-hidden="true">
+                <Scale size={19} />
+              </span>
+              <div>
+                <h2 className="settings-section__title">Mitarbeiter-Typ &amp; Regeln</h2>
+                <p className="settings-section__desc">
+                  Dein Mitarbeiter-Typ wird von der Studioleitung im Team festgelegt. Daraus ergeben sich die Vorgaben
+                  für Wochenplan, Pausen und Urlaub.
+                </p>
+              </div>
+            </div>
+
+            <div className="employment-profile">
+              <div className="employment-profile__head">
+                <span className="employment-profile__label">Dein Mitarbeiter-Typ</span>
+                <strong className="employment-profile__value">{employmentRule.label}</strong>
+              </div>
+              <p className="employment-profile__summary">{employmentRule.summary}</p>
+              <ul className="employment-rules">
+                {employmentRuleBullets(activeEmploymentType).map((rule) => (
+                  <li key={rule}>{rule}</li>
+                ))}
+              </ul>
+              <div className="employment-profile__foot">
+                <span className="form-hint">
+                  {user
+                    ? 'Festgelegt durch die Studioleitung in „Team“. Abweichungen werden nur als Hinweis angezeigt.'
+                    : 'Melde dich an, damit dein Mitarbeiter-Typ aus dem Team übernommen wird.'}
+                </span>
+                <button type="button" className="btn btn--soft btn--sm" onClick={handleApplyEmploymentPreset}>
+                  <RotateCcw size={14} aria-hidden="true" /> Vorgabe übernehmen
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="settings-section">
@@ -371,6 +440,12 @@ export function SettingsScreen() {
                 </strong>
               </div>
             </div>
+            {planHint && (
+              <p className="rule-hint" role="note">
+                <AlertCircle size={15} aria-hidden="true" />
+                <span>{planHint}</span>
+              </p>
+            )}
             <p className="form-hint">
               Tipp: Mit 0 Std. markierst du einen freien Tag. Samstag und Sonntag sind standardmäßig frei.
             </p>
@@ -443,6 +518,12 @@ export function SettingsScreen() {
                 <span className="input-affix__suffix">Tage</span>
               </div>
             </div>
+            {vacationHint && (
+              <p className="rule-hint" role="note">
+                <AlertCircle size={15} aria-hidden="true" />
+                <span>{vacationHint}</span>
+              </p>
+            )}
           </div>
 
           <div className="settings-savebar">

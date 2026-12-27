@@ -129,12 +129,17 @@ export function AbsenceModal({
       onClose();
       const submittedSent = result.data.emailStatus?.submitted === 'sent';
       const requestedSent = result.data.emailStatus?.approvalRequested === 'sent';
+      const pendingInfo = 'Dein Antrag ist in Bearbeitung, bis er genehmigt oder abgelehnt wird.';
       if (submittedSent && requestedSent) {
-        toast('Urlaub eingereicht – Bestätigung und Genehmigungsanfrage sind per E-Mail unterwegs.');
+        toast(`Urlaub eingereicht – ${pendingInfo} Bestätigung und Genehmigungsanfrage sind per E-Mail unterwegs.`);
       } else if (submittedSent) {
-        toast('Urlaub eingereicht – deine Bestätigung ist per E-Mail unterwegs. Die Genehmigungsanfrage konnte nicht versendet werden.', 'info');
+        toast(`Urlaub eingereicht – ${pendingInfo} Deine Bestätigung ist per E-Mail unterwegs. Die Genehmigungsanfrage konnte nicht versendet werden.`, 'info');
       } else {
-        toast('Urlaub eingereicht. Der E-Mail-Versand ist noch nicht eingerichtet – nutze den Genehmigungslink in der Antragsliste.', 'info');
+        const fallbackHint =
+          result.data.ownerBound || !result.data.approvalUrl
+            ? 'Die Studioleitung sieht deinen Antrag in ihrem Bereich und entscheidet dort.'
+            : 'Der E-Mail-Versand ist noch nicht eingerichtet – nutze den Genehmigungslink in der Antragsliste.';
+        toast(`Urlaub eingereicht – ${pendingInfo} ${fallbackHint}`, 'info');
       }
       onRequestSubmitted?.(result.data);
       return;
@@ -158,7 +163,7 @@ export function AbsenceModal({
       ? 'Abwesenheit bearbeiten'
       : 'Abwesenheit eintragen';
   const subtitle = requestMode
-    ? 'Reiche deinen Urlaubsantrag ein – mit Bestätigung per E-Mail und Genehmigung.'
+    ? 'Reiche deinen Urlaubsantrag ein – er bleibt in Bearbeitung, bis er genehmigt oder abgelehnt wird.'
     : absence
       ? 'Zeitraum, Art oder Notiz anpassen.'
       : 'Krankheit, Feiertag oder freie Tage sauber erfassen.';
@@ -199,7 +204,7 @@ export function AbsenceModal({
           </div>
           <p className="form-hint">
             {requestMode
-              ? 'Urlaub wird als Antrag eingereicht und nach der Genehmigung als bezahlte Abwesenheit angerechnet.'
+              ? 'Urlaub wird als Antrag eingereicht: Er bleibt in Bearbeitung, bis er genehmigt oder abgelehnt wird, und wird erst nach der Genehmigung als bezahlte Abwesenheit angerechnet.'
               : ABSENCE_DESCRIPTIONS[type]}
           </p>
         </div>

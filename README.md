@@ -14,17 +14,19 @@ Das Erscheinungsbild ist wie ein Studio-Produkt gestaltet: Graphit-Papier mit fe
 
 | Bereich | Route | Was dich erwartet |
 | --- | --- | --- |
-| **Heute** | `/` | Stempeluhr mit Live-Timer, Tagesfortschritt, Tageskennzahlen, Wochenbalken mit Soll-Linien, Projektverteilung, letzte Einträge (direkt bearbeitbar) und nächste Abwesenheit |
+| **Heute** | `/` | Stempeluhr mit Live-Timer, Tagesfortschritt, Tageskennzahlen, Wochenbalken mit Soll-Linien, Projektverteilung, letzte Einträge (direkt bearbeitbar), nächste Abwesenheit bzw. offener Urlaubsantrag („In Bearbeitung“) und – je nach Mitarbeiter-Typ – Hinweise zu Arbeitszeit und Pausen |
 | **Zeiten** | `/zeiten` | Alle Einträge nach Tagen gruppiert, Suche, Projekt- und Zeitraumfilter, Kennzahlen, manuelles Nachtragen von **Arbeitszeit & Pause in einer Maske** (mit Schnellwahl und Netto-Vorschau), Bearbeiten, Löschen, laufende Einträge stoppen |
-| **Projekte** | `/projekte` | Projekte nur mit **Kategorie**, **Notiz (was machst du?)** und Farbe – keine Stundenangabe, keine Preise, kein Budget; ab Start die Kategorien **Azubispot, PowerPoint, Schulen, Vertrieb, Studenten**; Monats-/Gesamtstunden, Einträge, Archivierung und Löschschutz für Projekte mit Zeiten. **Azubispot-Regel:** Jeder Arbeitszeit-Eintrag mit der Kategorie Azubispot zählt automatisch **12:00 Std.** – unabhängig von der gestempelten Dauer |
+| **Kalender** | `/kalender` | Unbegrenzt navigierbarer Monatskalender (Pfeile, „Heute“, Monatsauswahl) mit allen **Urlaubs- und Krankheitstagen**, weiteren Abwesenheiten, offenen Urlaubsanträgen („In Bearbeitung“), laufender Stempeluhr und gearbeiteten Stunden pro Tag. Tippen auf einen Tag zeigt die Tagesdetails: Abwesenheiten bearbeiten, laufende Stempeluhr mit Live-Zeit, Tages-Arbeitszeit und Pausen, aufklappbare Arbeitsblöcke mit den zugehörigen Pausen sowie **Krank eintragen** und **Urlaub eintragen** für genau diesen Tag; darüber die Jahresübersicht (Urlaub, Krankheit, weitere Abwesenheiten) |
+| **Projekte** | `/projekte` | Nur für die Studioleitung (und den lokalen Gast-Modus): Projekte nur mit **Kategorie**, **Notiz (was machst du?)** und Farbe – keine Stundenangabe, keine Preise, kein Budget; ab Start die Kategorien **Azubispot, PowerPoint, Schulen, Vertrieb, Studenten**; Monats-/Gesamtstunden, Einträge, Archivierung und Löschschutz für Projekte mit Zeiten. **Azubispot-Regel:** Jeder Arbeitszeit-Eintrag mit der Kategorie Azubispot zählt automatisch **12:00 Std.** – unabhängig von der gestempelten Dauer. Angemeldete Mitarbeiter:innen sehen die Kategorien bei der Zeiterfassung, aber keine Projektverwaltung |
 | **Berichte** | `/berichte` | Auswertung nach Woche, Monat, Quartal oder Jahr; Pastell-Kennzahlen, interaktives Balkendiagramm, Projektaufteilung mit Notiz, Abwesenheiten, Tagesübersicht (Stundenzettel), CSV-Export (Kategorie & Notiz) und Druck-/PDF-Ansicht |
-| **Abwesenheiten** | `/abwesenheiten` | Urlaubsanträge mit Eingangsbestätigung, Genehmigungsseite und E-Mail-Benachrichtigungen; zusätzlich Krankheit, Feiertag, unbezahlt und Sonstiges; Jahresübersicht mit Urlaubsanspruch. Schnellaktionen aus „Mein Bereich“ öffnen die Maske direkt passend vorausgewählt (`?neu=urlaub` bzw. `?neu=krank`) |
-| **Mein Bereich** | `/mein-bereich` | Persönliche Seite für jede:n Mitarbeiter:in und die Studioleitung: Profilkarte, **persönliche Urlaubsübersicht** (Gesamt, Genommen, Geplant, Noch offen), Schnellaktionen **Urlaub anfragen** / **Krank melden**, **Kurznotiz** an Kolleg:innen, **Meine Statistik**, **Protokoll** der eigenen Aktionen, letzte Chats, Kolleg:innenliste, Passwort ändern, Abmelden |
+| **Abwesenheiten** | `/abwesenheiten` | Urlaubsanträge mit Eingangsbestätigung, Genehmigungsseite und E-Mail-Benachrichtigungen; offene Anträge erscheinen als **„In Bearbeitung“**, bis die Studioleitung genehmigt oder ablehnt (bei angemeldeten Mitarbeiter:innen ausschließlich über den Kasten **„Offene Urlaubsanträge“** in der App – kein Selbst-Genehmigen per Link); zusätzlich Krankheit, Feiertag, unbezahlt und Sonstiges; Jahresübersicht mit Urlaubsanspruch. Schnellaktionen aus „Mein Bereich“ öffnen die Maske direkt passend vorausgewählt (`?neu=urlaub` bzw. `?neu=krank`) |
+| **Mein Bereich** | `/mein-bereich` | Persönliche Seite für jede:n Mitarbeiter:in und die Studioleitung: Profilkarte mit **Mitarbeiter-Typ**, **persönliche Urlaubsübersicht** (Gesamt, Genommen, Geplant, Noch offen, dazu offene Anträge „In Bearbeitung“), Schnellaktionen **Urlaub anfragen** / **Krank melden**, **Kurznotiz** an Kolleg:innen, **Meine Statistik**, **Protokoll** der eigenen Aktionen, letzte Chats, Kolleg:innenliste, Passwort ändern, Abmelden. Die Studioleitung sieht zusätzlich den Kasten **„Offene Urlaubsanträge“** mit Genehmigen/Ablehnen |
 | **Nachrichten** | `/nachrichten` | Privater 1:1-Messenger mit Chatliste, Suche, Blasen, Tages-Trennern, Ungelesen-Zählern, Lesebestätigungen („Gesendet“ / „Gelesen“), Live-Aktualisierung und mobiler Listen-/Chat-Ansicht |
-| **Team** | `/team` | Nur für die Studioleitung: Mitarbeiter:innen anlegen, Startpasswörter generieren, Rollen und Kontostatus verwalten, Passwörter zurücksetzen |
+| **Team** | `/team` | Nur für die Studioleitung: Mitarbeiter:innen anlegen, Startpasswörter generieren, Rollen und Kontostatus verwalten, **Mitarbeiter-Typ** (Student:in oder Vollzeit-Mitarbeiter:in) festlegen, Passwörter zurücksetzen |
+| **Ideen & Feedback** | `/feedback` | Angemeldete Personen teilen ihre Erfahrung mit Stempel und schicken der Studioleitung Ideen, Verbesserungsvorschläge oder Fehlerberichte. Die Studioleitung sieht alle Einsendungen, kann antworten und sie als „Umgesetzt“ markieren; Mitarbeiter:innen sehen nur ihre eigenen Einträge samt Antwort und Status |
 | **Login** | `/login` | Erster Start richtet die Studioleitung ein; danach Anmeldung für alle Teammitglieder. Zeiterfassung bleibt auch ohne Anmeldung nutzbar |
-| **Einstellungen** | `/einstellungen` | Profil, E-Mail-Adressen für Urlaubsbenachrichtigungen, individueller Wochenplan (Mo–So), Urlaubsanspruch, Rundung, Hell/Dunkel/System, Backup exportieren/importieren, alle Daten löschen, PWA-Installation mit iOS-/Android-Hinweis |
-| **Mehr** | `/mehr` | Mobile Schaltzentrale zu Mein Bereich, Nachrichten, Team, Abwesenheiten, Berichten, Einstellungen, Design, Backup und **App installieren** (iOS-/Android-Anleitung) |
+| **Einstellungen** | `/einstellungen` | Nur für die Studioleitung (und den lokalen Gast-Modus): Profil, E-Mail-Adressen für Urlaubsbenachrichtigungen, **Mitarbeiter-Typ & Regeln**, individueller Wochenplan (Mo–So), Urlaubsanspruch, Rundung, Hell/Dunkel/System, Backup exportieren/importieren, alle Daten löschen, PWA-Installation mit iOS-/Android-Hinweis |
+| **Mehr** | `/mehr` | Mobile Schaltzentrale zu Mein Bereich, Nachrichten, **Ideen & Feedback**, Team, Abwesenheiten, **Kalender**, Berichten, Einstellungen, Design, Backup und **App installieren** (iOS-/Android-Anleitung) – für Mitarbeiter:innen ohne Einstellungen, Team und Backup |
 
 Weitere Eigenschaften:
 
@@ -41,7 +43,9 @@ Weitere Eigenschaften:
 
 ## Team, Mein Bereich & privater Messenger
 
-Die App kennt zwei Rollen: **Studioleitung (Chef:in)** und **Mitarbeiter:in**. Jede Person hat einen eigenen Zugang, eine eigene Seite („Mein Bereich“) und ein eigenes Postfach.
+Die App kennt zwei Rollen: **Studioleitung (Chef:in)** und **Mitarbeiter:in**. Jede Person hat einen eigenen Zugang, eine eigene Seite („Mein Bereich“) und ein eigenes Postfach. Zusätzlich gibt es pro Konto einen **Mitarbeiter-Typ** (Student:in oder Vollzeit-Mitarbeiter:in), den die Studioleitung im Team festlegt.
+
+**Rollenrechte:** Angemeldete Mitarbeiter:innen stempeln und erfassen ihre Arbeitszeit, tragen Zeiten nach, beantragen Urlaub, melden sich krank, sehen ihre eigenen **Berichte**, schreiben private Nachrichten, nutzen „Mein Bereich“ und teilen unter **Ideen & Feedback**. **Projekte, Einstellungen und Team** sind für sie weder sichtbar noch erreichbar (auch nicht über die direkte Adresse); Backup/Import und das Löschen aller Daten bleiben der Studioleitung vorbehalten. Ohne Anmeldung bleibt der bisherige lokale Funktionsumfang als Gast-Modus erhalten.
 
 ![Stempel – Privater Messenger](docs/preview-messages.webp)
 
@@ -56,16 +60,17 @@ Die App kennt zwei Rollen: **Studioleitung (Chef:in)** und **Mitarbeiter:in**. J
 
 Jede angemeldete Person – egal ob Mitarbeiter:in oder Studioleitung – hat unter `/mein-bereich` ihre persönliche Seite:
 
-- Profilkarte mit Avatar, Name, Rolle, E-Mail, „Dabei seit“ und Abmelden.
+- Profilkarte mit Avatar, Name, Rolle, E-Mail, **Mitarbeiter-Typ** (z. B. „Student:in“), „Dabei seit“ und Abmelden.
 - Bento-Kacheln: **Heute** und **Diese Woche** (aus der lokalen Zeiterfassung), **Offene Anträge** (Urlaubsanträge) und **Nachrichten** (ungelesen).
-- **Persönliche Urlaubsübersicht:** Gesamtanspruch, **Genommen**, **Geplant** (reserviert aus offenen Anträgen) und **Noch offen** mit Fortschrittsbalken – dieselbe Berechnung wie im Abwesenheitsbereich. Nur die Person selbst sieht ihr Urlaubskonto.
+- **Persönliche Urlaubsübersicht:** Gesamtanspruch, **Genommen**, **Geplant** (reserviert aus offenen Anträgen) und **Noch offen** mit Fortschrittsbalken – dieselbe Berechnung wie im Abwesenheitsbereich. Offene Anträge erscheinen zusätzlich als **„In Bearbeitung“** mit Zeitraum und Hinweis, dass sie erst nach der Freigabe angerechnet werden. Nur die Person selbst sieht ihr Urlaubskonto.
+- **Mitarbeiter-Typ & Regeln:** Karte mit dem eigenen Typ, den wichtigsten Vorgaben (z. B. 40-Std.-Woche, Pausen, Urlaubstage) und Hinweisen, falls Wochenplan oder gestempelte Wochenstunden davon abweichen.
 - **Schnellaktionen:** „Urlaub anfragen“ öffnet direkt die Urlaubsmaske unter `/abwesenheiten?neu=urlaub`, „Krank melden“ die Abwesenheitsmaske mit vorausgewählter Krankmeldung unter `/abwesenheiten?neu=krank`. Nach dem Öffnen wird der Parameter aus der Adresse entfernt.
 - **Kurznotiz an Kolleg:innen:** Empfänger:in aus dem Team auswählen, kurz schreiben, **Enter sendet** (Shift + Enter für eine neue Zeile). Die Notiz wird als normale private 1:1-Nachricht über `/api/messages` verschickt – mit denselben Privatsphäre-Regeln wie im Messenger (keine Gruppen, keine Anhänge, für die Studioleitung nicht mitlesbar). Zuletzt gesendete Notizen erscheinen mit Link in den Chat.
 - **Meine Statistik:** Arbeitsstunden (bis heute), Sollzeit laut Wochenplan, Saldo, Top-Projekt, genommene Urlaubstage und Krankheitstage des laufenden Jahres.
 - **Protokoll:** die letzten eigenen Aktionen auf einen Blick (zuletzt gesendete Nachrichten, Projektanlage, erfasste oder bearbeitete Arbeitszeit/Pausen, Abwesenheiten, Urlaubsanträge inkl. Statuswechsel). Über **Alle ansehen** öffnet sich das vollständige Protokoll (bis zu 80 Einträge, neueste zuerst). Es wird aus den vorhandenen lokalen Daten und den letzten gesendeten Nachrichten abgeleitet – kein zusätzliches Tracking.
 - **Letzte Nachrichten** mit Direktlink in den Chat sowie **Deine Kolleg:innen** (ohne die eigene Person) mit Ein-Klick-Kontaktaufnahme.
 - **Passwort ändern** (aktuelle Prüfung, mindestens 8 Zeichen) und Abmelden.
-- Die Studioleitung sieht zusätzlich den Link zur Teamverwaltung. Mitarbeiter:innen haben keinen Zugriff auf `/team`.
+- Die Studioleitung sieht zusätzlich den Link zur Teamverwaltung. Mitarbeiter:innen haben keinen Zugriff auf `/team`, `/projekte` oder `/einstellungen` – dort erscheint ein freundlicher Hinweis mit weiterführenden Links.
 
 ### Privater Messenger
 
@@ -85,19 +90,51 @@ Der Nachrichtenbereich ist wie ein privater Messenger aufgebaut:
 
 ![Stempel – Teamverwaltung](docs/preview-team.webp)
 
-- Konten anlegen (Name, E-Mail, Rolle, Startpasswort), bearbeiten, deaktivieren/reaktivieren, Passwörter zurücksetzen und E-Mail-Adressen ändern.
+- Konten anlegen (Name, E-Mail, Rolle, **Mitarbeiter-Typ**, Startpasswort), bearbeiten, deaktivieren/reaktivieren, Passwörter zurücksetzen und E-Mail-Adressen ändern.
 - Schutzregeln: Die letzte aktive Studioleitung kann weder herabgestuft noch deaktiviert werden; die eigene Rolle und der eigene Kontostatus lassen sich nicht selbst ändern; das eigene Passwort wird über „Mein Bereich“ geändert.
 - Deaktivierte Konten können sich nicht anmelden und keine Nachrichten mehr senden; bestehende Chats bleiben lesbar.
 - Mitarbeiter:innen sehen die Team-Seite nicht („Nur für die Studioleitung“) und erhalten vom Server bei Verwaltungsaktionen `403`.
+
+### Mitarbeiter-Typen & Regeln
+
+Die Studioleitung legt für jedes Konto im Team den **Mitarbeiter-Typ** fest (Standard: Vollzeit). Der Typ wird serverseitig gespeichert und auf allen Geräten übernommen; Änderungen setzen den lokalen Wochenplan automatisch auf die Vorgabe (Mo–Fr 8 Std.) und heben bei Vollzeit den Urlaubsanspruch auf mindestens 20 Tage an.
+
+| Mitarbeiter-Typ | Vorgaben |
+| --- | --- |
+| **Student:in** | 40-Std.-Woche als Wochenplan (Mo–Fr 8 Std.) |
+| **Vollzeit-Mitarbeiter:in** | 40 Std./Woche, max. 8 Std./Tag (bis 10 Std. nur mit Ausgleich), Pause mind. 30 Min. ab mehr als 6 Std. und 45 Min. ab mehr als 9 Std., mind. 20 Urlaubstage bei 5-Tage-Woche |
+
+Die Regeln sind **Soll-Werte und Hinweise – keine harte Sperre**. Abweichungen werden angezeigt: im Eintrags-Dialog beim Nachtragen, auf der Startseite (Tages- und Wochenhinweise), in den Einstellungen (Wochenplan/Urlaubsanspruch) und in „Mein Bereich“. Gespeichert werden darf immer. Für die Wochenhinweise zählt die tatsächlich gestempelte Arbeitszeit – die Azubispot-Gutschrift von 12 Std. wird dabei nicht als Arbeitszeit gewertet (sie bleibt als Gutschrift in Saldo und Berichten erhalten).
+
+### Ideen & Feedback
+
+Unter **Ideen & Feedback** (`/feedback`) können alle angemeldeten Personen ihre Erfahrung mit Stempel teilen und der Studioleitung Ideen, Verbesserungsvorschläge oder Fehler schildern:
+
+- **Kategorien:** Idee, Verbesserung, Erfahrung, Fehler; optional ein kurzer Titel und ein Text mit bis zu 2.000 Zeichen.
+- **Sichtbarkeit:** Mitarbeiter:innen sehen ausschließlich ihre eigenen Einträge – inklusive Antwort der Studioleitung und Status **Offen** oder **Umgesetzt**. Die Studioleitung sieht alle Einsendungen, kann filtern, direkt antworten, als umgesetzt markieren oder wieder öffnen und Einträge löschen.
+- **Ablage:** Die Einträge liegen im privaten Vercel-Blob-Store unter `feedback/<id>.json`; die API prüft die Sitzung und gibt Einträge nur an die verfassende Person oder die Studioleitung zurück.
+- Der Eintrag ist über die Seitenleiste, mobil unter **Mehr** und direkt unter `/feedback` erreichbar (Anmeldung erforderlich).
+- Die API `/api/feedback` (`GET`, `POST`, `PATCH`, `DELETE`) liefert eigene bzw. alle Einsendungen, speichert neue Einträge und erlaubt das Beantworten, Markieren und Löschen.
+
+## Kalender
+
+Der Kalender unter `/kalender` (auch als eigener Tab in der mobilen Navigation) gibt den Überblick über **alle Urlaubstage, Krankheitstage und gearbeiteten Zeiten** – Monat für Monat und unbegrenzt in Vergangenheit und Zukunft:
+
+- **Monatsnavigation:** Pfeile für den vorherigen/nächsten Monat, **Heute** springt zurück, die Monatsauswahl (`<input type="month">`) erlaubt jeden beliebigen Monat. Das Raster beginnt montags und zeigt sechs Wochen inklusive Randtagen.
+- **Tagesmarkierungen:** farbige Balken für genehmigte/local erfasste Abwesenheiten (Urlaub grün, Krank koralle, Feiertag kobalt, Unbezahlt grau, Sonstiges flieder), gestrichelter Balken für offene Urlaubsanträge (**„In Bearbeitung“**), ein pulsierender Punkt für eine laufende Stempeluhr und die gearbeiteten Stunden des Tages (inkl. Azubispot-Gutschrift).
+- **Jahresübersicht:** Urlaub (genommen, in Bearbeitung, übrig/überzogen mit Fortschrittsbalken), Krankheitstage sowie weitere Abwesenheiten des angezeigten Jahres.
+- **Tagesdetails:** Tippen auf einen Tag zeigt Datum, Abwesenheiten (bearbeitbar), offene Urlaubsanträge, die laufende Stempeluhr mit Live-Zeit, Tages-Arbeitszeit und Pausen. Jeder Arbeitsblock lässt sich aufklappen und zeigt die zugehörigen Pausen mit Zeitraum und Dauer; ohne Pause erscheint ein entsprechender Hinweis.
+- **Eintragen:** **Krank eintragen** und **Urlaub eintragen** öffnen den bekannten Abwesenheitsdialog mit dem gewählten Tag vorausgefüllt (`defaultDate`, `initialType`). Urlaub wird als Antrag eingereicht und bleibt „In Bearbeitung“, bis die Studioleitung entscheidet; Krankmeldungen werden direkt erfasst.
+- **Für alle verfügbar:** Der Kalender funktioniert für Gäste (lokale Daten) und angemeldete Personen (lokale Daten plus eigene offene Anträge). Die Logik liegt in `src/lib/calendar.ts` (Monatsraster, Tagesereignisse, Formatierung) und ist unit-getestet.
 
 ## Urlaubsanträge & E-Mail-Benachrichtigungen
 
 Der Urlaubsprozess ist als kleiner Genehmigungsworkflow umgesetzt:
 
 1. **Urlaub einreichen:** Unter „Abwesenheiten“ (oder auf der Startseite) öffnet sich der Dialog „Urlaub einreichen“. Neben Zeitraum und Notiz werden Name, eigene E-Mail-Adresse (für Bestätigungen) und die E-Mail-Adresse der genehmigenden Person erfasst.
-2. **Speichern & Bestätigung:** Der Antrag wird über `POST /api/vacations` angenommen und im privaten **Vercel Blob**-Speicher `stempel-vacations` abgelegt. Die App sendet eine **Eingangsbestätigung** an die eigene Adresse und eine **Genehmigungsanfrage mit Link** an die Führungskraft.
-3. **Genehmigen oder ablehnen:** Der Link führt auf die öffentliche, nur über das signierte Token erreichbare Seite `/urlaub/genehmigen`. Dort stehen alle Antragsdaten und die Buttons **Urlaub genehmigen** bzw. **Ablehnen** (mit optionaler Begründung) bereit. Der Link ist 30 Tage gültig; bereits entschiedene oder zurückgezogene Anträge können nicht erneut entschieden werden.
-4. **Bestätigung nach Entscheidung:** Nach der Genehmigung (oder Ablehnung) erhält die antragstellende Person automatisch eine **Entscheidungs-E-Mail**. Gleichzeitig wird der Antrag in der App automatisch synchronisiert: Genehmigter Urlaub wird als bezahlte Abwesenheit angerechnet und vom Urlaubskonto abgezogen. Offene Anträge werden separat als „beantragt“ ausgewiesen und noch nicht angerechnet.
+2. **Speichern & Bestätigung:** Der Antrag wird über `POST /api/vacations` angenommen und im privaten **Vercel Blob**-Speicher `stempel-vacations` abgelegt. Die App sendet eine **Eingangsbestätigung** an die eigene Adresse und eine **Genehmigungsanfrage mit Link** an die Führungskraft. In der App erscheint der Antrag bis zur Entscheidung als **„In Bearbeitung“** – in der Antragsliste, in der Urlaubsübersicht, auf der Startseite, im Kalender und in „Mein Bereich“.
+3. **Genehmigen oder ablehnen – nur die Studioleitung:** Angemeldete Anträge sind an das Konto der antragstellenden Person gebunden (`ownerId`). Der Server gibt den Genehmigungslink nicht an deren Browser zurück und lehnt eine Entscheidung per Token ohne Studioleitungs-Sitzung mit **403** ab – Mitarbeiter:innen können ihren eigenen Urlaub also weder in ihrem Profil noch über einen Link selbst genehmigen. Die Studioleitung entscheidet direkt in der App unter **„Offene Urlaubsanträge“** (in „Mein Bereich“ und unter „Abwesenheiten“) über **Genehmigen** oder **Ablehnen** mit optionaler Begründung. Reine Gast-Anträge ohne Konto (lokaler Modus) bleiben wie bisher über den signierten Link auf `/urlaub/genehmigen` entscheidbar; dort ist der Link 30 Tage gültig. Bereits entschiedene oder zurückgezogene Anträge können nicht erneut entschieden werden.
+4. **Bestätigung nach Entscheidung:** Nach der Genehmigung (oder Ablehnung) erhält die antragstellende Person automatisch eine **Entscheidungs-E-Mail**. Gleichzeitig wird der Antrag in der App automatisch synchronisiert: Genehmigter Urlaub wird als bezahlte Abwesenheit angerechnet und vom Urlaubskonto abgezogen. Offene Anträge werden separat als **„In Bearbeitung“** ausgewiesen und noch nicht angerechnet.
 5. **Zurückziehen:** Solange ein Antrag offen ist, kann er in dem Browser, in dem er eingereicht wurde, zurückgezogen werden. Der Genehmigungslink verliert damit seine Gültigkeit.
 
 ![Stempel – Genehmigungsseite](docs/preview-approval.webp)
@@ -115,7 +152,7 @@ Der Versand ist über [Resend](https://resend.com) implementiert. Dafür werden 
 | `AUTH_SECRET` | ja | Secret zum Signieren der Login-Cookies (im Projekt bereits gesetzt; Fallback ist `VACATION_TOKEN_SECRET`) |
 | `BLOB_STORE_ID` | ja | Wird beim Verbinden des Vercel-Blob-Stores automatisch gesetzt; speichert Urlaubsanträge, Teamkonten und Chats |
 
-**Aktueller Stand:** `VACATION_TOKEN_SECRET` und der private Blob-Store sind eingerichtet, ein Resend-API-Schlüssel ist noch nicht hinterlegt (`emailConfigured: false` unter `/api/health`). Ohne Schlüssel werden Urlaubsanträge trotzdem gespeichert und können über den in der Antragsliste angezeigten **Genehmigungslink** manuell genehmigt werden; der Versand wird in der App transparent als „nicht eingerichtet“ ausgewiesen. Sobald `RESEND_API_KEY` (und ggf. `MAIL_FROM`) in Vercel gesetzt und neu deployt wurde, werden alle Bestätigungs- und Genehmigungsmails automatisch versendet.
+**Aktueller Stand:** `VACATION_TOKEN_SECRET` und der private Blob-Store sind eingerichtet, ein Resend-API-Schlüssel ist noch nicht hinterlegt (`emailConfigured: false` unter `/api/health`). Ohne Schlüssel werden Urlaubsanträge trotzdem gespeichert und offen als „In Bearbeitung“ angezeigt; die Studioleitung genehmigt oder lehnt sie direkt in der App unter „Offene Urlaubsanträge“ ab. Bei Gast-Anträgen ohne Konto erscheint weiterhin der **Genehmigungslink** in der Antragsliste. Der Versand wird in der App transparent als „nicht eingerichtet“ ausgewiesen. Sobald `RESEND_API_KEY` (und ggf. `MAIL_FROM`) in Vercel gesetzt und neu deployt wurde, werden alle Bestätigungs- und Genehmigungsmails automatisch versendet.
 
 Hinweise zu Resend:
 
@@ -127,15 +164,16 @@ Hinweise zu Resend:
 
 | Endpunkt | Methoden | Aufgabe |
 | --- | --- | --- |
-| `/api/vacations` | `POST`, `GET` | Antrag anlegen; Status per `?ids=…` abrufen (ohne interne Tokens) |
-| `/api/vacation-decision` | `GET`, `POST` | Antragsdaten zum signierten Token laden; genehmigen/ablehnen |
+| `/api/vacations` | `POST`, `GET` | Antrag anlegen; Status per `?ids=…` abrufen (ohne interne Tokens); `?scope=pending` liefert alle offenen Anträge für die Studioleitung |
+| `/api/vacation-decision` | `GET`, `POST` | Antragsdaten zum signierten Token laden (inkl. `canDecide`); per Token (Gast-Anträge) oder mit Studioleitungs-Sitzung per `id` genehmigen/ablehnen |
 | `/api/vacation-withdraw` | `POST` | Offenen Antrag mit lokalem Management-Token zurückziehen |
 | `/api/auth` | `GET`, `POST` | Sitzung prüfen; Aktionen `setup`, `login`, `logout`, `change-password` |
 | `/api/team` | `GET`, `POST`, `PATCH` | Teamverzeichnis (alle), Konten verwalten (nur Studioleitung) |
 | `/api/messages` | `GET`, `POST` | Chatübersicht & Kontakte, Verlauf mit einer Person (markiert als gelesen), Nachricht senden |
+| `/api/feedback` | `GET`, `POST`, `PATCH`, `DELETE` | Ideen & Feedback: eigene bzw. alle Einsendungen laden, teilen, von der Studioleitung beantworten/als umgesetzt markieren, löschen |
 | `/api/health` | `GET` | Status inkl. `emailConfigured` und `storageConfigured` |
 
-Die Anträge liegen als JSON-Dateien unter `vacation-requests/<id>.json` in einem **privaten** Vercel-Blob-Store. Interne Tokens (`manageToken`) werden nie an andere Clients zurückgegeben. Die Genehmigungslinks sind HMAC-signiert und laufen nach 30 Tagen ab.
+Die Anträge liegen als JSON-Dateien unter `vacation-requests/<id>.json` in einem **privaten** Vercel-Blob-Store. Bei angemeldeten Anträgen speichert der Server `ownerId` und `ownerRole`; `sanitizeRequest` liefert nur `ownerBound`, `decidedByName` und niemals Tokens. Interne Tokens (`manageToken`) werden nie an andere Clients zurückgegeben. Die Genehmigungslinks sind HMAC-signiert und laufen nach 30 Tagen ab. Für kontogebundene Anträge verweigert der Server Token-Entscheidungen ohne Studioleitungs-Sitzung (403).
 
 ## Live-Deployment (GitHub + Vercel)
 
@@ -144,7 +182,7 @@ Die Anträge liegen als JSON-Dateien unter `vacation-requests/<id>.json` in eine
 - **Vercel-Projekt:** `stempelapp` (Team `celina23`) – verbunden mit dem Branch `main`. Jeder Push auf `main` startet automatisch ein neues Production-Deployment.
 - **Framework-Preset:** Vite · **Build Command:** `npm run build` · **Output Directory:** `dist`
 - **SPA-Routing, Cache- und Security-Header:** in [`vercel.json`](vercel.json)
-- **Serverless Functions:** unter `api/` (Auth/Session, Team, Nachrichten, Urlaubsanträge, Entscheidung, Zurückziehen, Health)
+- **Serverless Functions:** unter `api/` (Auth/Session, Team inkl. Mitarbeiter-Typ, Nachrichten, Ideen & Feedback, Urlaubsanträge, Entscheidung, Zurückziehen, Health)
 - **Storage:** Vercel Blob `stempel-vacations` (privat, Region `fra1`), verbunden für Production, Preview und Development.
 - **PWA:** Manifest, Icons, Service Worker und Offline-Cache werden beim Vercel-Build automatisch mit ausgeliefert. Die Seite ist per HTTPS erreichbar und damit direkt auf Android und iPhone installierbar.
 - **Wichtig für Offline:** Zeiten und Projekte funktionieren offline; das Einreichen/Genehmigen von Urlaubsanträgen benötigt Internet.
@@ -230,7 +268,7 @@ Stempel ist eine **Progressive Web App (PWA)**. Sie wird direkt aus dem Browser 
 - **Krankheit und Feiertag** sind bezahlte Abwesenheiten: Das Tagessoll bleibt bestehen und wird als erfüllt angerechnet. Wer an einem solchen Tag trotzdem arbeitet, baut Plusstunden auf.
 - **Unbezahlt und Sonstiges** setzen das Soll für den Tag aus (Soll = 0) und werden nicht angerechnet.
 - **Abwesenheitstage** werden als Arbeitstage laut Wochenplan gezählt (Tage mit mehr als 0 Soll-Stunden). Reine Wochenendzeiträume werden abgelehnt.
-- Der **Urlaubsanspruch** gilt pro Kalenderjahr. Die Urlaubsübersicht zeigt genehmigte und verbleibende Tage sowie offene beantragte Tage separat.
+- Der **Urlaubsanspruch** gilt pro Kalenderjahr. Die Urlaubsübersicht zeigt genehmigte und verbleibende Tage sowie offene Tage im Status „In Bearbeitung“ separat.
 - **Rundung (optional):** Abgeschlossene Arbeitsblöcke werden auf 5, 10 oder 15 Minuten gerundet. Pausen und laufende Einträge bleiben sekundengenau. Standard ist „Keine“. **Azubispot-Einträge** werden nie gerundet – sie zählen immer genau 12:00 Std.
 
 ### Einträge, Projekte und Daten
@@ -245,10 +283,11 @@ Stempel ist eine **Progressive Web App (PWA)**. Sie wird direkt aus dem Browser 
 ## Datenhaltung & Datenschutz
 
 - **Lokal im Browser:** Zeiten, Projekte, Abwesenheiten, Einstellungen und die lokale Antragsliste liegen im **`localStorage`** unter `stempelapp.state.v2`. Die Zeiterfassung benötigt kein Konto; Konten werden nur für Team, Urlaub und Nachrichten verwendet.
-- **Teamkonten (Server):** Name, E-Mail, Rolle, Farbe, Passwort-Hash/Salt und Session-Version liegen im privaten Vercel-Blob-Store unter `users/<id>.json`. Klartextpasswörter werden nie gespeichert.
+- **Teamkonten (Server):** Name, E-Mail, Rolle, **Mitarbeiter-Typ**, Farbe, Passwort-Hash/Salt und Session-Version liegen im privaten Vercel-Blob-Store unter `users/<id>.json`. Klartextpasswörter werden nie gespeichert.
 - **Nachrichten (Server):** Jede 1:1-Unterhaltung liegt als `conversations/<idA>__<idB>.json` im privaten Blob-Store. Die API gibt einem Nutzer nur Unterhaltungen zurück, in denen seine ID vorkommt; ein Zugriff auf fremde Chats – auch durch die Studioleitung – ist nicht implementiert. Die Studioleitung kann Konten verwalten, aber keine fremden Nachrichten lesen.
 - **Sitzungen:** Signiertes `HttpOnly`-Cookie `stempel_session` (30 Tage, `SameSite=Lax`, `Secure` auf Vercel). Das Secret liegt in `AUTH_SECRET` (Fallback `VACATION_TOKEN_SECRET`). Abmelden löscht das Cookie; Passwortänderung/-reset und Deaktivierung invalidieren bestehende Sitzungen über die Session-Version.
 - **Urlaubsanträge:** Name, E-Mail-Adressen, Zeitraum, Arbeitstage und Notiz werden an `/api/vacations` gesendet und unter `vacation-requests/<id>.json` gespeichert. Die Antrags-ID und das Management-Token liegen zusätzlich lokal.
+- **Ideen & Feedback:** Kategorie, Titel, Text, Absender:in, Status und Antwort der Studioleitung liegen unter `feedback/<id>.json` im privaten Blob-Store. Gelöschte Einträge werden als gelöscht markiert und nicht mehr ausgeliefert. Die API gibt Mitarbeiter:innen nur ihre eigenen Einträge zurück.
 - **E-Mail:** Bei eingerichtetem Resend-Schlüssel werden die Antragsdaten für die Bestätigungs- und Genehmigungs-E-Mails an Resend übermittelt. Ohne Schlüssel verlassen sie den Server nicht.
 - **Hosting:** Vercel liefert die statischen Dateien und betreibt die API-Funktionen; wie bei jedem Webhosting fallen technische Zugriffsdaten in Server-Logs an. Die App setzt keine Analyse-Cookies und kein Analytics; das Session-Cookie ist technisch notwendig.
 - **Keine Synchronisation der Zeiten:** Zeiten werden nicht zwischen Geräten oder Browsern abgeglichen. Für Umzüge oder Backups dient der JSON-Export. Urlaubsanträge werden über die Antrags-ID, Chats und Teamkonten über die Anmeldung mit dem Server synchronisiert.
@@ -276,7 +315,8 @@ stempelapp/
 │   ├── auth.js                # /api/auth (Setup, Login, Logout, Passwort ändern, Session prüfen)
 │   ├── team.js                # /api/team (Teamverzeichnis, Konten anlegen/bearbeiten – nur Chef)
 │   ├── messages.js            # /api/messages (Chatübersicht, Verlauf, Senden, Lesestatus)
-│   ├── vacations.js           # /api/vacations (POST anlegen, GET Status)
+│   ├── feedback.js            # /api/feedback (Ideen & Feedback teilen, lesen, beantworten)
+│   ├── vacations.js           # /api/vacations (POST anlegen, GET Status / offene Anträge für die Studioleitung)
 │   ├── vacation-decision.js   # /api/vacation-decision (Vorschau, Genehmigen/Ablehnen)
 │   └── vacation-withdraw.js   # /api/vacation-withdraw (Zurückziehen)
 ├── docs/                      # Vorschaubilder für dieses README
@@ -310,10 +350,14 @@ stempelapp/
 │   │   ├── personal.ts        # Mein Bereich: Urlaubsübersicht, persönliche Statistik, Protokoll
 │   │   ├── palette.ts         # Projektfarben
 │   │   ├── catalog.ts         # Abwesenheitsarten & Regeln
+│   │   ├── employment.ts      # Mitarbeiter-Typen: Vorgaben, Hinweise, Wochenplan-Preset
+│   │   ├── feedback.ts        # Ideen & Feedback: Kategorien, Validierung, Formatierung
+│   │   ├── calendar.ts        # Kalender: Monatsraster, Tagesereignisse, Formatierung
+│   │   ├── permissions.ts     # Rollenrechte (Studioleitung, Mitarbeiter:in, Gast)
 │   │   └── theme.ts           # Design-Auflösung
-│   ├── screens/               # Home, Times, Projects, Reports, Absences, Approval, Settings, More, Login, MeinBereich, Messages, Team, NotFound
+│   ├── screens/               # Home, Times, Calendar, Projects, Reports, Absences, Approval, Settings, More, Login, MeinBereich, Messages, Feedback, Team, NotFound
 │   ├── styles/                # tokens.css, base.css, layout.css, components.css, pages.css, redesign.css, team.css
-│   ├── test/                  # Unit-Tests (Zeitlogik, Validierung, CSV, Backup, Startzustand, Mein Bereich)
+│   ├── test/                  # Unit-Tests (Zeitlogik, Validierung, CSV, Backup, Startzustand, Mein Bereich, Mitarbeiter-Typen, Feedback, Rechte, Kalender)
 │   ├── App.tsx
 │   ├── main.tsx
 │   └── types.ts
@@ -425,16 +469,16 @@ npm run qa:team
 
 Prüft gegen die Live-Umgebung: Studio über `/login` einrichten, Mitarbeiter:innen über die Team-Seite anlegen (inkl. generierter Startpasswörter und Zugangsdaten-Dialog), Anmeldung als Mitarbeiterin, persönliche Seite „Mein Bereich“, 1:1-Nachrichten an Chef und Kollegen, Lesebestätigungen („Gesendet“ → „Gelesen“), Ungelesen-Zähler, Sichtschutz (Chef sieht keine fremden Chats), Passwortwechsel mit neuer Anmeldung sowie Deaktivierung eines Kontos.
 
-Für die Handy- und PWA-Prüfung (Version 1.6.0) wurden die Ansichten „Mein Bereich“ (Urlaubsübersicht, Schnellaktionen, Kurznotiz mit Enter-Versand, Statistik, Protokoll inkl. Modal), „Abwesenheiten“ (`?neu=urlaub` / `?neu=krank`), „Mehr“ (Installationskachel + plattformspezifische Anleitung) und „Einstellungen“ auf **iPhone 390×844**, **Android 360×800** und **Android 320×640** (hell und dunkel) geprüft – inklusive Manifest, Icons, Theme-Color, Apple-Meta-Tags, Service Worker und horizontalem Überlauf. Mit **Version 1.7.0** kamen die Standard-Kategorien, die Azubispot-Regel (Hinweise in Projekt-, Eintrags- und Stempeluhr-Dialog, Zeitenliste, Projektkarte, Berichte, CSV) und der mobile Azubispot-Hinweis ohne horizontalen Überlauf dazu.
+Für die Handy- und PWA-Prüfung (Version 1.6.0) wurden die Ansichten „Mein Bereich“ (Urlaubsübersicht, Schnellaktionen, Kurznotiz mit Enter-Versand, Statistik, Protokoll inkl. Modal), „Abwesenheiten“ (`?neu=urlaub` / `?neu=krank`), „Mehr“ (Installationskachel + plattformspezifische Anleitung) und „Einstellungen“ auf **iPhone 390×844**, **Android 360×800** und **Android 320×640** (hell und dunkel) geprüft – inklusive Manifest, Icons, Theme-Color, Apple-Meta-Tags, Service Worker und horizontalem Überlauf. Mit **Version 1.7.0** kamen die Standard-Kategorien, die Azubispot-Regel (Hinweise in Projekt-, Eintrags- und Stempeluhr-Dialog, Zeitenliste, Projektkarte, Berichte, CSV) und der mobile Azubispot-Hinweis ohne horizontalen Überlauf dazu. **Version 1.8.0** ergänzt den Status **„In Bearbeitung“** für offene Urlaubsanträge (Liste, Startseite, „Mein Bereich“, Genehmigungsseite), die **Mitarbeiter-Typen** (Student:in / Vollzeit-Mitarbeiter:in mit Soll und Hinweisen, aber ohne Sperre), **Ideen & Feedback** sowie die **Rollenrechte** für angemeldete Mitarbeiter:innen (ohne Projekte, Einstellungen und Team) sowie der **Kalender** (unbegrenzte Monatsnavigation, Urlaubs-/Krankheitstage, laufende Stempeluhr, Tagesdetails mit Pausen, Eintragen von Krankheit/Urlaub für den gewählten Tag, mobiler Tab „Kalender“) und die **Genehmigung nur durch die Studioleitung** (kontogebundene Anträge, 403 für Token-Entscheidungen ohne Studioleitung, Kasten „Offene Urlaubsanträge“ in „Mein Bereich“ und „Abwesenheiten“) hinzu.
 
 > **Hinweis:** Der Test erwartet einen frischen Blob-Store (`setupRequired: true`) und legt echte Testkonten an. Danach den Store wieder leeren (`vercel blob empty-store --confirm-name <STORE_ID>`), damit die eigene Studio-Einrichtung wieder über `/login` möglich ist. Die Screenshots landen in `screenshots/` und wurden für die Vorschaubilder in `docs/` verwendet.
 
 ## Bewusste Entscheidungen & Grenzen
 
 - **Local-first für Zeiten, Server für Team & Urlaub:** Zeiten und Projekte bleiben im Browser; Teamkonten, Chats und Urlaubsanträge werden für Anmeldung, Genehmigung und Benachrichtigungen serverseitig gespeichert. Eine Synchronisation der Zeiten zwischen Geräten ist nicht enthalten.
-- **Rollen & Privatsphäre:** Es gibt zwei Rollen (Studioleitung und Mitarbeiter:in). Die Studioleitung verwaltet Konten, hat aber keinen Sonderzugriff auf private Chats anderer Personen. Nachrichten sind 1:1, nicht Ende-zu-Ende-verschlüsselt und ohne Gruppenchats oder Anhänge.
+- **Rollen & Privatsphäre:** Es gibt zwei Rollen (Studioleitung und Mitarbeiter:in) sowie zwei Mitarbeiter-Typen (Student:in, Vollzeit-Mitarbeiter:in). Angemeldete Mitarbeiter:innen können stempeln, Zeiten nachtragen, Urlaub beantragen, sich krankmelden, Nachrichten schreiben, ihre Berichte sehen und Ideen & Feedback teilen – Projekte, Einstellungen und Team bleiben der Studioleitung vorbehalten. Die Studioleitung verwaltet Konten, hat aber keinen Sonderzugriff auf private Chats anderer Personen. Nachrichten sind 1:1, nicht Ende-zu-Ende-verschlüsselt und ohne Gruppenchats oder Anhänge.
 - **Anmeldung optional für Zeiterfassung:** Wer nur stempeln möchte, kann die Zeiterfassung ohne Konto nutzen. Mein Bereich, Team und Nachrichten benötigen eine Anmeldung. Die Studioleitung wird beim ersten Aufruf von `/login` eingerichtet; Mitarbeiter:innen erhalten ihren Zugang über die Teamverwaltung.
-- **Urlaubsgenehmigung per E-Mail-Link:** Es gibt keine separaten Manager-Konten. Die Genehmigung erfolgt über den signierten Link in der Genehmigungsanfrage; solange kein E-Mail-Versand eingerichtet ist, wird der Link in der Antragsliste angezeigt.
+- **Urlaubsgenehmigung nur durch die Studioleitung:** Angemeldete Mitarbeiter:innen können ihren eigenen Urlaub nicht genehmigen – kontogebundene Anträge entscheidet ausschließlich die Studioleitung in der App unter „Offene Urlaubsanträge“ (serverseitig geprüft). Der signierte E-Mail-Link bleibt für Gast-Anträge ohne Konto sowie als E-Mail-Weg bestehen; Mitarbeiter:innen sehen ihn bei eigenen Anträgen nicht. Bei fehlendem E-Mail-Versand werden Gast-Anträge weiterhin über den Link in der Antragsliste freigegeben.
 - **E-Mail-Dienst:** Für den echten Versand wird ein Resend-API-Schlüssel benötigt. Ohne ihn bleiben Anträge funktionsfähig, aber der Versandstatus ist „nicht eingerichtet“.
 - **Feiertage:** Gesetzliche Feiertage werden nicht automatisch nach Bundesland erkannt; du trägst sie bei Bedarf als Abwesenheit vom Typ „Feiertag“ ein.
 - **Über Mitternacht:** Einträge werden dem Starttag zugeordnet; die Tagesübersicht zeigt sie dort vollständig an.

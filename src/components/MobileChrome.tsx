@@ -1,5 +1,7 @@
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
+  BarChart3,
+  CalendarDays,
   Clock,
   FolderKanban,
   LayoutDashboard,
@@ -13,6 +15,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { initialsOf } from '../lib/format';
+import { isRestrictedEmployee } from '../lib/permissions';
 import { cycleTheme } from '../lib/theme';
 import { Brand } from './Logo';
 
@@ -21,11 +24,12 @@ const themeLabels = { light: 'Hell', dark: 'Dunkel', system: 'System' } as const
 const tabs = [
   { to: '/', label: 'Heute', icon: LayoutDashboard, end: true },
   { to: '/zeiten', label: 'Zeiten', icon: Clock, end: false },
+  { to: '/kalender', label: 'Kalender', icon: CalendarDays, end: false },
   { to: '/nachrichten', label: 'Chats', icon: MessageCircle, end: false },
   { to: '/projekte', label: 'Projekte', icon: FolderKanban, end: false },
 ];
 
-const morePaths = ['/mehr', '/abwesenheiten', '/einstellungen', '/team', '/mein-bereich'];
+const morePaths = ['/mehr', '/abwesenheiten', '/einstellungen', '/team', '/mein-bereich', '/feedback'];
 
 export function MobileTopbar() {
   const { state, setTheme } = useApp();
@@ -70,10 +74,17 @@ export function MobileNav() {
   const location = useLocation();
   const { user, unreadMessages } = useAuth();
   const moreActive = morePaths.some((path) => location.pathname === path || location.pathname.startsWith(`${path}/`));
+  // Mitarbeiter:innen haben keinen Projektbereich – statt „Projekte“ führt der
+  // vierte Tab direkt zu ihren Berichten.
+  const visibleTabs = isRestrictedEmployee(user)
+    ? tabs.map((tab) =>
+        tab.to === '/projekte' ? { to: '/berichte', label: 'Berichte', icon: BarChart3, end: false } : tab,
+      )
+    : tabs;
 
   return (
     <nav className="mobile-nav" aria-label="Mobile Navigation">
-      {tabs.map((tab) => {
+      {visibleTabs.map((tab) => {
         const Icon = tab.icon;
         const isChats = tab.to === '/nachrichten';
         return (

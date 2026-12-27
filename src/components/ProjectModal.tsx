@@ -116,7 +116,7 @@ export function ProjectModal({ open, onClose, project, onSaved }: ProjectModalPr
 
         {creditSeconds === null && (
           <p className="form-hint project-modal__rule-info">
-            Tipp: Kategorien <strong>Azubispot</strong> (12 Std.) und <strong>DHBW</strong> (8 Std. für Uni-Phasen von Studierenden)
+            Tipp: Kategorien <strong>Azubispot</strong> (12 Std.) und <strong>DHBW</strong> (8 Std.)
             rechnen automatisch Zeit gut.
           </p>
         )}

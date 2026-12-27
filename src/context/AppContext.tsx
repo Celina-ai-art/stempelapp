@@ -593,16 +593,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
   }, [authDailyHours, commit]);
 
-  // Studierende brauchen die Kategorie DHBW für ihre Uni-Phasen (8 Std. Gutschrift
-  // wie Azubispot mit 12 Std.). Sie wird einmalig pro Konto/Gast angelegt – wenn
-  // jemand sie bewusst löscht, kommt sie nicht immer wieder zurück.
-  const isStudentForDhbw = (user ? user.employmentType : state.settings.employmentType) === 'student';
+  // DHBW-Kategorie (8 Std. Gutschrift pro Arbeitszeit-Eintrag, z. B. für Uni-Phasen):
+  // wird einmalig in JEDEM Konto (und im Gast-Modus) ergänzt, sofern sie noch nicht
+  // existiert. Löscht jemand sie bewusst, wird sie nicht wieder automatisch angelegt.
   useEffect(() => {
-    if (!isStudentForDhbw) return;
-    if (stateRef.current.settings.employmentType !== 'student') return;
     const flagKey = ownerRef.current
-      ? `stempel.dhbw-seeded.${ownerRef.current}`
-      : 'stempel.dhbw-seeded.guest';
+      ? `stempel.dhbw-seeded.v2.${ownerRef.current}`
+      : 'stempel.dhbw-seeded.v2.guest';
     try {
       if (window.localStorage.getItem(flagKey) === '1') return;
       window.localStorage.setItem(flagKey, '1');
@@ -614,14 +611,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const dhbw: Project = {
         id: newId(),
         name: DHBW_CATEGORY,
-        note: 'Uni-Phase: 8 Std. pro Tag angerechnet',
+        note: 'Automatisch 8 Std. pro Arbeitszeit-Eintrag',
         color: 'teal',
         archived: false,
         createdAt: new Date().toISOString(),
       };
       return { ...current, projects: [...current.projects, dhbw] };
     });
-  }, [isStudentForDhbw, state.settings.employmentType, commit]);
+  }, [commit, activeUserId]);
 
   // Angemeldete Konten speichern unter ihrem eigenen Schlüssel, der Gast-Modus
   // weiterhin unter STORAGE_KEY. So mischen sich Zeiten verschiedener Konten

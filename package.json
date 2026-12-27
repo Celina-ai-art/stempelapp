@@ -1,7 +1,7 @@
 {
   "name": "stempelapp",
   "private": true,
-  "version": "1.11.0",
+  "version": "1.11.1",
   "description": "Stempel – die komplette Zeiterfassung als installierbare PWA mit Vite, React und TypeScript.",
   "type": "module",
   "engines": {

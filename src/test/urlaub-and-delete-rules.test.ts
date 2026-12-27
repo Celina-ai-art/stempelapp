@@ -175,7 +175,10 @@ describe('Genehmigter Urlaub: automatisch 8 Stunden pro Arbeitstag', () => {
 
   it('zeigt Urlaubsstunden in der Jahres-/Wochensumme an', () => {
     const state = makeState({ absences: [vacation], entries: [] as TimeEntry[] });
-    const range = getRangeStats(monday, '2026-12-25', state, Date.parse('2026-12-28T18:00:00'), true);
+    const range = getRangeStats(monday, '2026-12-24', state, Date.parse('2026-12-28T18:00:00'), true);
     expect(range.creditSeconds).toBe(8 * 3600);
+    // Inkl. 25.12. (1. Weihnachtsfeiertag) kommen 8 Std. Feiertagsgutschrift dazu.
+    const withHoliday = getRangeStats(monday, '2026-12-25', state, Date.parse('2026-12-28T18:00:00'), true);
+    expect(withHoliday.creditSeconds).toBe(2 * 8 * 3600);
   });
 });

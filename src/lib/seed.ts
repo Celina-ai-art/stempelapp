@@ -2,7 +2,7 @@ import type { AppState, Settings, ThemeMode } from '../types';
 import { createDefaultProjects } from './categories';
 
 export const APP_VERSION = 2 as const;
-export const APP_RELEASE = '1.11.1';
+export const APP_RELEASE = '1.11.2';
 export const STORAGE_KEY = 'stempelapp.state.v2';
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -15,6 +15,7 @@ export const DEFAULT_SETTINGS: Settings = {
   roundingMinutes: 0,
   theme: 'light',
   employmentType: 'vollzeit',
+  federalState: 'ALL',
 };
 
 export function cloneDefaultSettings(): Settings {

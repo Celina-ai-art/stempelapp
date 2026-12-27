@@ -295,6 +295,26 @@ export function computeStatutoryHolidays(year: number): StatutoryHoliday[] {
   return result.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name, 'de'));
 }
 
+const holidayMapCache = new Map<number, Map<string, StatutoryHoliday[]>>();
+
+/** Gecachte Zuordnung Datum → Feiertage eines Jahres (für die schnelle Tagesberechnung). */
+export function getHolidayMapForYear(year: number): Map<string, StatutoryHoliday[]> {
+  const cached = holidayMapCache.get(year);
+  if (cached) return cached;
+  const map = new Map<string, StatutoryHoliday[]>();
+  for (const holiday of computeStatutoryHolidays(year)) {
+    const list = map.get(holiday.date);
+    if (list) list.push(holiday);
+    else map.set(holiday.date, [holiday]);
+  }
+  if (holidayMapCache.size > 8) {
+    const oldest = holidayMapCache.keys().next().value;
+    if (oldest !== undefined) holidayMapCache.delete(oldest);
+  }
+  holidayMapCache.set(year, map);
+  return map;
+}
+
 /** Prüft, ob ein Feiertag in einem konkreten Bundesland gilt (flächendeckend oder regional). */
 export function holidayAppliesToState(holiday: StatutoryHoliday, code: BundeslandCode): boolean {
   return holiday.states.includes(code) || Boolean(holiday.partial && code in holiday.partial);

@@ -31,6 +31,7 @@ import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 import { parseBackup } from '../lib/backup';
 import { DHBW_CATEGORY, createDefaultProjects, normalizeCategoryName } from '../lib/categories';
+import { BUNDESLAENDER } from '../lib/holidays';
 import {
   applyEmploymentPreset,
   normalizeDailyHours,
@@ -251,6 +252,10 @@ function sanitizeSettings(input: Settings, previous: Settings): Settings {
     roundingMinutes: input.roundingMinutes,
     theme: input.theme,
     employmentType: normalizeEmploymentType(input.employmentType ?? previous.employmentType),
+    federalState:
+      input.federalState === 'ALL' || BUNDESLAENDER.some((state) => state.code === input.federalState)
+        ? input.federalState
+        : (previous.federalState ?? 'ALL'),
   };
 }
 

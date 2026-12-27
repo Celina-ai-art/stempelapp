@@ -1,3 +1,4 @@
+import { BUNDESLAENDER } from '../lib/holidays';
 import { apiFetch } from '../lib/api';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -549,6 +550,29 @@ export function SettingsScreen() {
                 </p>
               )}
             </div>
+            <div className="form-field settings-federal-field">
+              <label className="form-label" htmlFor="settings-federal-state">
+                Bundesland für Feiertagsanrechnung
+              </label>
+              <select
+                id="settings-federal-state"
+                className="input"
+                value={form.federalState ?? 'ALL'}
+                onChange={(event) => updateField('federalState', event.target.value as Settings['federalState'])}
+              >
+                <option value="ALL">Nur bundesweite Feiertage (alle Bundesländer)</option>
+                {BUNDESLAENDER.map((b) => (
+                  <option key={b.code} value={b.code}>
+                    {b.name} ({b.code}) – inkl. Landesfeiertage
+                  </option>
+                ))}
+              </select>
+              <p className="form-hint">
+                Gesetzliche Feiertage werden automatisch mit <strong>8 Stunden pro Arbeitstag</strong> angerechnet.
+                Bundesweite Feiertage gelten immer; Landesfeiertage für das gewählte Bundesland.
+              </p>
+            </div>
+
             {vacationHint && (
               <p className="rule-hint" role="note">
                 <AlertCircle size={15} aria-hidden="true" />

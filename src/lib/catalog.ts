@@ -13,7 +13,7 @@ export const ABSENCE_LABELS: Record<AbsenceType, string> = {
 export const ABSENCE_DESCRIPTIONS: Record<AbsenceType, string> = {
   urlaub: 'Bezahlte Freistellung – 8 Stunden pro Urlaubstag werden automatisch angerechnet.',
   krank: 'Krankmeldung – das Soll gilt als erfüllt.',
-  feiertag: 'Gesetzlicher oder betrieblicher Feiertag.',
+  feiertag: 'Gesetzlicher oder betrieblicher Feiertag – 8 Stunden pro Arbeitstag werden angerechnet.',
   unbezahlt: 'Freistellung ohne Fortzahlung – das Soll entfällt.',
   sonstiges: 'Sonstige Abwesenheit – das Soll entfällt.',
 };

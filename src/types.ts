@@ -1,3 +1,4 @@
+import type { BundeslandCode } from './lib/holidays';
 export type EntryType = 'work' | 'break';
 
 export type AbsenceType = 'urlaub' | 'krank' | 'feiertag' | 'unbezahlt' | 'sonstiges';
@@ -33,6 +34,8 @@ export interface Settings {
   theme: ThemeMode;
   /** Zuletzt angewendeter Mitarbeiter-Typ (wird von der Studioleitung im Team gesetzt). */
   employmentType: EmploymentType;
+  /** Bundesland für die automatische 8-Std.-Anrechnung von Landesfeiertagen („ALL“ = nur bundesweite). */
+  federalState?: BundeslandCode | 'ALL';
 }
 
 export interface Project {

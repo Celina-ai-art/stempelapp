@@ -31,6 +31,7 @@ import type {
   TimeEntry,
 } from '../types';
 import { getCategoryCreditSeconds } from './categories';
+import { getHolidayMapForYear, type StatutoryHoliday } from './holidays';
 import { isCreditedAbsence } from './catalog';
 import { capitalize, dateKeyToDate, formatDateNumeric, formatDateShort } from './format';
 import { getProjectColor, type ProjectColor } from './palette';
@@ -215,6 +216,7 @@ export function workingDaysBetween(startKey: string, endKey: string, settings: S
 }
 
 export interface DayStats {
+  statutoryHoliday?: StatutoryHoliday | null;
   dateKey: string;
   date: Date;
   workSeconds: number;
@@ -256,18 +258,36 @@ export function getDayStats(dateKey: string, state: StateSlice, nowMs: number = 
   let targetSeconds = beforeTrackingStart ? 0 : dailyTarget;
   let creditSeconds = 0;
   const absence = findAbsenceForDate(state.absences, dateKey);
+
+  // Gesetzlicher Feiertag am Datum: bundesweit immer; Landesfeiertage nur für das
+  // eingestellte Bundesland (settings.federalState) und flächendeckend dort.
+  const federalState = state.settings.federalState ?? 'ALL';
+  const dayHolidays = getHolidayMapForYear(date.getFullYear()).get(dateKey) ?? [];
+  const applicableHoliday =
+    dayHolidays.find(
+      (h) => !h.alwaysSunday && (h.national || (federalState !== 'ALL' && h.states.includes(federalState))),
+    ) ?? null;
+
   if (absence?.type === 'urlaub' && dailyTarget > 0) {
-    // Urlaub (insbesondere genehmigte Urlaubsanträge) rechnet automatisch 8 Stunden
-    // pro Arbeitstag an – auch bevor der erste Stempel-Eintrag erfasst wurde.
-    // Tage ohne Tages-Soll (z. B. Wochenende) werden mit 0 Std. angerechnet.
+    // Genehmigter/eingetragener Urlaub: 8 Stunden pro Arbeitstag.
     creditSeconds = VACATION_DAILY_CREDIT_SECONDS;
     targetSeconds = dailyTarget;
-  } else if (absence && !beforeTrackingStart) {
-    if (isCreditedAbsence(absence.type)) {
-      creditSeconds = targetSeconds;
-    } else {
-      targetSeconds = 0;
+  } else if (absence?.type === 'feiertag' && dailyTarget > 0) {
+    // Eingetragene Feiertag-Abwesenheit: ebenfalls 8 Stunden pro Arbeitstag.
+    creditSeconds = VACATION_DAILY_CREDIT_SECONDS;
+    targetSeconds = dailyTarget;
+  } else if (absence) {
+    if (!beforeTrackingStart) {
+      if (isCreditedAbsence(absence.type)) {
+        creditSeconds = targetSeconds;
+      } else {
+        targetSeconds = 0;
+      }
     }
+  } else if (applicableHoliday && dailyTarget > 0) {
+    // Gesetzlicher Feiertag ohne eigene Abwesenheits-Datei: automatisch 8 Std./Tag.
+    creditSeconds = VACATION_DAILY_CREDIT_SECONDS;
+    targetSeconds = dailyTarget;
   }
 
   return {
@@ -280,6 +300,7 @@ export function getDayStats(dateKey: string, state: StateSlice, nowMs: number = 
     saldoSeconds: workSeconds + creditSeconds - targetSeconds,
     absenceType: absence?.type ?? null,
     absence,
+    statutoryHoliday: absence ? null : applicableHoliday,
     workEntries,
     breakEntries,
     activeEntry: dayEntries.find((entry) => entry.end === null) ?? null,

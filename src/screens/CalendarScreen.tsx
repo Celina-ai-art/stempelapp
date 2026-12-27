@@ -121,7 +121,7 @@ function holidayWeekday(iso: string): string {
 }
 
 export function CalendarScreen() {
-  const { state } = useApp();
+  const { state, updateSettings } = useApp();
   const { user } = useAuth();
   const now = useNow(1000);
   const nowMs = now.getTime();
@@ -441,7 +441,11 @@ export function CalendarScreen() {
               id="cal-holiday-state"
               className="input cal-holiday-bar__select"
               value={holidayFilter}
-              onChange={(event) => setHolidayFilter(event.target.value as HolidayStateFilter)}
+              onChange={(event) => {
+                const next = event.target.value as HolidayStateFilter;
+                setHolidayFilter(next);
+                updateSettings({ ...state.settings, federalState: next });
+              }}
             >
               <option value="ALL">Alle Bundesländer</option>
               {BUNDESLAENDER.map((state) => (
@@ -458,6 +462,11 @@ export function CalendarScreen() {
               />
               <span>Im Raster einblenden</span>
             </label>
+            <p className="cal-holiday-bar__credit-hint">
+              {holidayFilter === 'ALL'
+                ? 'Bundesweite Feiertage werden automatisch mit 8 Std./Arbeitstag angerechnet.'
+                : `${BUNDESLAND_NAMES[holidayFilter]}-Feiertage werden automatisch mit 8 Std./Arbeitstag angerechnet.`}
+            </p>
           </div>
 
           <div className="cal-weekdays" aria-hidden="true">
@@ -671,6 +680,10 @@ export function CalendarScreen() {
                 <strong>{formatDuration(selectedStats.workSeconds + selectedStats.creditSeconds)}</strong>
                 {selectedStats.absenceType === 'urlaub' && selectedStats.creditSeconds > 0 ? (
                   <small>{formatDuration(selectedStats.creditSeconds)} Urlaub angerechnet</small>
+                ) : selectedStats.statutoryHoliday && selectedStats.creditSeconds > 0 ? (
+                  <small>{formatDuration(selectedStats.creditSeconds)} {selectedStats.statutoryHoliday.name} angerechnet</small>
+                ) : selectedStats.absenceType === 'feiertag' && selectedStats.creditSeconds > 0 ? (
+                  <small>{formatDuration(selectedStats.creditSeconds)} Feiertag angerechnet</small>
                 ) : (
                   workRows.some((row) => row.credit !== null) && <small>inkl. Zeitgutschrift</small>
                 )}

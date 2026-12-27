@@ -1,3 +1,4 @@
+import { BUNDESLAENDER } from './holidays';
 import type {
   Absence,
   AbsenceType,
@@ -47,6 +48,10 @@ function normalizeSettings(value: unknown): Settings {
   const themes: ThemeMode[] = ['light', 'dark', 'system'];
   const theme = themes.includes(value.theme as ThemeMode) ? (value.theme as ThemeMode) : base.theme;
   const employmentType = normalizeEmploymentType(value.employmentType ?? base.employmentType);
+  const federalState =
+    value.federalState === 'ALL' || BUNDESLAENDER.some((state) => state.code === value.federalState)
+      ? (value.federalState as Settings['federalState'])
+      : (base.federalState ?? 'ALL');
 
   return {
     name,
@@ -58,6 +63,7 @@ function normalizeSettings(value: unknown): Settings {
     roundingMinutes,
     theme,
     employmentType,
+    federalState,
   };
 }
 

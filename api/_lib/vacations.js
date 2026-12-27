@@ -4,6 +4,8 @@ import {
   getBaseUrl,
   getTokenSecret,
 } from './config.js';
+import { appendAuditEvent } from './audit.js';
+import { ApiError } from './errors.js';
 import {
   buildApprovalRequestEmail,
   buildDecisionEmail,
@@ -15,15 +17,7 @@ import { listJson, loadRequest, saveRequest, isValidRequestId } from './store.js
 import { signToken, verifyToken } from './tokens.js';
 import { getSessionUser, listUsers, requireChef } from './users.js';
 
-export class ApiError extends Error {
-  constructor(status, message, extra = null) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.extra = extra;
-  }
-}
-
+export { ApiError };
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function isValidDateKey(value) {
@@ -238,7 +232,7 @@ export async function createVacationRequest(request, rawBody) {
       type: 'vacation-requested',
       title: 'Neuer Urlaubsantrag',
       message: `${record.employeeName} beantragt Urlaub: ${range} (${days}).`,
-      link: '/abwesenheiten',
+      link: '/arbeitgeber',
       requestId: record.id,
     });
   }
@@ -298,6 +292,38 @@ async function loadOrThrow(id) {
   }
   if (!found) throw new ApiError(404, 'Der Urlaubsantrag wurde nicht gefunden.');
   return found;
+}
+
+/** Alle Urlaubsanträge (offen, entschieden, zurückgezogen) für die Arbeitgeber:in – ohne Tokens. */
+export async function listAllRequests(viewer = null) {
+  let loaded;
+  try {
+    loaded = await listJson('vacation-requests/');
+  } catch (error) {
+    throw safeLoadError(error);
+  }
+  return loaded
+    .map((entry) => entry.data)
+    .filter((item) => item && isValidRequestId(item.id))
+    .map((item) => ({
+      ...sanitizeRequest(item),
+      // Eigene Anträge der Arbeitgeber:in dürfen nicht selbst entschieden werden.
+      ownRequest: Boolean(viewer && item.ownerId && item.ownerId === viewer.id),
+    }))
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+
+/** Anzahl offener Urlaubsanträge pro Konto-ID (für die Mitgliederliste der Arbeitgeber:in). */
+export async function countPendingByOwner() {
+  const loaded = await listJson('vacation-requests/');
+  const counts = {};
+  for (const entry of loaded) {
+    const item = entry.data;
+    if (!item || item.status !== 'pending' || !isValidRequestId(item.id)) continue;
+    if (typeof item.ownerId !== 'string' || !item.ownerId) continue;
+    counts[item.ownerId] = (counts[item.ownerId] || 0) + 1;
+  }
+  return counts;
 }
 
 /** Alle offenen Urlaubsanträge für die Studioleitung (ohne Tokens). */
@@ -403,6 +429,37 @@ export async function decideRequest(request, rawBody) {
   const delivery = await sendEmail(buildDecisionEmail(record, decision, baseUrl));
   record.emailStatus = { ...(record.emailStatus || {}), decision: delivery.status };
   await persistOrThrow(record);
+
+  // „Alles wird dokumentiert“: Jede Urlaubsentscheidung landet im Änderungsprotokoll.
+  try {
+    const approved = decision === 'approved';
+    await appendAuditEvent({
+      kind: 'vacation',
+      action: decision,
+      actorId: chef?.id ?? null,
+      actorName: chef?.name || 'Studioleitung',
+      actorRole: chef?.role || 'chef',
+      employeeId: record.ownerId ?? null,
+      employeeName: record.employeeName,
+      requestId: record.id,
+      reason: record.rejectionReason || '',
+      before: { status: 'pending' },
+      after: {
+        status: record.status,
+        startDate: record.startDate,
+        endDate: record.endDate,
+        workingDays: record.workingDays,
+      },
+      summary: `Urlaubsantrag ${formatVacationRange(record.startDate, record.endDate)} (${
+        record.workingDays
+      } ${record.workingDays === 1 ? 'Arbeitstag' : 'Arbeitstage'}) ${approved ? 'genehmigt' : 'abgelehnt'}`,
+    });
+  } catch (error) {
+    console.error(
+      'Protokoll (Urlaub) konnte nicht gespeichert werden:',
+      error instanceof Error ? error.message : error,
+    );
+  }
 
   if (record.ownerId) {
     const range = formatVacationRange(record.startDate, record.endDate);

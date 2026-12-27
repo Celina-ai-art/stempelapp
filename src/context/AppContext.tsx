@@ -19,6 +19,8 @@ import type {
   Project,
   ProjectInput,
   Result,
+  ServerTimesheet,
+  SessionUser,
   Settings,
   ThemeMode,
   TimeEntry,
@@ -26,6 +28,7 @@ import type {
   VacationRequestInput,
 } from '../types';
 import { useAuth } from './AuthContext';
+import { useToast } from './ToastContext';
 import { parseBackup } from '../lib/backup';
 import { createDefaultProjects } from '../lib/categories';
 import {
@@ -36,8 +39,18 @@ import {
   sameDailyHours,
 } from '../lib/employment';
 import { newId } from '../lib/id';
-import { createInitialState, STORAGE_KEY } from '../lib/seed';
+import { cloneDefaultSettings, createInitialState, STORAGE_KEY } from '../lib/seed';
 import { earliestEntryDate, getActiveEntry, sortEntriesDesc } from '../lib/time';
+import {
+  GUEST_MIGRATED_KEY,
+  accountStorageKey,
+  applyTimesheetToState,
+  mergeTimesheets,
+  normalizeServerTimesheet,
+  readSyncMeta,
+  writeSyncMeta,
+  type TimesheetSyncMeta,
+} from '../lib/timesheet';
 import {
   validateAbsenceInput,
   validateEntryDraft,
@@ -127,6 +140,72 @@ function readInitialState(): AppState {
   return createInitialState();
 }
 
+function roleSettingLabel(user: SessionUser): string {
+  return user.role === 'chef' ? 'Arbeitgeber:in (Studioleitung)' : 'Mitarbeiter:in';
+}
+
+/** Frischer Zeitenstand für ein Konto – ohne fremde lokale Daten. */
+function createAccountState(user: SessionUser, theme: ThemeMode): AppState {
+  const settings: Settings = {
+    ...cloneDefaultSettings(),
+    name: user.name,
+    email: user.email,
+    role: roleSettingLabel(user),
+    employmentType: normalizeEmploymentType(user.employmentType),
+    vacationDays: normalizeVacationEntitlement(user.vacationDays),
+    dailyHours: normalizeDailyHours(user.dailyHours, cloneDefaultSettings().dailyHours),
+    theme,
+  };
+  return createInitialState(settings);
+}
+
+/**
+ * Lädt den lokalen Cache eines Kontos. Existiert noch keiner und hat der
+ * Gast-Modus auf diesem Gerät Zeiten erfasst, werden diese einmalig in das
+ * erste angemeldete Konto übernommen (danach ist der Gast-Stand leer).
+ */
+function loadAccountState(user: SessionUser): { state: AppState; migrated: boolean } {
+  try {
+    const cachedRaw = window.localStorage.getItem(accountStorageKey(user.id));
+    if (cachedRaw) return { state: parseBackup(cachedRaw), migrated: false };
+  } catch (error) {
+    console.warn('Gespeicherte Kontodaten konnten nicht gelesen werden.', error);
+  }
+  try {
+    const guestRaw = window.localStorage.getItem(STORAGE_KEY);
+    const guest = guestRaw ? parseBackup(guestRaw) : null;
+    const alreadyMigrated = Boolean(window.localStorage.getItem(GUEST_MIGRATED_KEY));
+    if (!alreadyMigrated && guest && guest.entries.length > 0) {
+      const theme = guest.settings.theme;
+      const migrated: AppState = {
+        ...guest,
+        settings: {
+          ...guest.settings,
+          name: user.name || guest.settings.name,
+          email: user.email || guest.settings.email,
+          role: roleSettingLabel(user),
+          employmentType: normalizeEmploymentType(user.employmentType),
+          vacationDays: normalizeVacationEntitlement(user.vacationDays),
+          dailyHours: normalizeDailyHours(user.dailyHours, guest.settings.dailyHours),
+        },
+      };
+      window.localStorage.setItem(accountStorageKey(user.id), JSON.stringify(migrated));
+      window.localStorage.setItem(GUEST_MIGRATED_KEY, user.id);
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(createInitialState({ ...cloneDefaultSettings(), theme })),
+      );
+      return { state: migrated, migrated: true };
+    }
+    const fresh = createAccountState(user, guest?.settings.theme ?? 'light');
+    window.localStorage.setItem(accountStorageKey(user.id), JSON.stringify(fresh));
+    return { state: fresh, migrated: false };
+  } catch (error) {
+    console.warn('Kontodaten konnten nicht angelegt werden.', error);
+    return { state: createAccountState(user, 'light'), migrated: false };
+  }
+}
+
 function createEntry(
   type: EntryType,
   start: Date,
@@ -175,7 +254,14 @@ function sanitizeSettings(input: Settings, previous: Settings): Settings {
   };
 }
 
-async function apiRequest<T>(path: string, init?: RequestInit): Promise<Result<T>> {
+interface DetailedResult<T> {
+  ok: boolean;
+  status: number;
+  data: T | null;
+  error?: string;
+}
+
+async function apiRequestDetailed<T>(path: string, init?: RequestInit): Promise<DetailedResult<T>> {
   try {
     const response = await apiFetch(path, {
       ...init,
@@ -196,28 +282,253 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<Result<T
         payload && typeof payload === 'object' && 'error' in payload && typeof payload.error === 'string'
           ? payload.error
           : `Der Server hat mit Status ${response.status} geantwortet. Bitte versuche es erneut.`;
-      return { ok: false, error: message };
+      return { ok: false, status: response.status, data: (payload as T | null) ?? null, error: message };
     }
-    return { ok: true, data: payload as T };
+    return { ok: true, status: response.status, data: payload as T };
   } catch {
     return {
       ok: false,
+      status: 0,
+      data: null,
       error: 'Der Server ist gerade nicht erreichbar. Bitte prüfe deine Verbindung und versuche es erneut.',
     };
   }
 }
 
+async function apiRequest<T>(path: string, init?: RequestInit): Promise<Result<T>> {
+  const result = await apiRequestDetailed<T>(path, init);
+  if (!result.ok) return { ok: false, error: result.error ?? 'Unbekannter Fehler.' };
+  return { ok: true, data: result.data as T };
+}
+
+interface TimesheetApiResponse {
+  ok: true;
+  timesheet: ServerTimesheet | null;
+  revision: number;
+}
+
+type TimesheetSyncResult = Result<{ revision: number; adopted: boolean }>;
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const [state, setState] = useState<AppState>(readInitialState);
+  const { toast } = useToast();
+  // Zustand + zugehöriges Konto gemeinsam halten, damit beim Kontowechsel
+  // niemals der Stand des einen Kontos unter dem Schlüssel des anderen landet.
+  const [store, setStore] = useState<{ owner: string | null; state: AppState }>(() => ({
+    owner: null,
+    state: readInitialState(),
+  }));
+  const state = store.state;
   const stateRef = useRef(state);
+  const ownerRef = useRef<string | null>(null);
   const syncInFlight = useRef<Promise<Result<{ changed: number }>> | null>(null);
+  const syncMetaRef = useRef<TimesheetSyncMeta>({ baseRevision: null, dirty: false });
+  const localChangeRef = useRef(0);
+  const timesheetSyncRef = useRef<{ uid: string; promise: Promise<TimesheetSyncResult> } | null>(null);
+  const runTimesheetSyncRef = useRef<() => Promise<TimesheetSyncResult>>(() =>
+    Promise.resolve({ ok: true, data: { revision: 0, adopted: false } }),
+  );
+  const pushTimerRef = useRef<number | null>(null);
 
-  const commit = useCallback((updater: (prev: AppState) => AppState) => {
-    const next = updater(stateRef.current);
-    stateRef.current = next;
-    setState(next);
+  const persistSyncMeta = useCallback((uid: string) => {
+    writeSyncMeta(window.localStorage, uid, syncMetaRef.current);
   }, []);
+
+  const scheduleTimesheetSync = useCallback(() => {
+    const uid = ownerRef.current;
+    if (!uid) return;
+    syncMetaRef.current = { ...syncMetaRef.current, dirty: true };
+    persistSyncMeta(uid);
+    if (pushTimerRef.current !== null) window.clearTimeout(pushTimerRef.current);
+    pushTimerRef.current = window.setTimeout(() => {
+      pushTimerRef.current = null;
+      void runTimesheetSyncRef.current();
+    }, 600);
+  }, [persistSyncMeta]);
+
+  const commit = useCallback(
+    (updater: (prev: AppState) => AppState) => {
+      const next = updater(stateRef.current);
+      if (next === stateRef.current) return;
+      if (next.entries !== stateRef.current.entries || next.projects !== stateRef.current.projects) {
+        // Nur echte Zeiten-/Kategorieänderungen lösen einen Server-Abgleich aus.
+        localChangeRef.current += 1;
+        scheduleTimesheetSync();
+      }
+      stateRef.current = next;
+      setStore({ owner: ownerRef.current, state: next });
+    },
+    [scheduleTimesheetSync],
+  );
+
+  // Übernimmt einen Server-Zeitenstand (nur, wenn das Konto noch aktiv ist).
+  const adoptRemoteTimesheet = useCallback((uid: string, entries: TimeEntry[], projects: Project[]) => {
+    if (ownerRef.current !== uid) return;
+    const next = applyTimesheetToState(stateRef.current, entries, projects);
+    stateRef.current = next;
+    setStore({ owner: uid, state: next });
+  }, []);
+
+  /**
+   * Gleicht den eigenen Zeitenstand mit dem Server ab:
+   * 1. Lokale Änderungen (oder der erste Stand) werden mit `baseRevision`
+   *    hochgeladen; bei 409 gewinnt der Server (Korrektur der Arbeitgeber:in).
+   * 2. Ohne lokale Änderungen wird geprüft, ob der Server eine neuere Revision
+   *    hat (z. B. nach einer Korrektur) und diese übernommen.
+   */
+  const syncTimesheet = useCallback((): Promise<TimesheetSyncResult> => {
+    const uid = ownerRef.current;
+    if (!uid) return Promise.resolve({ ok: true, data: { revision: 0, adopted: false } });
+    const existing = timesheetSyncRef.current;
+    if (existing && existing.uid === uid) return existing.promise;
+
+    const run = async (): Promise<TimesheetSyncResult> => {
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        if (ownerRef.current !== uid) return { ok: true, data: { revision: 0, adopted: false } };
+        const meta = syncMetaRef.current;
+        const startChange = localChangeRef.current;
+
+        if (meta.dirty || meta.baseRevision === null) {
+          const local = stateRef.current;
+          const baseRevision = meta.baseRevision ?? 0;
+          const pushed = await apiRequestDetailed<TimesheetApiResponse>('/api/timesheet', {
+            method: 'PUT',
+            body: JSON.stringify({ baseRevision, entries: local.entries, projects: local.projects }),
+          });
+          if (ownerRef.current !== uid) return { ok: true, data: { revision: 0, adopted: false } };
+          if (pushed.ok) {
+            const revision = pushed.data?.timesheet?.revision ?? pushed.data?.revision ?? baseRevision + 1;
+            const stillDirty = localChangeRef.current !== startChange;
+            syncMetaRef.current = { baseRevision: revision, dirty: stillDirty };
+            persistSyncMeta(uid);
+            if (stillDirty) continue;
+            return { ok: true, data: { revision, adopted: false } };
+          }
+          if (pushed.status === 409 && pushed.data) {
+            const remote = normalizeServerTimesheet(pushed.data.timesheet);
+            if (remote && baseRevision === 0) {
+              // Erstmaliger Abgleich: lokale und Server-Einträge zusammenführen.
+              const merged = mergeTimesheets(local.entries, local.projects, remote);
+              const retry = await apiRequestDetailed<TimesheetApiResponse>('/api/timesheet', {
+                method: 'PUT',
+                body: JSON.stringify({
+                  baseRevision: remote.revision,
+                  entries: merged.entries,
+                  projects: merged.projects,
+                }),
+              });
+              if (ownerRef.current !== uid) return { ok: true, data: { revision: 0, adopted: false } };
+              if (retry.ok) {
+                const revision = retry.data?.timesheet?.revision ?? remote.revision + 1;
+                const stillDirty = localChangeRef.current !== startChange;
+                syncMetaRef.current = { baseRevision: revision, dirty: stillDirty };
+                persistSyncMeta(uid);
+                adoptRemoteTimesheet(uid, merged.entries, merged.projects);
+                if (stillDirty) continue;
+                return { ok: true, data: { revision, adopted: false } };
+              }
+            }
+            if (remote) {
+              // Inzwischen geändert (z. B. Korrektur der Arbeitgeber:in): Server-Stand übernehmen.
+              syncMetaRef.current = { baseRevision: remote.revision, dirty: false };
+              persistSyncMeta(uid);
+              adoptRemoteTimesheet(uid, remote.entries, remote.projects);
+              toast('Die Arbeitszeiten wurden inzwischen geändert – der aktuelle Stand wurde übernommen.', 'info');
+              return { ok: true, data: { revision: remote.revision, adopted: true } };
+            }
+          }
+          return {
+            ok: false,
+            error: pushed.error ?? 'Die Zeiten konnten nicht gespeichert werden.',
+          };
+        }
+
+        const pulled = await apiRequestDetailed<TimesheetApiResponse>('/api/timesheet', { method: 'GET' });
+        if (ownerRef.current !== uid) return { ok: true, data: { revision: 0, adopted: false } };
+        if (!pulled.ok) {
+          return { ok: false, error: pulled.error ?? 'Die Zeiten konnten nicht geladen werden.' };
+        }
+        const remote = normalizeServerTimesheet(pulled.data?.timesheet);
+        if (!remote) {
+          // Auf dem Server gibt es noch keinen Stand – den lokalen hochladen.
+          syncMetaRef.current = { ...syncMetaRef.current, baseRevision: 0, dirty: true };
+          persistSyncMeta(uid);
+          continue;
+        }
+        if (syncMetaRef.current.dirty || localChangeRef.current !== startChange) continue;
+        if (remote.revision !== syncMetaRef.current.baseRevision) {
+          syncMetaRef.current = { baseRevision: remote.revision, dirty: false };
+          persistSyncMeta(uid);
+          adoptRemoteTimesheet(uid, remote.entries, remote.projects);
+          toast('Deine Arbeitszeiten wurden aktualisiert.', 'info');
+          return { ok: true, data: { revision: remote.revision, adopted: true } };
+        }
+        return { ok: true, data: { revision: remote.revision, adopted: false } };
+      }
+      return { ok: true, data: { revision: syncMetaRef.current.baseRevision ?? 0, adopted: false } };
+    };
+
+    const promise = run().finally(() => {
+      if (timesheetSyncRef.current?.uid === uid) timesheetSyncRef.current = null;
+    });
+    timesheetSyncRef.current = { uid, promise };
+    return promise;
+  }, [adoptRemoteTimesheet, persistSyncMeta, toast]);
+  runTimesheetSyncRef.current = syncTimesheet;
+
+  // Kontowechsel: geladenen Cache des Kontos übernehmen (oder Gast-Stand).
+  // Beim ersten Abgleich werden lokale Änderungen hoch- bzw. Korrekturen
+  // der Arbeitgeber:in heruntergeladen.
+  const activeUserId = user?.id ?? null;
+  useEffect(() => {
+    const nextUid = activeUserId;
+    if (ownerRef.current === nextUid) return;
+    if (pushTimerRef.current !== null) {
+      window.clearTimeout(pushTimerRef.current);
+      pushTimerRef.current = null;
+    }
+    ownerRef.current = nextUid;
+    timesheetSyncRef.current = null;
+    localChangeRef.current = 0;
+    if (nextUid && user) {
+      const loaded = loadAccountState(user);
+      const meta = readSyncMeta(window.localStorage, nextUid);
+      if (loaded.migrated) meta.dirty = true;
+      writeSyncMeta(window.localStorage, nextUid, meta);
+      syncMetaRef.current = meta;
+      stateRef.current = loaded.state;
+      setStore({ owner: nextUid, state: loaded.state });
+      void runTimesheetSyncRef.current();
+    } else {
+      const guest = readInitialState();
+      syncMetaRef.current = { baseRevision: null, dirty: false };
+      stateRef.current = guest;
+      setStore({ owner: null, state: guest });
+    }
+    // `user` wird nur beim Kontowechsel (ID) benötigt; Profiländerungen lösen keinen Wechsel aus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeUserId]);
+
+  // Regelmäßiger Abgleich (alle 30 Sekunden) und beim Zurückkehren in die App.
+  useEffect(() => {
+    if (!activeUserId) return;
+    const run = () => {
+      void runTimesheetSyncRef.current();
+    };
+    const timer = window.setInterval(run, 30000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') run();
+    };
+    window.addEventListener('focus', run);
+    window.addEventListener('stempel:timesheet-updated', run);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', run);
+      window.removeEventListener('stempel:timesheet-updated', run);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [activeUserId]);
 
   // Der Mitarbeiter-Typ wird von der Studioleitung im Team gepflegt. Ändert er
   // sich, übernimmt der lokale Wochenplan einmalig die passende Vorgabe
@@ -259,21 +570,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
   }, [authDailyHours, commit]);
 
+  // Angemeldete Konten speichern unter ihrem eigenen Schlüssel, der Gast-Modus
+  // weiterhin unter STORAGE_KEY. So mischen sich Zeiten verschiedener Konten
+  // auf demselben Gerät nicht.
   useEffect(() => {
+    const key = store.owner ? accountStorageKey(store.owner) : STORAGE_KEY;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      window.localStorage.setItem(key, JSON.stringify(store.state));
     } catch (error) {
       console.warn('Daten konnten nicht gespeichert werden.', error);
     }
-  }, [state]);
+  }, [store]);
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== STORAGE_KEY || !event.newValue) return;
+      if (!event.newValue) return;
+      const owner = ownerRef.current;
+      const expectedKey = owner ? accountStorageKey(owner) : STORAGE_KEY;
+      if (event.key !== expectedKey) return;
       try {
         const incoming = parseBackup(event.newValue);
         stateRef.current = incoming;
-        setState(incoming);
+        setStore({ owner, state: incoming });
       } catch {
         // Ungültige Fremdänderungen ignorieren.
       }
@@ -820,7 +1138,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const remoteMap = new Map(remoteRequests.map((request) => [request.id, request]));
       let changed = 0;
 
+      const expectedOwner = currentUserId;
       commit((current) => {
+        // Antwort verwerfen, wenn das Konto inzwischen gewechselt hat.
+        if (ownerRef.current !== expectedOwner) return current;
         const localMap = new Map(current.vacationRequests.map((request) => [request.id, request]));
         const mergedList: VacationRequest[] = current.vacationRequests.map((local) => {
           const remote = remoteMap.get(local.id);

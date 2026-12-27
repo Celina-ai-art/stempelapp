@@ -64,10 +64,12 @@ export default async function handler(request, response) {
     }
     const action = typeof body.action === 'string' ? body.action : '';
 
-    if (action === 'setup') {
+    if (action === 'setup' || action === 'register') {
+      // Öffentliche Registrierung gibt es ausschließlich für die erste Arbeitgeber:in.
+      // Sobald ein Studio besteht, legt die Studioleitung weitere Konten im Team an.
       const existing = await listUsers();
       if (existing.length > 0) {
-        throw new ApiError(409, 'Das Studio ist bereits eingerichtet. Bitte melde dich an.');
+        throw new ApiError(409, 'Die Registrierung ist nur beim ersten Einrichten möglich. Euer Studio ist bereits eingerichtet – bitte melde dich an.');
       }
       const user = createUserRecord({
         name: validateName(body.name),

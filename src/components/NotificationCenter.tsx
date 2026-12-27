@@ -5,6 +5,7 @@ import {
   Bell,
   CheckCheck,
   CheckCircle2,
+  Clock,
   Palmtree,
   RefreshCw,
   Undo2,
@@ -16,10 +17,13 @@ import { useAuth } from '../context/AuthContext';
 import { formatDateTime } from '../lib/format';
 import type { AppNotification, NotificationType } from '../types';
 
-export function notificationTone(type: NotificationType): 'approved' | 'rejected' | 'withdrawn' | 'requested' {
+export function notificationTone(
+  type: NotificationType,
+): 'approved' | 'rejected' | 'withdrawn' | 'requested' | 'corrected' {
   if (type === 'vacation-approved') return 'approved';
   if (type === 'vacation-rejected') return 'rejected';
   if (type === 'vacation-withdrawn') return 'withdrawn';
+  if (type === 'time-corrected') return 'corrected';
   return 'requested';
 }
 
@@ -27,6 +31,7 @@ export function NotificationIcon({ type, size = 16 }: { type: NotificationType; 
   if (type === 'vacation-approved') return <CheckCircle2 size={size} aria-hidden="true" />;
   if (type === 'vacation-rejected') return <XCircle size={size} aria-hidden="true" />;
   if (type === 'vacation-withdrawn') return <Undo2 size={size} aria-hidden="true" />;
+  if (type === 'time-corrected') return <Clock size={size} aria-hidden="true" />;
   return <Palmtree size={size} aria-hidden="true" />;
 }
 
@@ -135,6 +140,7 @@ export function NotificationCenter() {
     setPopup(null);
     setNotificationPanelOpen(false);
     if (item.requestId) window.dispatchEvent(new Event('stempel:vacations-updated'));
+    if (item.type === 'time-corrected') window.dispatchEvent(new Event('stempel:timesheet-updated'));
     navigate(item.link.startsWith('/') ? item.link : '/abwesenheiten');
   };
 

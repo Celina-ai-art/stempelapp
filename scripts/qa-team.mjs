@@ -61,24 +61,35 @@ const toast = async (page, text) => {
   await page.locator('.toast', { hasText: text }).first().waitFor({ state: 'visible', timeout: 6000 });
 };
 
-await flow('1 · Erster Start: Studioleitung über die Login-Seite einrichten', async () => {
+await flow('1 · Erster Start: Arbeitgeber:in über die eigene Registrierungsmaske', async () => {
   chefContext = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'de-DE' });
   chefPage = await newPage(chefContext);
   await chefPage.goto(`${base}/mein-bereich`, { waitUntil: 'networkidle' });
   assert.match(chefPage.url(), /\/login\?next=%2Fmein-bereich/);
   await chefPage.getByRole('heading', { name: /Richte dein Studio ein/ }).waitFor();
-  await chefPage.screenshot({ path: path.join(outDir, 'team-login-setup.png') });
-  await chefPage.locator('#setup-name').fill('Kim Muster');
-  await chefPage.locator('#setup-email').fill('chef@studio.test');
-  await chefPage.locator('#setup-password').fill('ChefPasswort123');
-  await chefPage.locator('#setup-password-repeat').fill('ChefPasswort123');
-  await chefPage.getByRole('button', { name: 'Studio einrichten' }).click();
+  await chefPage.getByRole('link', { name: /Registrierung für Arbeitgeber:innen/ }).first().click();
+  await chefPage.waitForURL(`${base}/registrieren`);
+  await chefPage.getByText('Registrierung · nur für Arbeitgeber:innen').first().waitFor();
+  await chefPage.screenshot({ path: path.join(outDir, 'team-register-employer.png') });
+  await chefPage.locator('#register-name').fill('Kim Muster');
+  await chefPage.locator('#register-email').fill('chef@studio.test');
+  await chefPage.locator('#register-password').fill('ChefPasswort123');
+  await chefPage.locator('#register-password-repeat').fill('ChefPasswort123');
+  await chefPage.getByRole('button', { name: 'Als Arbeitgeber:in registrieren' }).click();
   await toast(chefPage, 'Studio eingerichtet');
-  await chefPage.waitForURL(`${base}/mein-bereich`);
+  await chefPage.waitForURL(`${base}/arbeitgeber`);
+  await chefPage.getByRole('heading', { name: /Alles im Blick/ }).waitFor();
+  assert.match(await chefPage.locator('.sidebar').innerText(), /Arbeitgeber/);
+
+  // Nach der Einrichtung ist die öffentliche Registrierung geschlossen.
+  await chefPage.goto(`${base}/registrieren`, { waitUntil: 'networkidle' });
+  await chefPage.getByRole('heading', { name: /Euer Studio ist bereits eingerichtet/ }).waitFor();
+  assert.equal(await chefPage.locator('#register-email').count(), 0);
+
+  await chefPage.goto(`${base}/mein-bereich`, { waitUntil: 'networkidle' });
   await chefPage.getByRole('heading', { name: /Hallo, Kim/ }).waitFor();
   assert.match(await chefPage.locator('.me-profile').innerText(), /Studioleitung/);
-  assert.match(await chefPage.locator('.me-profile').innerText(), /chef@studio.test/);
-  assert.match(await chefPage.locator('.sidebar').innerText(), /Team/);
+  assert.match(await chefPage.locator('.me-profile').innerText(), /chef@studio\.test/);
   await chefPage.locator('.nav-item', { hasText: 'Team' }).click();
   await chefPage.waitForURL(`${base}/team`);
   await chefPage.getByRole('heading', { name: /Dein Team/ }).waitFor();
@@ -139,9 +150,13 @@ await flow('3 · Mitarbeiterbereich: Maya meldet sich an und sieht ihre eigene S
   assert.match(profile, /Mitarbeiter:in/);
   assert.match(profile, /maya@studio\.test/);
   assert.equal(await mayaPage.locator('.nav-item', { hasText: /^Team$/ }).count(), 0, 'Mitarbeiter sehen keinen Team-Link');
+  assert.equal(await mayaPage.locator('.nav-item', { hasText: /^Arbeitgeber$/ }).count(), 0, 'Mitarbeiter sehen keinen Arbeitgeber-Link');
+  await mayaPage.goto(`${base}/arbeitgeber`, { waitUntil: 'networkidle' });
+  await mayaPage.getByRole('heading', { name: 'Nur für die Arbeitgeber:in' }).waitFor();
+  await mayaPage.goto(`${base}/mein-bereich`, { waitUntil: 'networkidle' });
   await mayaPage.locator('.me-person', { hasText: 'Kim Muster' }).waitFor();
   await mayaPage.locator('.me-person', { hasText: 'Leo Brandt' }).waitFor();
-  assert.match(await mayaPage.locator('.me-footnote').innerText(), /lokal in diesem Browser/);
+  assert.match(await mayaPage.locator('.me-footnote').innerText(), /geräteübergreifend/);
   // Direkter Aufruf der Team-Seite bleibt gesperrt
   await mayaPage.goto(`${base}/team`, { waitUntil: 'networkidle' });
   await mayaPage.getByRole('heading', { name: 'Nur für die Studioleitung' }).waitFor();
@@ -292,6 +307,53 @@ await flow('8 · Konto deaktivieren: Leo kann sich nicht mehr anmelden', async (
   await leoPage.locator('.form-error').waitFor();
   assert.match(await leoPage.locator('.form-error').innerText(), /deaktiviert/i);
   await leoContext.close();
+});
+
+
+await flow('9 · Arbeitgeberbereich: Zeiten korrigieren, Protokoll und Benachrichtigung', async () => {
+  // Maya hinterlässt einen Eintrag über die API (gemeinsamer Stand auf dem Server).
+  await mayaPage.goto(`${base}/zeiten`, { waitUntil: 'networkidle' });
+  const seeded = await mayaPage.evaluate(async () => {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 9, 0, 0).toISOString();
+    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12, 0, 0).toISOString();
+    const res = await fetch('/api/timesheet', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        baseRevision: 0,
+        projects: [{ id: 'proj-qa-azubi', name: 'Azubispot', note: '', color: 'coral', archived: false, createdAt: now.toISOString() }],
+        entries: [{ id: 'entry-qa-1', type: 'work', start, end, projectId: 'proj-qa-azubi', note: 'Gestern', createdAt: start, updatedAt: start }],
+      }),
+    });
+    return res.status;
+  });
+  assert.ok(seeded === 200 || seeded === 409);
+
+  await chefPage.locator('.nav-item', { hasText: 'Arbeitgeber' }).click();
+  await chefPage.waitForURL(`${base}/arbeitgeber`);
+  await chefPage.getByRole('heading', { name: /Alles im Blick/ }).waitFor();
+  await chefPage.getByRole('tab', { name: /Zeiten/ }).click();
+  await chefPage.locator('.employer-member', { hasText: 'Maya Schneider' }).click();
+  await chefPage.locator('.employer-entry', { hasText: 'Azubispot' }).waitFor();
+  await chefPage.locator('.employer-entry', { hasText: 'Azubispot' }).getByRole('button', { name: /bearbeiten/i }).click();
+  const modal = chefPage.locator('.modal');
+  await modal.getByLabel('Beginn', { exact: true }).waitFor();
+  await modal.getByRole('button', { name: 'Korrektur speichern' }).click();
+  await modal.getByText(/Bitte gib einen Grund/).waitFor();
+  await modal.getByLabel('Beginn', { exact: true }).fill('08:30');
+  await modal.getByLabel(/Grund der Änderung/).fill('Nachbesprechung erst um 8:30 Uhr begonnen.');
+  await modal.getByRole('button', { name: 'Korrektur speichern' }).click();
+  await toast(chefPage, 'Korrektur gespeichert');
+  await modal.waitFor({ state: 'detached' });
+
+  await chefPage.getByRole('tab', { name: /Protokoll/ }).click();
+  await chefPage.locator('.employer-audit__list').getByText(/Nachbesprechung erst um 8:30/).waitFor();
+  await chefPage.screenshot({ path: path.join(outDir, 'preview-arbeitgeber-protokoll.png'), fullPage: true });
+
+  // Benachrichtigung bei Maya erscheint.
+  await mayaPage.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await mayaPage.locator('.notif-pop', { hasText: 'Arbeitszeit angepasst' }).waitFor({ timeout: 20000 });
 });
 
 await browser.close();

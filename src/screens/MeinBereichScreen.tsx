@@ -862,7 +862,7 @@ export function MeinBereichScreen() {
       </div>
 
       <p className="me-footnote">
-        <span className="status-dot" aria-hidden="true" /> Deine Zeiterfassung bleibt lokal in diesem Browser. Konto,
+        <span className="status-dot" aria-hidden="true" /> Deine Zeiterfassung wird geräteübergreifend mit deinem Konto synchronisiert. Konto,
         Team und Nachrichten werden auf Vercel gespeichert und verschlüsselt übertragen; auf Chats haben nur die
         jeweils Beteiligten Zugriff.
       </p>

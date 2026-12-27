@@ -1,6 +1,7 @@
 import { Link, NavLink } from 'react-router-dom';
 import {
   BarChart3,
+  Briefcase,
   CalendarDays,
   Clock,
   FolderKanban,
@@ -125,6 +126,12 @@ export function Sidebar() {
         )}
 
         <p className="sidebar__nav-label sidebar__nav-label--spaced">Organisieren</p>
+        {user?.role === 'chef' && (
+          <NavLink to="/arbeitgeber" className={({ isActive }) => `nav-item ${isActive ? 'is-active' : ''}`}>
+            <Briefcase size={19} strokeWidth={2} aria-hidden="true" />
+            <span>Arbeitgeber</span>
+          </NavLink>
+        )}
         {visibleSecondary.map((item) => {
           const Icon = item.icon;
           return (

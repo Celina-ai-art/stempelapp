@@ -625,7 +625,7 @@ export function SettingsScreen() {
               <div>
                 <h2 className="settings-section__title">Daten &amp; Backup</h2>
                 <p className="settings-section__desc">
-                  Deine Zeiten liegen nur in diesem Browser. Sichere sie regelmäßig.
+                  Deine Zeiten sind mit deinem Konto synchronisiert. Ein regelmäßiges Backup ist trotzdem sinnvoll.
                 </p>
               </div>
             </div>

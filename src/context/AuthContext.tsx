@@ -246,7 +246,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const setupStudio = useCallback(async (name: string, email: string, password: string): Promise<Result<SessionUser>> => {
     const result = await requestJson<AuthResponse>('/api/auth', {
       method: 'POST',
-      body: JSON.stringify({ action: 'setup', name, email, password }),
+      body: JSON.stringify({ action: 'register', name, email, password }),
     });
     if (result.networkError || result.status === 0) {
       return { ok: false, error: 'Der Server ist gerade nicht erreichbar. Bitte versuche es erneut.' };

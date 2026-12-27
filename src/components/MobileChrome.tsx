@@ -30,7 +30,7 @@ const tabs = [
   { to: '/projekte', label: 'Projekte', icon: FolderKanban, end: false },
 ];
 
-const morePaths = ['/mehr', '/abwesenheiten', '/einstellungen', '/team', '/mein-bereich', '/feedback'];
+const morePaths = ['/mehr', '/abwesenheiten', '/einstellungen', '/team', '/arbeitgeber', '/mein-bereich', '/feedback'];
 
 export function MobileTopbar() {
   const { state, setTheme } = useApp();

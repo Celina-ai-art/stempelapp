@@ -7,6 +7,7 @@ export const NOTIFICATION_TYPES = [
   'vacation-approved',
   'vacation-rejected',
   'vacation-withdrawn',
+  'time-corrected',
 ];
 
 function notificationPath(userId, id) {

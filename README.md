@@ -2,7 +2,7 @@
 
 **Live:** [stempelapp-two.vercel.app](https://stempelapp-two.vercel.app) · **Quellcode:** [github.com/Celina-ai-art/stempelapp](https://github.com/Celina-ai-art/stempelapp)
 
-**Stempel Studio** ist die Team-App für Designagenturen, Kreativstudios und Freelancer: ein- und ausstempeln, Pausen erfassen, eigene Projekte als Kategorie mit kurzer Notiz anlegen, Berichte auswerten, Urlaub einreichen und genehmigen lassen – und sich mit Kolleg:innen und der Studioleitung **wie in einem privaten Messenger** unterhalten. Die App läuft live auf **Vercel**, der Quellcode liegt auf **GitHub**. Zeiten und Projekte bleiben in deinem Browser; Teamkonten, Urlaubsanträge und private Nachrichten werden serverseitig gespeichert. Als **PWA** lässt sich Stempel auf dem Smartphone installieren – auf dem **iPhone/iPad über Safari** und auf **Android über Chrome** – und läuft dann im Vollbild mit eigenem Icon wie eine native App.
+**Stempel Studio** ist die Team-App für Designagenturen, Kreativstudios und Freelancer: ein- und ausstempeln, Pausen erfassen, eigene Projekte als Kategorie mit kurzer Notiz anlegen, Berichte auswerten, Urlaub einreichen und genehmigen lassen – und sich mit Kolleg:innen und der Studioleitung **wie in einem privaten Messenger** unterhalten. Die App läuft live auf **Vercel**, der Quellcode liegt auf **GitHub**. Angemeldete Konten synchronisieren ihre Arbeitszeiten und Kategorien geräteübergreifend mit dem Konto; im Gast-Modus ohne Anmeldung bleiben Zeiten und Projekte lokal im Browser. Teamkonten, Urlaubsanträge und private Nachrichten werden serverseitig gespeichert. Als **PWA** lässt sich Stempel auf dem Smartphone installieren – auf dem **iPhone/iPad über Safari** und auf **Android über Chrome** – und läuft dann im Vollbild mit eigenem Icon wie eine native App.
 
 Das Erscheinungsbild ist wie ein Studio-Produkt gestaltet: Graphit-Papier mit feinem Raster, Kobaltblau als Leitfarbe, Limette für Aktionen und Koralle für Akzente, große editoriale Typografie (Bricolage Grotesque plus Instrument Serif Italic), gebogene Bento-Kacheln mit kräftigen Farben und ein dunkles Tinten-Seitenmenü. Der Dark Mode ist kein Anhängsel, sondern eigenständig durchgestaltet – inklusive PWA-Icons und Genehmigungsseite.
 
@@ -24,7 +24,9 @@ Das Erscheinungsbild ist wie ein Studio-Produkt gestaltet: Graphit-Papier mit fe
 | **Nachrichten** | `/nachrichten` | Privater 1:1-Messenger mit Chatliste, Suche, Blasen, Tages-Trennern, Ungelesen-Zählern, Lesebestätigungen („Gesendet“ / „Gelesen“), Live-Aktualisierung und mobiler Listen-/Chat-Ansicht |
 | **Team** | `/team` | Nur für die Studioleitung: Mitarbeiter:innen anlegen und **alle mitarbeiterbezogenen Daten bearbeiten** – Name, E-Mail, Rolle, Kontostatus (aktiv/deaktiviert), Passwort zurücksetzen, **Mitarbeiter-Typ** (Student:in oder Vollzeit-Mitarbeiter:in), **Urlaubsanspruch pro Jahr** (0–365 Tage, halbe Tage) und **Soll-Stunden pro Wochentag** (0–24 Std./Tag, max. 60 Std./Woche) |
 | **Ideen & Feedback** | `/feedback` | Angemeldete Personen teilen ihre Erfahrung mit Stempel und schicken der Studioleitung Ideen, Verbesserungsvorschläge oder Fehlerberichte. Die Studioleitung sieht alle Einsendungen, kann antworten und sie als „Umgesetzt“ markieren; Mitarbeiter:innen sehen nur ihre eigenen Einträge samt Antwort und Status |
-| **Login** | `/login` | Erster Start richtet die Studioleitung ein; danach Anmeldung für alle Teammitglieder. Zeiterfassung bleibt auch ohne Anmeldung nutzbar |
+| **Registrierung (nur Arbeitgeber:innen)** | `/registrieren` | Eigene Maske **ausschließlich für Arbeitgeber:innen**: Beim ersten Start wird das Konto der Arbeitgeber:in (Studioleitung) angelegt. Sobald ein Studio besteht, ist die öffentliche Registrierung geschlossen – dort steht nur noch der Hinweis zur Anmeldung (weitere Arbeitgeberkonten legt die Studioleitung im Team an) |
+| **Login (gemeinsam)** | `/login` | Gemeinsame Anmeldung **für Arbeitnehmer:innen und Arbeitgeber:innen** mit E-Mail und Passwort. Nur im Erststart (solange noch kein Studio besteht) erscheint der Hinweis mit Link zur Arbeitgeber-Registrierung. Zeiterfassung bleibt auch ohne Anmeldung als Gast nutzbar |
+| **Arbeitgeberbereich** | `/arbeitgeber` | **Nur für die Arbeitgeber:in (Rolle Studioleitung):** Urlaubsanträge aller Mitarbeiter:innen genehmigen oder ablehnen (Selbstgenehmigung bleibt ausgeschlossen), komplette **Antragshistorie**, **Zeitenkorrektur** für jedes Teammitglied (Einträge ergänzen, korrigieren oder löschen – mit **Pflicht-Grund**) und das **Änderungsprotokoll** aller Korrekturen und Urlaubsentscheidungen. Mitarbeiter:innen und Gäste sehen diesen Bereich nicht und werden bei direktem Aufruf abgelehnt |
 | **Einstellungen** | `/einstellungen` | Nur für die Studioleitung (und den lokalen Gast-Modus): Profil, E-Mail-Adressen für Urlaubsbenachrichtigungen, **Mitarbeiter-Typ & Regeln**, individueller Wochenplan (Mo–So), Urlaubsanspruch, Rundung, Hell/Dunkel/System, Backup exportieren/importieren, alle Daten löschen, PWA-Installation mit iOS-/Android-Hinweis |
 | **Mehr** | `/mehr` | Mobile Schaltzentrale zu Mein Bereich, Nachrichten, **Ideen & Feedback**, Team, Abwesenheiten, **Kalender**, Berichten, Einstellungen, Design, Backup und **App installieren** (iOS-/Android-Anleitung) – für Mitarbeiter:innen ohne Einstellungen, Team und Backup |
 
@@ -49,12 +51,38 @@ Die App kennt zwei Rollen: **Studioleitung (Chef:in)** und **Mitarbeiter:in**. J
 
 ![Stempel – Privater Messenger](docs/preview-messages.webp)
 
-### Erster Start & Anmeldung
+### Registrierung nur für Arbeitgeber:innen & gemeinsame Anmeldung
 
-- Beim ersten Öffnen von `/login` erscheint **„Richte dein Studio ein“**: Name, E-Mail und Passwort der Studioleitung werden angelegt (Chef-Konto).
-- Danach legt die Studioleitung unter **Team** die Zugänge für die Mitarbeiter:innen an. Startpasswörter können per Klick generiert und kopiert werden; nach dem Anlegen werden die Zugangsdaten noch einmal angezeigt.
-- Mitarbeiter:innen melden sich unter `/login` mit E-Mail und Passwort an und landen direkt in **Mein Bereich**. Ohne Anmeldung bleibt die lokale Zeiterfassung weiterhin nutzbar; Team- und Nachrichtenfunktionen führen zur Anmeldung.
+- **Eigene Registrierungsmaske nur für Arbeitgeber:innen (`/registrieren`):** Diese Maske legt ausschließlich ein Konto mit der Rolle **Arbeitgeber:in** (in der Rollenlogik `chef`, bezeichnet als Studioleitung) an. Sie ist **nur beim allerersten Start** möglich, solange noch kein Studio existiert (`setupRequired`). Auf der Login-Seite wird sie nur in diesem Erststart-Zustand verlinkt („Registrierung für Arbeitgeber:innen“).
+- **Sobald ein Studio besteht, ist die Registrierung geschlossen:** Der Aufruf von `/registrieren` zeigt dann kein Formular mehr, sondern den Hinweis **„Euer Studio ist bereits eingerichtet“** mit Link zur Anmeldung. Auch technisch lässt der Server `action: register` / `setup` nur zu, wenn noch kein Konto existiert. Weitere Arbeitgeber- oder Mitarbeiterkonten legt die Studioleitung unter **Team** an (Rolle wählbar).
+- **Gemeinsame Anmeldemaske (`/login`):** Arbeitnehmer:innen und Arbeitgeber:innen melden sich über dieselbe Maske mit E-Mail und Passwort an. Im Erststart verweist `/login` auf die Arbeitgeber-Registrierung; danach zeigt sie nur noch das Anmeldeformular.
+- **Mitarbeiter-Zugänge:** Die Studioleitung legt unter **Team** die Zugänge an. Startpasswörter können per Klick generiert und kopiert werden. Angemeldete Mitarbeiter:innen landen in **Mein Bereich** und sehen weder den Link „Arbeitgeber“ noch die Adresse `/arbeitgeber` (dort erscheint „Nur für die Arbeitgeber:in“; alle Arbeitgeber-APIs verlangen serverseitig `chef`).
+- Ohne Anmeldung bleibt die lokale Zeiterfassung als Gast-Modus weiterhin nutzbar; Team-, Arbeitgeber- und Nachrichtenfunktionen führen zur Anmeldung.
 - **Sicherheit:** Passwörter werden mit `scrypt` und individuellem Salt gehasht und nie im Klartext gespeichert. Die Sitzung liegt in einem signierten, `HttpOnly`-Cookie (`SameSite=Lax`, `Secure` auf Vercel, 30 Tage). Passwortänderung, Passwort-Reset oder Deaktivierung erhöhen die Session-Version und melden andere Sitzungen ab. Fehlgeschlagene Login-Versuche werden pro Adresse/IP begrenzt.
+
+### Arbeitgeberbereich (`/arbeitgeber`) – Genehmigen, Korrigieren, Protokollieren
+
+Der Arbeitgeberbereich ist ausschließlich für die Rolle **Arbeitgeber:in (`chef`)** bestimmt – sichtbar in der Seitenleiste („Organisieren → Arbeitgeber“), auf Mobilgeräten unter **Mehr** und über `/arbeitgeber`:
+
+1. **Urlaub (Genehmigungen & Historie):**
+   - Alle **offenen Urlaubsanträge** der Mitarbeiter:innen liegen hier im Posteingang und können mit einem Klick **genehmigt** oder mit optionaler Begründung **abgelehnt** werden. Neue Anträge erzeugen eine Benachrichtigung an die Arbeitgeber:in (Glocke, Badge, Auto-Popup).
+   - **Antragshistorie:** Alle Anträge des Teams (offen, genehmigt, abgelehnt, zurückgezogen) mit Zeitraum, Arbeitstagen, Entscheider:in und Zeitpunkt.
+   - **Kein Selbst-Genehmigen:** Der Schutz bleibt unverändert – niemand kann den eigenen Antrag freigeben, auch die Arbeitgeber:in nicht.
+2. **Zeiten (falsch gestempelte Zeiten anpassen):**
+   - Links erscheint die Teamliste mit der Anzahl erfasster Einträge und offenen Urlaubsanträgen; rechts stehen die **Arbeitszeiten und Pausen** der ausgewählten Person nach Tagen sortiert.
+   - **Eintrag ergänzen**, **Bearbeiten** oder **Löschen** (beim Löschen eines Arbeitsblocks werden verknüpfte Pausen mitentfernt und im Protokoll vermerkt).
+   - **Pflicht-Grund (3–280 Zeichen):** Jede Änderung braucht eine Begründung – ohne Grund speichert der Server nicht. Überschneidungen mit anderen Einträgen (außer verknüpften Pausen im selben Block) werden verhindert.
+   - **Korrektur anderer Arbeitgeberkonten / eigene Zeiten:** Eigene Zeiten bearbeitest du direkt unter „Zeiten“; fremde Arbeitgeberkonten dürfen im Arbeitgeberbereich nicht über diese Funktion geändert werden.
+   - **Benachrichtigung & Synchronisation:** Die betroffene Mitarbeiter:in erhält sofort eine App-Benachrichtigung (`time-corrected`, „Arbeitszeit angepasst“ mit Grund) und bekommt den korrigierten Zeitenstand automatisch auf ihr Gerät synchronisiert.
+3. **Protokoll (alles wird dokumentiert):**
+   - Jede **Urlaubsentscheidung** und jede **Zeitenkorrektur** (ergänzt, geändert, gelöscht) wird als Eintrag im Änderungsprotokoll gespeichert – mit Person, ausführender Person, Zeitpunkt, Vorher/Nachher und Grund.
+   - Filterbar nach **Mitarbeiter:in** und **Art** (Zeitenkorrekturen / Urlaubsentscheidungen). Das Protokoll ist nur für die Arbeitgeber:in lesbar.
+
+### Zeiterfassung geräteübergreifend synchronisiert
+
+- Für jedes **angemeldete Konto** wird der Zeitenstand (`entries` und `projects`) serverseitig unter `timesheets/<userId>.json` gespeichert und beim Login, beim Zurückkehren in den Tab, regelmäßig (alle 30 Sekunden) und nach jeder Änderung (kurze Verzögerung) abgeglichen (`GET`/`PUT /api/timesheet`).
+- **Konfliktschutz:** Jeder Stand hat eine `revision`; Schreibzugriffe müssen die zuletzt gesehene `baseRevision` mitschicken, sonst antwortet der Server mit **409**. So überschreibt der Client eine Korrektur der Arbeitgeber:in niemals mit einem alten lokalen Stand – stattdessen wird der aktuelle Stand übernommen und ein Hinweis angezeigt.
+- **Migration & Trennung:** Bestehende lokale Zeiten im Gast-Modus werden beim ersten Login in das Konto übernommen (und der Gast-Stand zurückgesetzt); die lokale Browser-Ablage ist pro Konto getrennt (`stempelapp.state.v2.user.<userId>`), damit sich Daten verschiedener Konten auf einem Gerät nicht vermischen.
 
 ### Mein Bereich – die eigene Seite
 
@@ -249,7 +277,7 @@ Stempel ist eine **Progressive Web App (PWA)**. Sie wird direkt aus dem Browser 
 - **Vollbild & eigenes Icon:** `display: standalone`, Theme-Color für Hell und Dunkel, Safe-Area-Abstände für Notch und Home-Indicator.
 - **Shortcuts:** Langes Drücken auf das App-Icon zeigt Abkürzungen zu **Heute**, **Zeiten**, **Nachrichten** und **Mein Bereich**.
 - **Offline:** Der Service Worker cached die Oberfläche; Zeiterfassung funktioniert weiter offline. Anmeldung, Messenger und Urlaubsanträge brauchen Internet.
-- **Daten:** Zeiten und Projekte bleiben lokal im Browser des jeweiligen Geräts – eine Synchronisation zwischen Handy und Desktop gibt es nicht (dafür Backup exportieren/importieren). Für Team- und Nachrichtenfunktionen meldet sich jedes Gerät separat an.
+- **Daten:** Angemeldete Konten synchronisieren Arbeitszeiten und Kategorien automatisch mit dem Server (geräteübergreifend, mit Revisions-Schutz gegen Überschreiben). Nur der Gast-Modus ohne Anmeldung hält Zeiten lokal im jeweiligen Browser (dafür Backup exportieren/importieren). Teamkonten, Urlaubsanträge, Nachrichten und Korrekturen werden serverseitig gespeichert.
 
 > **Hinweis zur Verfügbarkeit:** Damit ist Stempel auf iPhone, iPad und Android installierbar und wie eine App nutzbar. Eine Veröffentlichung in Apples App Store oder Googles Play Store ist damit nicht verbunden – dafür wären native Builds und kostenpflichtige Developer-Konten nötig.
 
@@ -490,7 +518,7 @@ Für die Handy- und PWA-Prüfung (Version 1.6.0) wurden die Ansichten „Mein Be
 - **E-Mail-Dienst:** Für den echten Versand wird ein Resend-API-Schlüssel benötigt. Ohne ihn bleiben Anträge funktionsfähig, aber der Versandstatus ist „nicht eingerichtet“.
 - **Feiertage:** Gesetzliche Feiertage werden nicht automatisch nach Bundesland erkannt; du trägst sie bei Bedarf als Abwesenheit vom Typ „Feiertag“ ein.
 - **Über Mitternacht:** Einträge werden dem Starttag zugeordnet; die Tagesübersicht zeigt sie dort vollständig an.
-- **Keine Zeiten-Datenbank:** Der Express-Server ist rein statisch; auf Vercel werden Teamkonten, Chats und Urlaubsanträge im privaten Blob-Store gespeichert – Arbeitszeiten, Projekte und Einstellungen bleiben lokal im Browser.
+- **Speicherung:** Der Express-Server ist rein statisch; auf Vercel werden Teamkonten, Chats, Urlaubsanträge, Benachrichtigungen, Zeiterfassungen (`timesheets/`) und das Änderungsprotokoll (`audit-log/`) im privaten Blob-Store gespeichert. Zusätzlich liegt auf jedem Gerät ein schneller lokaler Cache pro Konto vor.
 - **PWA statt App Store:** Stempel ist als PWA für iOS und Android installierbar (Home-Bildschirm, Vollbild, Offline-Cache, Shortcuts). Eine native Veröffentlichung in App Store oder Play Store ist nicht Teil des Projekts.
 - **Designsprache:** Das Studio-Redesign ist als eigenes Layer in `src/styles/redesign.css` über den Tokens aufgebaut. Farben, Radien, Schatten und Kacheln liegen zentral in `tokens.css` und funktionieren in Hell und Dunkel. Die App ist damit ohne Framework-Wechsel neu gestaltet; Funktionslogik und Datenmodell blieben unverändert.
 - **Sprache:** Die Oberfläche ist durchgehend deutsch (de-DE, EUR, deutsches Datums- und Zahlenformat).

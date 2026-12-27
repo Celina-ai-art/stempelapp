@@ -3,6 +3,7 @@ import { applyCors } from './_lib/cors.js';
 import {
   ApiError,
   createVacationRequest,
+  listAllRequests,
   listOwnRequests,
   listPendingRequests,
   listRequests,
@@ -34,6 +35,15 @@ export default async function handler(request, response) {
         // Eigene Anträge des Kontos – geräteunabhängig, inklusive Entscheidungen.
         const me = await requireSessionUser(request);
         const requests = await listOwnRequests(me.id);
+        return sendJson(response, 200, { ok: true, requests });
+      }
+      if (scope === 'all') {
+        // Arbeitgeberbereich: alle Anträge des Teams (offen & Historie) – nur Arbeitgeber:in.
+        const chef = await requireChef(
+          request,
+          'Nur die Arbeitgeber:in (Studioleitung) kann alle Urlaubsanträge einsehen.',
+        );
+        const requests = await listAllRequests(chef);
         return sendJson(response, 200, { ok: true, requests });
       }
       const rawIds = request.query?.ids;

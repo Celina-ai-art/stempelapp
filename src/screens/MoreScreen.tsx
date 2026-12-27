@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BarChart3,
+  Briefcase,
   CalendarDays,
   CalendarRange,
   CheckCircle2,
@@ -166,6 +167,18 @@ export function MoreScreen() {
           <ChevronRight size={18} aria-hidden="true" />
         </Link>
         {user?.role === 'chef' && (
+          <Link to="/arbeitgeber" className="card more-tile more-tile--coral">
+            <span className="more-tile__icon" aria-hidden="true">
+              <Briefcase size={21} />
+            </span>
+            <span className="more-tile__text">
+              <strong>Arbeitgeber</strong>
+              <small>Urlaubsanträge entscheiden, Zeiten korrigieren &amp; Protokoll einsehen</small>
+            </span>
+            <ChevronRight size={18} aria-hidden="true" />
+          </Link>
+        )}
+        {user?.role === 'chef' && (
           <Link to="/team" className="card more-tile more-tile--sky">
             <span className="more-tile__icon" aria-hidden="true">
               <UsersRound size={21} />
@@ -258,7 +271,7 @@ export function MoreScreen() {
       </div>
 
       <p className="more-foot">
-        Stempel Studio {APP_RELEASE} · Deine Zeiten bleiben lokal in diesem Browser.{' '}
+        Stempel Studio {APP_RELEASE} · {user ? 'Deine Zeiten sind mit deinem Konto synchronisiert.' : 'Deine Zeiten bleiben lokal in diesem Browser.'}{' '}
         {studioAccess ? (
           <>
             Import und weitere Datenoptionen findest du in den <Link to="/einstellungen">Einstellungen</Link>.

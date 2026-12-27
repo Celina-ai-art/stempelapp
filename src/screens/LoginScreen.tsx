@@ -1,6 +1,18 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail, RefreshCw, ShieldCheck, User } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Briefcase,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  RefreshCw,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react';
 import { BrandMark } from '../components/Logo';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -10,17 +22,21 @@ function safeNext(value: string | null): string {
   return value;
 }
 
+/**
+ * Gemeinsame Anmeldung für Arbeitnehmer:innen und Arbeitgeber:innen.
+ * Die Registrierung eines Studios ist ausschließlich Arbeitgeber:innen
+ * vorbehalten und liegt auf einer eigenen Maske (/registrieren) – hier wird
+ * sie nur beim allerersten Start verlinkt, solange noch kein Studio besteht.
+ */
 export function LoginScreen() {
-  const { user, loading, setupRequired, apiAvailable, login, setupStudio } = useAuth();
+  const { user, loading, setupRequired, apiAvailable, login } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const next = safeNext(searchParams.get('next'));
 
-  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [repeatPassword, setRepeatPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -31,32 +47,6 @@ export function LoginScreen() {
     event.preventDefault();
     if (submitting) return;
     setError(null);
-
-    if (setupRequired) {
-      if (name.trim().length < 2) {
-        setError('Bitte gib deinen Namen an (mindestens 2 Zeichen).');
-        return;
-      }
-      if (password.length < 8) {
-        setError('Das Passwort muss mindestens 8 Zeichen lang sein.');
-        return;
-      }
-      if (password !== repeatPassword) {
-        setError('Die beiden Passwörter stimmen nicht überein.');
-        return;
-      }
-      setSubmitting(true);
-      const result = await setupStudio(name, email, password);
-      setSubmitting(false);
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      toast('Studio eingerichtet – willkommen!');
-      navigate(next, { replace: true });
-      return;
-    }
-
     setSubmitting(true);
     const result = await login(email, password);
     setSubmitting(false);
@@ -136,117 +126,22 @@ export function LoginScreen() {
                 Richte dein <em>Studio ein.</em>
               </h1>
               <p className="auth-subtitle">
-                Du legst zuerst die Studioleitung an. Danach kannst du im Team-Bereich Mitarbeiter:innen einladen und
-                private Nachrichten schreiben.
+                Die Registrierung ist nur für <strong>Arbeitgeber:innen</strong> bestimmt. Als Arbeitgeber:in
+                (Studioleitung) legst du das Studio an – Mitarbeiter:innen erhalten ihren Zugang danach von dir im
+                Team.
               </p>
-              <form className="form auth-form" onSubmit={handleSubmit} noValidate>
-                <div className="form-field">
-                  <label className="form-label" htmlFor="setup-name">
-                    Dein Name
-                  </label>
-                  <div className="input-wrap">
-                    <User size={17} className="input-wrap__icon" aria-hidden="true" />
-                    <input
-                      id="setup-name"
-                      type="text"
-                      className="input input--with-icon"
-                      placeholder="z. B. Kim Muster"
-                      autoComplete="name"
-                      value={name}
-                      maxLength={80}
-                      onChange={(event) => {
-                        setName(event.target.value);
-                        setError(null);
-                      }}
-                      data-autofocus
-                      required
-                    />
-                  </div>
-                </div>
-                <div className="form-field">
-                  <label className="form-label" htmlFor="setup-email">
-                    E-Mail-Adresse
-                  </label>
-                  <div className="input-wrap">
-                    <Mail size={17} className="input-wrap__icon" aria-hidden="true" />
-                    <input
-                      id="setup-email"
-                      type="email"
-                      inputMode="email"
-                      className="input input--with-icon"
-                      placeholder="du@studio.de"
-                      autoComplete="email"
-                      value={email}
-                      maxLength={254}
-                      onChange={(event) => {
-                        setEmail(event.target.value);
-                        setError(null);
-                      }}
-                      required
-                    />
-                  </div>
-                </div>
-                <div className="form-field">
-                  <label className="form-label" htmlFor="setup-password">
-                    Passwort <span className="form-optional">mindestens 8 Zeichen</span>
-                  </label>
-                  <div className="auth-password">
-                    <input
-                      id="setup-password"
-                      type={showPassword ? 'text' : 'password'}
-                      className="input"
-                      placeholder="Sicheres Passwort wählen"
-                      autoComplete="new-password"
-                      value={password}
-                      maxLength={200}
-                      onChange={(event) => {
-                        setPassword(event.target.value);
-                        setError(null);
-                      }}
-                      required
-                    />
-                    <button
-                      type="button"
-                      className="icon-btn icon-btn--ghost auth-password__toggle"
-                      onClick={() => setShowPassword((value) => !value)}
-                      aria-label={showPassword ? 'Passwort verbergen' : 'Passwort anzeigen'}
-                    >
-                      {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
-                    </button>
-                  </div>
-                </div>
-                <div className="form-field">
-                  <label className="form-label" htmlFor="setup-password-repeat">
-                    Passwort wiederholen
-                  </label>
-                  <input
-                    id="setup-password-repeat"
-                    type={showPassword ? 'text' : 'password'}
-                    className="input"
-                    placeholder="Passwort erneut eingeben"
-                    autoComplete="new-password"
-                    value={repeatPassword}
-                    maxLength={200}
-                    onChange={(event) => {
-                      setRepeatPassword(event.target.value);
-                      setError(null);
-                    }}
-                    required
-                  />
-                </div>
-
-                {error && (
-                  <div className="form-error" role="alert">
-                    <AlertCircle size={17} aria-hidden="true" />
-                    <span>{error}</span>
-                  </div>
-                )}
-
-                <button type="submit" className="btn btn--primary btn--lg btn--full" disabled={submitting}>
-                  {submitting ? 'Studio wird eingerichtet …' : 'Studio einrichten'}
-                  {!submitting && <ArrowRight size={18} aria-hidden="true" />}
-                </button>
-              </form>
+              <Link to="/registrieren" className="btn btn--primary btn--lg btn--full auth-cta">
+                <Briefcase size={18} aria-hidden="true" />
+                Registrierung für Arbeitgeber:innen
+                <ArrowRight size={18} aria-hidden="true" />
+              </Link>
+              <div className="auth-info">
+                <UserRound size={15} aria-hidden="true" />
+                <p>
+                  Du bist Arbeitnehmer:in? Sobald dein Studio eingerichtet ist, kannst du dich hier mit deinem Zugang
+                  anmelden. Dein Konto legt deine Arbeitgeber:in an.
+                </p>
+              </div>
               <p className="auth-note">
                 Du möchtest nur schnell deine Zeit erfassen? <Link to="/">Ohne Anmeldung weitermachen</Link>
               </p>
@@ -258,7 +153,8 @@ export function LoginScreen() {
                 Schön, dass du <em>da bist.</em>
               </h1>
               <p className="auth-subtitle">
-                Melde dich an, um deinen persönlichen Bereich, dein Postfach und das Team zu sehen.
+                Anmeldung für <strong>Arbeitnehmer:innen und Arbeitgeber:innen</strong> – mit deinem Zugang siehst du
+                deinen persönlichen Bereich, dein Postfach und je nach Rolle den Arbeitgeberbereich.
               </p>
               <form className="form auth-form" onSubmit={handleSubmit} noValidate>
                 <div className="form-field">
@@ -330,12 +226,15 @@ export function LoginScreen() {
               <div className="auth-info">
                 <Lock size={15} aria-hidden="true" />
                 <p>
-                  Dein Zugang wird von deiner Studioleitung angelegt. Passwort vergessen? Dann kann sie dir ein neues
-                  Startpasswort geben.
+                  Dein Zugang wird von deiner Arbeitgeber:in (Studioleitung) angelegt. Passwort vergessen? Dann kann sie
+                  dir ein neues Startpasswort geben.
                 </p>
               </div>
               <p className="auth-note">
                 Du möchtest nur deine Zeit erfassen? <Link to="/">Ohne Anmeldung weitermachen</Link>
+              </p>
+              <p className="auth-note auth-note--muted">
+                Arbeitgeber:in ohne Konto? <Link to="/registrieren">Zur Registrierung für Arbeitgeber:innen</Link>
               </p>
             </>
           )}

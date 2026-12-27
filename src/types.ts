@@ -221,12 +221,58 @@ export interface MessagesOverview {
   directory: DirectoryUser[];
 }
 
+/* ---------- Zeiten-Sync & Arbeitgeberbereich ---------- */
+/** Zeitenstand eines Kontos, wie ihn die API unter /api/timesheet liefert. */
+export interface ServerTimesheet {
+  revision: number;
+  entries: TimeEntry[];
+  projects: Project[];
+  updatedAt?: string;
+}
+
+export interface TimesheetSummary {
+  userId: string;
+  revision: number;
+  entryCount: number;
+  activeEntry: boolean;
+  lastEntryDate: string | null;
+  timesheetUpdatedAt: string | null;
+}
+
+export interface EmployerMember extends AdminUser {
+  timesheet: TimesheetSummary;
+  pendingVacations: number;
+  isSelf: boolean;
+}
+
+/** Eintrag im zentralen Änderungsprotokoll (Zeitenkorrekturen & Urlaubsentscheidungen). */
+export interface AuditEvent {
+  id: string;
+  kind: 'time' | 'vacation';
+  action: string;
+  createdAt: string;
+  actorId: string | null;
+  actorName: string;
+  actorRole: string;
+  employeeId: string | null;
+  employeeName: string;
+  entryId: string | null;
+  requestId: string | null;
+  reason: string;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  removed: Array<Record<string, unknown>>;
+  summary: string;
+  detail: string;
+}
+
 /* ---------- Benachrichtigungen ---------- */
 export type NotificationType =
   | 'vacation-requested'
   | 'vacation-approved'
   | 'vacation-rejected'
-  | 'vacation-withdrawn';
+  | 'vacation-withdrawn'
+  | 'time-corrected';
 
 export interface AppNotification {
   id: string;

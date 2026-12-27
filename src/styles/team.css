@@ -4827,3 +4827,593 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* ---------- Registrierung & Anmeldung (Rollen) ---------- */
+.auth-inline-link {
+  font-weight: 650;
+  color: var(--cobalt-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.register-closed .eyebrow {
+  margin-bottom: 2px;
+}
+
+.register-closed .auth-message__icon {
+  background: var(--cobalt-soft);
+  color: var(--cobalt-ink);
+}
+
+.notif-icon--corrected {
+  color: var(--cobalt-ink);
+  background: var(--cobalt-soft);
+}
+
+/* ---------- Arbeitgeberbereich ---------- */
+.employer-head__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--cobalt-ink);
+  background: var(--cobalt-soft);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.employer-tabs {
+  margin-bottom: 18px;
+}
+
+.employer-tab__count,
+.employer-count {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 750;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.employer-tab__count {
+  color: #fff;
+  background: var(--coral, #e8654f);
+  border-color: transparent;
+}
+
+.employer-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Antragshistorie */
+.employer-history__list,
+.employer-audit__list,
+.employer-entries,
+.employer-members__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.employer-history__note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.employer-history__note svg {
+  flex: none;
+  color: var(--cobalt-ink);
+}
+
+.employer-history__item {
+  display: flex;
+  gap: 12px;
+  padding: 13px 2px;
+  border-top: 1px solid var(--line);
+}
+
+.employer-history__item:first-child {
+  border-top: 0;
+}
+
+.employer-history__item.is-withdrawn {
+  opacity: 0.72;
+}
+
+.employer-history__avatar {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.employer-history__main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.employer-history__title,
+.employer-entry__title,
+.employer-audit__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.employer-history__title strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.employer-history__dates,
+.employer-history__decision,
+.employer-entry__time,
+.employer-audit__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.employer-history__dates svg,
+.employer-history__decision svg,
+.employer-entry__time svg,
+.employer-audit__meta svg {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.employer-history__note-text,
+.employer-entry__note {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.employer-history__decision {
+  color: var(--ink-3);
+}
+
+.employer-history__foot,
+.employer-timesheet__hint,
+.employer-audit__foot {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 14px;
+  padding-top: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-3);
+  border-top: 1px solid var(--line);
+}
+
+.employer-history__foot {
+  display: block;
+}
+
+.employer-timesheet__hint svg,
+.employer-audit__foot svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* Zeiten: Mitglieder + Zeitenstand */
+.employer-times__layout {
+  display: grid;
+  grid-template-columns: minmax(250px, 310px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.employer-member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 10px;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.employer-member + .employer-member {
+  margin-top: 4px;
+}
+
+.employer-member:hover {
+  background: var(--surface-2);
+}
+
+.employer-member.is-active {
+  background: var(--cobalt-soft);
+  border-color: var(--line);
+}
+
+.employer-member.is-inactive {
+  opacity: 0.65;
+}
+
+.employer-member__avatar {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  font-size: 12px;
+  color: #fff;
+}
+
+.employer-member__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.employer-member__text strong {
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.employer-member__text small {
+  overflow: hidden;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.employer-member__pending {
+  display: inline-grid;
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 750;
+  color: #fff;
+  background: var(--coral, #e8654f);
+  border-radius: 999px;
+}
+
+.employer-timesheet__head,
+.employer-audit__head {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.employer-timesheet__who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.employer-timesheet__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.employer-timesheet__self {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 11px 12px;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+
+.employer-timesheet__self svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--cobalt-ink);
+}
+
+.employer-days {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.employer-day__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 0 2px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.employer-day__head strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.employer-day__head span {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.employer-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.employer-entry:last-child {
+  border-bottom: 0;
+}
+
+.employer-entry__icon {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  color: var(--cobalt-ink);
+  background: var(--cobalt-soft);
+  border-radius: 10px;
+}
+
+.employer-entry.is-break .employer-entry__icon {
+  color: var(--butter-ink);
+  background: var(--butter);
+}
+
+.employer-entry__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.employer-entry__title strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.employer-entry__dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 4px;
+  border-radius: 50%;
+}
+
+.employer-entry__actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.employer-entry__delete {
+  color: var(--rose-ink, #b23a48);
+}
+
+/* Korrektur-Formular */
+.employer-form {
+  gap: 14px;
+}
+
+.employer-form__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.employer-delete-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px 13px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  background: var(--rose, #fbe4e6);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+
+.employer-delete-note svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--rose-ink, #b23a48);
+}
+
+.employer-form .form-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.employer-form .form-hint svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* Protokoll */
+.employer-audit__filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 220px));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.employer-audit__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 12px 2px;
+  border-top: 1px solid var(--line);
+}
+
+.employer-audit__item:first-child {
+  border-top: 0;
+}
+
+.employer-audit__icon {
+  display: grid;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  color: var(--cobalt-ink);
+  background: var(--cobalt-soft);
+  border-radius: 11px;
+}
+
+.employer-audit__item.is-vacation .employer-audit__icon {
+  color: var(--mint-ink);
+  background: var(--mint);
+}
+
+.employer-audit__main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.employer-audit__title strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.employer-audit__time {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.employer-audit__summary {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.employer-audit__reason {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 960px) {
+  .employer-times__layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .employer-entry {
+    flex-wrap: wrap;
+  }
+
+  .employer-entry__actions {
+    width: 100%;
+    padding-left: 42px;
+    justify-content: flex-start;
+  }
+
+  .employer-form__row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .employer-form__row .form-field:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .employer-audit__filters {
+    grid-template-columns: 1fr;
+  }
+}
+
+.employer-entry__category {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.employer-entry__dot {
+  margin-left: 0;
+}
+
+.employer-audit__sep {
+  color: var(--ink-3);
+}
+
+.employer-history__dates,
+.employer-history__decision,
+.employer-audit__meta {
+  flex-wrap: nowrap;
+}
+
+.employer-history__dates > span,
+.employer-history__decision > span,
+.employer-audit__meta > span {
+  min-width: 0;
+}

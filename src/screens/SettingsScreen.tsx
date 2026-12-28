@@ -1,6 +1,7 @@
+import { MailSettingsCard } from '../components/MailSettingsCard';
 import { BUNDESLAENDER } from '../lib/holidays';
 import { apiFetch } from '../lib/api';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useCallback, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -82,20 +83,20 @@ export function SettingsScreen() {
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [emailConfigured, setEmailConfigured] = useState<boolean | null>(null);
 
-  useEffect(() => {
-    let active = true;
+  const refreshMailHealth = useCallback(() => {
     apiFetch('/api/health', { headers: { Accept: 'application/json' } })
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
-        if (active) setEmailConfigured(data && typeof data.emailConfigured === 'boolean' ? data.emailConfigured : null);
+        setEmailConfigured(data && typeof data.emailConfigured === 'boolean' ? data.emailConfigured : null);
       })
       .catch(() => {
-        if (active) setEmailConfigured(null);
+        setEmailConfigured(null);
       });
-    return () => {
-      active = false;
-    };
   }, []);
+
+  useEffect(() => {
+    refreshMailHealth();
+  }, [refreshMailHealth]);
 
   useEffect(() => {
     if (dirty) return;
@@ -753,6 +754,10 @@ export function SettingsScreen() {
             </p>
           </section>
         </aside>
+
+        <div className="settings-mail-config-wrap">
+          <MailSettingsCard onSaved={refreshMailHealth} />
+        </div>
       </div>
 
       <ConfirmDialog

@@ -1,4 +1,6 @@
-import { APP_NAME, APP_RELEASE, getMailFrom, isEmailConfigured } from './config.js';
+import nodemailer from 'nodemailer';
+import { APP_NAME, APP_RELEASE, isEmailConfigured } from './config.js';
+import { getEffectiveMailConfig } from './mail-config.js';
 
 const COLOR = {
   bg: '#f3efe6',
@@ -84,7 +86,7 @@ function renderTextRows(rows) {
   return rows.map(([label, value]) => `${label}: ${value}`).join('\n');
 }
 
-function layout({ preview, eyebrow, title, intro, rows, cta, ctaLabel, note }) {
+function layout({ preview, eyebrow, title, intro, rows, cta, ctaLabel, note, footer }) {
   const rowsHtml = renderRows(rows || []);
   const ctaHtml = cta
     ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 4px;">
@@ -131,7 +133,7 @@ function layout({ preview, eyebrow, title, intro, rows, cta, ctaLabel, note }) {
             <tr>
               <td style="padding:16px 8px 0;font-family:Arial,Helvetica,sans-serif;font-size:10.5px;line-height:1.6;color:${COLOR.inkSoft};text-align:center;">
                 ${APP_NAME} · Zeiterfassung, die sich leicht anfühlt.<br />
-                Diese E-Mail wurde automatisch im Zusammenhang mit einem Urlaubsantrag versendet.
+                ${escapeHtml(footer || 'Diese E-Mail wurde automatisch im Zusammenhang mit einem Urlaubsantrag versendet.')}
               </td>
             </tr>
           </table>
@@ -142,12 +144,12 @@ function layout({ preview, eyebrow, title, intro, rows, cta, ctaLabel, note }) {
 </html>`;
 }
 
-function textMail({ title, intro, rows, cta, ctaLabel, note }) {
+function textMail({ title, intro, rows, cta, ctaLabel, note, footer }) {
   const lines = [title, '', stripHtml(intro), ''];
   if (rows && rows.length) lines.push(renderTextRows(rows), '');
   if (cta) lines.push(`${ctaLabel || 'Zur Stempel-App'}: ${cta}`, '');
   if (note) lines.push(stripHtml(note), '');
-  lines.push(`${APP_NAME} · Automatische Benachrichtigung zum Urlaubsantrag`);
+  lines.push(`${APP_NAME} · ${footer || 'Automatische Benachrichtigung zum Urlaubsantrag'}`);
   return lines.join('\n');
 }
 
@@ -251,16 +253,66 @@ export function buildDecisionEmail(request, decision, baseUrl) {
   };
 }
 
-/**
- * Versendet eine E-Mail über Resend. Fehlt der API-Schlüssel, wird der Versand
- * sauber als „not_configured“ gemeldet, statt einen Fehler zu werfen.
- * @returns {Promise<{status: 'sent' | 'failed' | 'not_configured', id?: string, error?: string}>}
- */
-export async function sendEmail(message) {
+export function buildTestEmail(to, fromName) {
+  const now = new Date();
+  const timeLabel = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' }).format(now);
+  const title = 'Test-E-Mail aus Stempel';
+  const intro =
+    'Hallo,<br /><br />diese Test-E-Mail bestätigt, dass dein E-Mail-Versand in Stempel funktioniert. Urlaubsanträge, Genehmigungen und Entscheidungen sowie Hinweise auf neue Nachrichten werden ab jetzt per E-Mail versendet.';
+  const rows = [
+    ['Versand über', fromName || APP_NAME],
+    ['Zeitpunkt', timeLabel],
+  ];
+  const footer = 'Diese E-Mail ist eine Testnachricht aus deinen Stempel-Einstellungen.';
+  return {
+    to,
+    subject: 'Test-E-Mail aus Stempel – Versand funktioniert',
+    html: layout({
+      preview: 'Dein E-Mail-Versand in Stempel funktioniert.',
+      eyebrow: 'Testversand',
+      title,
+      intro,
+      rows,
+      note: 'Du musst nichts weiter tun. Diese Nachricht wurde nur ausgelöst, weil du in den Einstellungen eine Test-E-Mail angefordert hast.',
+      footer,
+    }),
+    text: textMail({ title, intro, rows, note: 'Du musst nichts weiter tun.', footer }),
+  };
+}
+
+function formatMailbox(name, email) {
+  const address = String(email || '').trim();
+  const label = String(name || '')
+    .replace(/[\r\n<>"]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return label ? `${label} <${address}>` : address;
+}
+
+/** Übersetzt typische SMTP-Fehler in verständliche Hinweise für die Einstellungen. */
+export function friendlySmtpError(error) {
+  const code = typeof error?.code === 'string' ? error.code : '';
+  const response = typeof error?.response === 'string' ? error.response : '';
+  const detail = error instanceof Error ? error.message : String(error ?? '');
+  if (code === 'EAUTH') {
+    const appPasswordHint =
+      /application-specific|app-specific|app password|application specific/i.test(response)
+        ? ' Der Server verlangt ausdrücklich ein App-spezifisches Passwort.'
+        : '';
+    return `Anmeldung am E-Mail-Server fehlgeschlagen. Bitte prüfe E-Mail-Adresse und App-Passwort – Gmail und iCloud benötigen ein App-spezifisches Passwort, nicht das normale Login-Passwort.${appPasswordHint}`;
+  }
+  if (code === 'EENVELOPE') {
+    return `Der E-Mail-Server hat die Absender- oder Empfängeradresse abgelehnt.${response ? ` (${response})` : ''}`;
+  }
+  if (['ENOTFOUND', 'EDNS', 'ESOCKET', 'ETIMEDOUT', 'ECONNECTION', 'ECONNREFUSED'].includes(code)) {
+    return `Der E-Mail-Server ist nicht erreichbar. Bitte prüfe Server, Port und Verschlüsselung.${detail ? ` (${detail})` : ''}`;
+  }
+  return detail || 'Unbekannter Versandfehler.';
+}
+
+async function sendViaResend(message, recipients, config) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) return { status: 'not_configured' };
-  if (!message?.to || !message?.subject) return { status: 'failed', error: 'Unvollständige E-Mail.' };
-
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -269,8 +321,8 @@ export async function sendEmail(message) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: getMailFrom(),
-        to: [message.to],
+        from: formatMailbox(config.fromName, config.fromEmail),
+        to: recipients,
         subject: message.subject,
         html: message.html,
         text: message.text,
@@ -284,13 +336,127 @@ export async function sendEmail(message) {
       payload = null;
     }
     if (!response.ok) {
-      const detail = payload && typeof payload === 'object' && typeof payload.message === 'string' ? payload.message : `HTTP ${response.status}`;
-      return { status: 'failed', error: detail };
+      const detail =
+        payload && typeof payload === 'object' && typeof payload.message === 'string'
+          ? payload.message
+          : `HTTP ${response.status}`;
+      return { status: 'failed', error: detail, provider: 'resend' };
     }
-    return { status: 'sent', id: payload && typeof payload === 'object' && typeof payload.id === 'string' ? payload.id : undefined };
+    return {
+      status: 'sent',
+      id: payload && typeof payload === 'object' && typeof payload.id === 'string' ? payload.id : undefined,
+      provider: 'resend',
+    };
   } catch (error) {
-    return { status: 'failed', error: error instanceof Error ? error.message : 'Unbekannter Versandfehler.' };
+    return {
+      status: 'failed',
+      error: error instanceof Error ? error.message : 'Unbekannter Versandfehler.',
+      provider: 'resend',
+    };
   }
+}
+
+async function sendViaSmtp(message, recipients, config) {
+  const connection = {
+    host: config.smtpHost,
+    port: config.smtpPort,
+    secure: Boolean(config.smtpSecure),
+    connectionTimeout: 15_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 25_000,
+    tls: { servername: config.smtpHost },
+  };
+  // STARTTLS erzwingen, wenn der Server klassisch auf Port 587/25 lauscht.
+  if (!connection.secure && [25, 587, 2525].includes(config.smtpPort)) {
+    connection.requireTLS = true;
+  }
+  if (config.smtpUser) {
+    connection.auth = { user: config.smtpUser, pass: config.smtpPassword || '' };
+  }
+
+  let transporter = null;
+  try {
+    transporter = nodemailer.createTransport(connection);
+    const info = await transporter.sendMail({
+      from: { name: config.fromName || APP_NAME, address: config.fromEmail },
+      to: recipients,
+      replyTo: config.replyTo || config.fromEmail,
+      subject: message.subject,
+      html: message.html,
+      text: message.text,
+    });
+    return { status: 'sent', id: info?.messageId, provider: config.provider };
+  } catch (error) {
+    return { status: 'failed', error: friendlySmtpError(error), provider: config.provider };
+  } finally {
+    try {
+      transporter?.close();
+    } catch {
+      // Verbindung wurde bereits geschlossen.
+    }
+  }
+}
+
+/**
+ * Versendet eine E-Mail über die aktive Versandkonfiguration: zuerst die in
+ * den Einstellungen gespeicherte eigene Mail-Konfiguration (Gmail, iCloud oder
+ * eigener SMTP-Server), danach Server-Umgebungsvariablen (Resend oder SMTP).
+ * Fehlt jede Konfiguration, wird sauber „not_configured“ gemeldet.
+ * @returns {Promise<{status: 'sent' | 'failed' | 'not_configured', id?: string, error?: string, provider?: string}>}
+ */
+export async function sendEmail(message) {
+  const config = await getEffectiveMailConfig();
+  if (!config) return { status: 'not_configured' };
+  const recipients = (Array.isArray(message?.to) ? message.to : [message?.to])
+    .map((entry) => (typeof entry === 'string' ? entry.trim() : ''))
+    .filter(Boolean);
+  if (recipients.length === 0 || !message?.subject) {
+    return { status: 'failed', error: 'Unvollständige E-Mail.' };
+  }
+  if (config.source === 'env-resend') return sendViaResend(message, recipients, config);
+  return sendViaSmtp(message, recipients, config);
+}
+
+
+export function buildNewMessageEmail(senderName, text, chatUrl) {
+  const sender = String(senderName || 'Jemand aus deinem Team').slice(0, 120);
+  const cleanText = String(text || '').replace(/\s+/g, ' ').trim();
+  const preview = cleanText.length > 220 ? `${cleanText.slice(0, 217)}…` : cleanText;
+  const title = `Neue Nachricht von ${sender}`;
+  const intro = `Hallo,<br /><br /><strong>${escapeHtml(sender)}</strong> hat dir eine Nachricht in Stempel geschickt.`;
+  const rows = [['Von', sender], ['Nachricht', preview]];
+  const footer = 'Du erhältst diese E-Mail, weil dir in Stempel eine Nachricht zugestellt wurde.';
+  return {
+    to: '',
+    subject: `Neue Nachricht von ${sender}`,
+    html: layout({
+      preview: `${sender} schreibt dir in Stempel.`,
+      eyebrow: 'Neue Nachricht',
+      title,
+      intro,
+      rows,
+      cta: chatUrl,
+      ctaLabel: 'Nachricht öffnen',
+      note: 'Die vollständige Unterhaltung kannst du in der Stempel-App unter „Nachrichten“ lesen und beantworten. Auf den Button „Nachricht öffnen“ tippst du am besten, während du in der App angemeldet bist.',
+      footer,
+    }),
+    text: textMail({
+      title,
+      intro: `${sender} hat dir eine Nachricht geschickt:\n\n„${preview}“`,
+      rows: [],
+      cta: chatUrl,
+      ctaLabel: 'Nachricht öffnen',
+      note: 'Die vollständige Unterhaltung findest du in der App unter „Nachrichten“.',
+      footer,
+    }),
+  };
+}
+
+/** Versendet eine Test-Mail an die angegebene Adresse mit der aktiven Konfiguration. */
+export async function sendTestEmail(to) {
+  const config = await getEffectiveMailConfig();
+  if (!config) return { status: 'not_configured' };
+  return sendEmail(buildTestEmail(to, config.fromName));
 }
 
 export { APP_RELEASE, isEmailConfigured };

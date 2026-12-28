@@ -3,6 +3,8 @@ import { applyCors } from './_lib/cors.js';
 import { ApiError, handleApiError } from './_lib/errors.js';
 import { findUserOrThrow, getOverview, getThread, sendMessage } from './_lib/messaging.js';
 import { listUsers, requireSessionUser } from './_lib/users.js';
+import { getBaseUrl } from './_lib/config.js';
+import { buildNewMessageEmail, sendEmail } from './_lib/email.js';
 
 export default async function handler(request, response) {
   if (applyCors(request, response)) return;
@@ -33,7 +35,26 @@ export default async function handler(request, response) {
       const users = await listUsers();
       const recipient = await findUserOrThrow(users, typeof body.to === 'string' ? body.to : '');
       const message = await sendMessage(me.id, recipient, body.text);
-      return sendJson(response, 201, { ok: true, message });
+
+      // E-Mail-Benachrichtigung an die Empfängerin / den Empfänger (Mitarbeiter:in
+      // oder Arbeitgeber:in – an die hinterlegte Konto-Adresse). Der Versand darf
+      // den Nachrichtenversand niemals verhindern.
+      let emailNotification = 'not_configured';
+      if (recipient.email && recipient.id !== me.id) {
+        try {
+          const baseUrl = getBaseUrl(request);
+          const chatUrl = `${baseUrl}/nachrichten?mit=${encodeURIComponent(me.id)}`;
+          const delivery = await sendEmail({ ...buildNewMessageEmail(me.name, message.text, chatUrl), to: recipient.email });
+          emailNotification = delivery.status;
+          if (delivery.status === 'failed') {
+            console.warn('Nachrichten-E-Mail konnte nicht gesendet werden:', delivery.error);
+          }
+        } catch (mailError) {
+          emailNotification = 'failed';
+          console.warn('Nachrichten-E-Mail Fehler:', mailError instanceof Error ? mailError.message : mailError);
+        }
+      }
+      return sendJson(response, 201, { ok: true, message, emailNotification });
     }
 
     return methodNotAllowed(response, ['GET', 'POST']);

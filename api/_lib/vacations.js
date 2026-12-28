@@ -15,7 +15,7 @@ import {
 import { createNotification, formatVacationRange } from './notifications.js';
 import { listJson, loadJson, loadRequest, saveJson, saveRequest, isValidRequestId } from './store.js';
 import { signToken, verifyToken } from './tokens.js';
-import { getSessionUser, listUsers, requireChef } from './users.js';
+import { getSessionUser, getUser, listUsers, requireChef } from './users.js';
 
 export { ApiError };
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -443,7 +443,16 @@ export async function decideRequest(request, rawBody) {
   if (chef?.name) record.decidedByName = chef.name;
 
   const baseUrl = getBaseUrl(request);
-  const delivery = await sendEmail(buildDecisionEmail(record, decision, baseUrl));
+  let recipientEmail = record.employeeEmail;
+  if (record.ownerId) {
+    try {
+      const owner = await getUser(record.ownerId);
+      if (owner?.email) recipientEmail = owner.email;
+    } catch {
+      // Fallback auf die im Antrag eingetragene Adresse
+    }
+  }
+  const delivery = await sendEmail(buildDecisionEmail({ ...record, employeeEmail: recipientEmail }, decision, baseUrl));
   record.emailStatus = { ...(record.emailStatus || {}), decision: delivery.status };
   await persistOrThrow(record);
 
